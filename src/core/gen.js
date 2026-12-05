@@ -165,11 +165,16 @@ ipcMain.handle('fire-armed', async (_e, { count }) => {
     const g = config.gen || {};
     if (!(g.prompt || '').trim()) return { ok: false, error: '提示词为空' };
     payload = {
-      prompt: g.prompt, ratio: g.ratio || 'Auto', size: g.size || 'Auto',
+      prompt: g.prompt, ratio: g.ratio || 'Auto', size: g.size || 'Auto', background: g.background || 'auto',
       antiMode: g.antiMode || 0, chartOn: !!g.chartOn, refs: g.refs || [],
     };
   }
   if (!(payload.prompt || '').trim()) return { ok: false, error: '该模块提示词为空' };
+  if (payload.background === 'transparent' && !supportsImageBackground(resolveGen(payload))) {
+    olog(TRANSPARENT_UNSUPPORTED, 'err');
+    ctx.showCard('logs');
+    return { ok: false, error: TRANSPARENT_UNSUPPORTED };
+  }
 
   // ---------- 批处理模式（控制台开关）：跑遍PS里每张打开的图 ----------
   // 并发版：先逐张采集（PS只能一张张激活），然后全部请求同时进队并发跑图，最后逐张贴回各自原图；
@@ -209,6 +214,11 @@ function resolveGen(p) {
   return { prov, meta, pc, base, key, model, mconf, effSize, requestModel, cost, api: api2, rememberModel: p?.rememberModel !== false };
 }
 
+const TRANSPARENT_UNSUPPORTED = '当前模型不支持透明背景，请切换模型或选择「自动」「不透明」';
+function supportsImageBackground(rv) {
+  return rv.api === 'openai' && /^(?:gpt-image(?:-|$)|chatgpt-image-latest$)/i.test(rv.model);
+}
+
 async function generateOne(p) {
   // Forge 本地通道（0918）：自动修图的工序渠道选 Forge 时走这里——不走云端渠道解析，
   // 参数整套来自工序选的 Forge 预设（模型/LoRA/重绘/步数/CFG/采样器/CN），输入图是按原图尺寸跑的。
@@ -221,6 +231,9 @@ async function generateOne(p) {
   const kerr = ctx.keyIssue(rv.key, rv.meta.label);
   if (kerr) return { ok: false, error: kerr };   // Key含中文字符：发请求前就拦，不让fetch抛ByteString天书
   if (!rv.model) return { ok: false, error: '请先选择模型' };
+  if (p.background === 'transparent' && !supportsImageBackground(rv)) {
+    return { ok: false, error: TRANSPARENT_UNSUPPORTED };
+  }
   // 0909：按 api 字段分流——'grs'=GRS 自家异步接口（历史遗留），'openai'=OpenAI 图片接口；缺省=Gemini generateContent
   // 1107 渠道精简后：影策/万有引力 resolveGen 已强制 api='openai'，grs/gemini 两路仅为兼容保留
   if (rv.api === 'grs') return generateViaGrs(p, rv);
@@ -343,8 +356,16 @@ async function generateViaGrs(p, rv) {
 async function generateViaOpenAI(p, rv) {
   const { pixelSize } = require('./img-size');
   const size = pixelSize(p.ratio, rv.effSize);
-  // gpt-image 系支持 background=transparent 直接出透明PNG（gpt-image-1/2.6 系）；其他模型传了会被拒，只在选中透明时带
-  const wantTrans = !!p.transparent && /^gpt-image/i.test(rv.model);
+  const fields = { model: rv.model, prompt: p.prompt, n: 1, size };
+  if (supportsImageBackground(rv)) {
+    const transparent = p.background === 'transparent' || (p.background == null && p.transparent);
+    if (transparent) {
+      fields.background = 'transparent';
+      fields.output_format = 'png';
+    } else if (p.background != null) {
+      fields.background = 'opaque';
+    }
+  }
   const imgs = [];
   if (p.inputImage) imgs.push({ buf: Buffer.from(p.inputImage, 'base64'), mime: p.inputMime || 'image/jpeg' });
   imgs.push(...readRefs(p));
@@ -356,15 +377,11 @@ async function generateViaOpenAI(p, rv) {
     if (!imgs.length) {
       resp = await fetch(rv.base + '/v1/images/generations', {
         method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8', 'Authorization': 'Bearer ' + rv.key },
-        body: Buffer.from(JSON.stringify({ model: rv.model, prompt: p.prompt, n: 1, size, ...(wantTrans ? { background: 'transparent', output_format: 'png' } : {}) }), 'utf8'), signal: ctrl.signal,
+        body: Buffer.from(JSON.stringify(fields), 'utf8'), signal: ctrl.signal,
       });
     } else {
       const fd = new FormData();
-      fd.append('model', rv.model);
-      fd.append('prompt', p.prompt);
-      fd.append('n', '1');
-      fd.append('size', size);
-      if (wantTrans) { fd.append('background', 'transparent'); fd.append('output_format', 'png'); }
+      for (const [key, value] of Object.entries(fields)) fd.append(key, value);
       imgs.forEach((im, i) => fd.append('image[]', new Blob([im.buf], { type: im.mime }), 'img' + i + (im.mime === 'image/png' ? '.png' : '.jpg')));
       resp = await fetch(rv.base + '/v1/images/edits', { method: 'POST', headers: { 'Authorization': 'Bearer ' + rv.key }, body: fd, signal: ctrl.signal });
     }

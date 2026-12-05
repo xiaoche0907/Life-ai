@@ -30,7 +30,7 @@ const config = {
     yingce: { base: 'https://api.yingce.tv', key: '', model: '', models: [], balance: null },
     wanyin: { base: 'https://lxmone.xyz', key: '', model: '', models: [], balance: null },
   },
-  gen: { ratio: 'Auto', size: '2K', noSelFull: true, genTimeout: 600, autoCleanDays: 0 },   // noSelFull默认开：用户没框选区就按全图跑（关了会撞"没有选区"墙，用户找不到开关）；size 0908去Auto默认2K；genTimeout=生成超时秒数(0918)；autoCleanDays=缓存清理天数,0=永不(0918)
+  gen: { ratio: 'Auto', size: '2K', background: 'auto', noSelFull: true, genTimeout: 600, autoCleanDays: 0 },   // noSelFull默认开：用户没框选区就按全图跑（关了会撞"没有选区"墙，用户找不到开关）；size 0908去Auto默认2K；genTimeout=生成超时秒数(0918)；autoCleanDays=缓存清理天数,0=永不(0918)
   cacheDir: null,
   locked: false,   // 点击穿透：true=按钮以外区域鼠标穿透到PS（原"锁定"，与布局锁定是两回事）
   layoutLock: false,   // 布局锁定：true=禁拖动/禁缩放/禁进布局编辑模式，业务点击完全正常

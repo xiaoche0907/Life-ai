@@ -131,6 +131,25 @@
   .pill:hover { background: var(--btn-bg-hover); }
   .pill:active { transform: scale(0.97); }
 
+  #backgroundMode {
+    grid-column: 1 / -1;
+    display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); align-items: center; gap: 4px;
+    padding: 4px; border-radius: 12px; background: var(--btn-bg);
+    font-size: 12px; color: var(--text);
+  }
+  #backgroundModeLabel { padding: 0 6px; white-space: nowrap; }
+  #backgroundMode label { position: relative; cursor: pointer; }
+  #backgroundMode input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  #backgroundMode label span {
+    display: block; padding: 5px 0; text-align: center; border-radius: 8px; white-space: nowrap;
+    border: 1px solid transparent;
+  }
+  #backgroundMode label:hover span { background: var(--btn-bg-hover); }
+  #backgroundMode input:checked + span {
+    background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text);
+  }
+  #backgroundMode input:focus-visible + span { outline: 2px solid var(--accent-border); }
+
   #modelMenu {
     display: none;
     position: absolute; left: 14px; right: 14px; top: 112px;
@@ -220,9 +239,15 @@
       <div class="pill" id="pChannel" title="渠道">影策</div>
       <div class="pill" id="pModel" title="模型 · 点击选择 / 滚轮切换"><span id="pModelName">未选择</span></div>
       <div class="pill" id="pSize" title="分辨率 · 点击或滚轮切换"><span id="pSizeVal">2K</span></div>
-      <div class="pill" id="pRatio" title="比例 · 点击或滚轮切换"><span id="pRatioVal">Auto</span></div>
+      <div class="pill" id="pRatio" title="比例 · 点击或滚轮切换"><span id="pRatioVal" data-value="Auto">自动</span></div>
       <div class="pill" id="pCount" title="数量 · 滚轮调节(Shift×10) 最多100"><span id="pCountVal">1</span></div>
       <div class="pill" id="pBalance" title="余额 · 点击刷新"><span id="pBalanceVal">—</span></div>
+      <div id="backgroundMode" role="radiogroup" aria-labelledby="backgroundModeLabel">
+        <span id="backgroundModeLabel">背景模式</span>
+        <label data-pass data-arm title="默认生成不透明背景"><input type="radio" name="background" value="auto" checked><span>自动</span></label>
+        <label data-pass data-arm title="需使用支持透明背景的模型"><input type="radio" name="background" value="transparent"><span>透明</span></label>
+        <label data-pass data-arm><input type="radio" name="background" value="opaque"><span>不透明</span></label>
+      </div>
     </div>
 
     <div id="modelMenu"></div>
@@ -253,10 +278,16 @@
     const i = list.indexOf(cur);
     return list[((i + dir) % list.length + list.length) % list.length];
   }
+  function updateRatio(value) {
+    $('pRatioVal').dataset.value = value;
+    $('pRatioVal').textContent = value === 'Auto' ? '自动' : value;
+  }
   function bindWheelCycle(pillId, valId, list, key, onStep) {
     const step = (dir) => {
-      const v = cycle(list, $(valId).textContent, dir);
-      $(valId).textContent = v;
+      const el = $(valId);
+      const v = cycle(list, el.dataset.value || el.textContent, dir);
+      if (key === 'ratio') updateRatio(v);
+      else el.textContent = v;
       const patch = {}; patch[key] = v;
       window.orange.setConfig({ gen: patch });
       if (onStep) onStep();
@@ -267,6 +298,9 @@
   }
   bindWheelCycle('pSize', 'pSizeVal', SIZES, 'size');
   bindWheelCycle('pRatio', 'pRatioVal', RATIOS, 'ratio', () => queueRatioSync());
+  $('backgroundMode').addEventListener('change', (e) => {
+    window.orange.setConfig({ gen: { background: e.target.value } });
+  });
 
   // 比例联动PS矩形选框工具：切比例 → 桥接件按名选工具预设（tpl自带"橙子预设_<比例>"，跨PS版本稳定）
   // 首次切比例前先让桥接件把插件内 presets/marquee.tpl 导入一次（老插件同款机制；本会话只导一次）
@@ -275,7 +309,7 @@
   function queueRatioSync() {
     clearTimeout(ratioSyncTimer);
     ratioSyncTimer = setTimeout(async () => {
-      const aspect = $('pRatioVal').textContent;
+      const aspect = $('pRatioVal').dataset.value;
       if (!presetsImported) {
         const imp = await window.orange.psExec('importMarqueePresets', {}, 20000).catch((e) => ({ ok: false, error: String(e) }));
         presetsImported = !!(imp && imp.ok);
@@ -721,8 +755,9 @@
       model: curModelId,
       antiMode: Number(fresh.gen && fresh.gen.antiMode) || 0,   // 抗截断状态在「抗截断」卡里设置
       chartOn: !!(fresh.gen && fresh.gen.chartOn),
-      ratio: $('pRatioVal').textContent,
+      ratio: $('pRatioVal').dataset.value,
       size: $('pSizeVal').textContent,
+      background: $('backgroundMode').querySelector('input:checked').value,
       refs: (fresh.gen && fresh.gen.refs) || [],   // 参考图由「参考图」卡维护
     };
   };
@@ -735,7 +770,10 @@
     PROV = await window.orange.getProviders();
     curProv = PROV.current || 'yingce';
     $('pSizeVal').textContent = SIZES.includes(cfg.gen.size) ? cfg.gen.size : '2K';
-    $('pRatioVal').textContent = cfg.gen.ratio || 'Auto';
+    updateRatio(cfg.gen.ratio || 'Auto');
+    const backgroundOptions = $('backgroundMode').querySelectorAll('input');
+    const savedBackground = Array.from(backgroundOptions).find((input) => input.value === cfg.gen.background);
+    (savedBackground || backgroundOptions[0]).checked = true;
     if (cfg.gen.count) { count = Math.max(1, Math.min(100, Number(cfg.gen.count))); $('pCountVal').textContent = count; }
     $('btnReturn').classList.toggle('on', cfg.gen.autoReturn !== false);   // 默认开启
     applyProviderUI();

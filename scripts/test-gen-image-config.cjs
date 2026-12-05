@@ -39,6 +39,29 @@ async function request(size, ratio) {
   return body;
 }
 
+async function requestBackground(model, background, edit) {
+  let body;
+  const context = vm.createContext({
+    Buffer, Blob, FormData, AbortController, setTimeout, clearTimeout,
+    require: () => require('../src/core/img-size'),
+    resolveGen: () => ({ api: 'openai', model, base: 'https://example.invalid', key: 'test', effSize: '2K', meta: { label: '测试' } }),
+    ctx: { keyIssue: () => '' },
+    readRefs: () => [], tmoOf: () => 0,
+    fetch: async (url, options) => {
+      assert.ok(url.endsWith(edit ? '/edits' : '/generations'));
+      body = edit ? Object.fromEntries(options.body) : JSON.parse(options.body.toString('utf8'));
+      return { ok: true, json: async () => ({ data: [{ b64_json: 'YQ==' }] }) };
+    },
+    saveResult: () => ({ ok: true }), errText: String,
+  });
+  vm.runInContext(source.slice(source.indexOf('const TRANSPARENT_UNSUPPORTED'), source.indexOf('// 把结果落盘')), context);
+  vm.runInContext(source.slice(source.indexOf('async function generateViaOpenAI('), start), context);
+  const params = { prompt: '测试', ratio: '1:1', background };
+  if (edit) params.inputImage = 'YQ==';
+  const result = await context.generateOne(params);
+  return { body, result };
+}
+
 (async () => {
   // Regression: fields sent by 6.0.23 are discarded by rc.44.
   assert.deepEqual(convertRc44({ imageConfig: { imageSize: '2K' }, image_config: { image_size: '2K' } }), {});
@@ -54,5 +77,20 @@ async function request(size, ratio) {
   }
   const auto = await request('Auto', 'Auto');
   assert.equal(auto.extra_body, undefined);
-  console.log('通过：旧版本回归、9组尺寸比例映射及Auto参数省略');
+  for (const edit of [false, true]) {
+    for (const mode of ['auto', 'opaque', 'transparent']) {
+      const { body, result } = await requestBackground('gpt-image-1.5', mode, edit);
+      assert.equal(result.ok, true);
+      assert.equal(body.background, mode === 'transparent' ? 'transparent' : 'opaque');
+      assert.equal(body.output_format, mode === 'transparent' ? 'png' : undefined);
+    }
+    const supportedDefault = await requestBackground('gpt-image-1.5', undefined, edit);
+    assert.equal(supportedDefault.body.background, undefined);
+    const unsupported = await requestBackground('seedream-4.5', 'auto', edit);
+    assert.equal(unsupported.body.background, undefined);
+    const rejected = await requestBackground('seedream-4.5', 'transparent', edit);
+    assert.equal(rejected.body, undefined);
+    assert.match(rejected.result.error, /不支持透明背景/);
+  }
+  console.log('通过：尺寸比例映射、背景模式、文生图和图生图请求');
 })().catch((error) => { console.error(error); process.exitCode = 1; });
