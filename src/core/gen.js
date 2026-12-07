@@ -215,6 +215,7 @@ function resolveGen(p) {
 }
 
 const TRANSPARENT_UNSUPPORTED = '当前模型不支持透明背景，请切换模型或选择「自动」「不透明」';
+const GEMINI_IMAGE_MODEL = /nano[-_]?banana|gemini[a-z0-9._-]*image/i;
 function supportsImageBackground(rv) {
   return rv.api === 'openai' && /^(?:gpt-image(?:-|$)|chatgpt-image-latest$)/i.test(rv.model);
 }
@@ -238,9 +239,8 @@ async function generateOne(p) {
   // 1107 渠道精简后：影策/万有引力 resolveGen 已强制 api='openai'，grs/gemini 两路仅为兼容保留
   if (rv.api === 'grs') return generateViaGrs(p, rv);
   if (rv.api === 'openai') {
-    // 1110：Gemini image 系（nano-banana / gemini-*-image）在中转站只有 chat 通路——
-    // 影策 /v1/images 端点实测 HTTP 500 "only imagen models are supported"，别家工具能用的就是 /v1/chat/completions
-    if (/nano[-_]?banana|gemini[a-z0-9._-]*image/i.test(rv.model)) return generateViaChat(p, rv);
+    // 影策等中转站通过 Chat 提供 Gemini 图像模型，RHPool 通过 Images 提供。
+    if (!rv.meta.rhpool && GEMINI_IMAGE_MODEL.test(rv.model)) return generateViaChat(p, rv);
     return generateViaOpenAI(p, rv);
   }
   return generateViaGemini(p, rv);
@@ -354,9 +354,15 @@ async function generateViaGrs(p, rv) {
 // 无输入图：POST /v1/images/generations（JSON）；有输入图/参考图：POST /v1/images/edits（multipart，image[] 多张）。
 // size="WxH"（或 auto）；回包 data[0].b64_json（AJI generations 带）或 data[0].url（edits 只回 url）。真机四组 200。
 async function generateViaOpenAI(p, rv) {
-  const { pixelSize } = require('./img-size');
-  const size = pixelSize(p.ratio, rv.effSize);
-  const fields = { model: rv.model, prompt: p.prompt, n: 1, size };
+  const { normRatio, pixelSize } = require('./img-size');
+  const fields = { model: rv.model, prompt: p.prompt, n: 1 };
+  if (rv.meta.rhpool && GEMINI_IMAGE_MODEL.test(rv.model)) {
+    const ratio = normRatio(p.ratio);
+    if (ratio !== 'auto') fields.aspect_ratio = ratio;
+    if (/^[124]k$/i.test(rv.effSize)) fields.resolution = rv.effSize.toLowerCase();
+  } else {
+    fields.size = pixelSize(p.ratio, rv.effSize);
+  }
   if (supportsImageBackground(rv)) {
     const transparent = p.background === 'transparent' || (p.background == null && p.transparent);
     if (transparent) {
@@ -399,8 +405,7 @@ async function generateViaOpenAI(p, rv) {
     return { ok: false, error: errText(e, tmoMs) };
   } finally { clearTimeout(timer); }
 }
-// ---- 路②b：Chat 通路生图（1110）：nano-banana / gemini-*-image 系在中转站只认 /v1/chat/completions——
-// 影策 /v1/images 端点实测 HTTP 500 "only imagen models are supported"，别家工具能用的就是 chat。
+// ---- 路②b：影策等使用 /v1/chat/completions 的渠道 ----
 // 请求：messages[0].content = [text, image_url...]（传图即图生图）；回包优先取 message.images[].image_url.url（new-api 系标准），
 // 兑底从 content 文本里抓 data:image/... 或图片直链。生图请求恒 stream:false。
 async function generateViaChat(p, rv) {

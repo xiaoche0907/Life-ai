@@ -39,12 +39,12 @@ async function request(size, ratio) {
   return body;
 }
 
-async function requestBackground(model, background, edit) {
+async function requestImage(model, background, edit, meta = { label: '测试' }) {
   let body;
   const context = vm.createContext({
     Buffer, Blob, FormData, AbortController, setTimeout, clearTimeout,
     require: () => require('../src/core/img-size'),
-    resolveGen: () => ({ api: 'openai', model, base: 'https://example.invalid', key: 'test', effSize: '2K', meta: { label: '测试' } }),
+    resolveGen: () => ({ api: 'openai', model, base: 'https://example.invalid', key: 'test', effSize: '2K', meta }),
     ctx: { keyIssue: () => '' },
     readRefs: () => [], tmoOf: () => 0,
     fetch: async (url, options) => {
@@ -79,18 +79,28 @@ async function requestBackground(model, background, edit) {
   assert.equal(auto.extra_body, undefined);
   for (const edit of [false, true]) {
     for (const mode of ['auto', 'opaque', 'transparent']) {
-      const { body, result } = await requestBackground('gpt-image-1.5', mode, edit);
+      const { body, result } = await requestImage('gpt-image-1.5', mode, edit);
       assert.equal(result.ok, true);
       assert.equal(body.background, mode === 'transparent' ? 'transparent' : 'opaque');
       assert.equal(body.output_format, mode === 'transparent' ? 'png' : undefined);
     }
-    const supportedDefault = await requestBackground('gpt-image-1.5', undefined, edit);
+    const supportedDefault = await requestImage('gpt-image-1.5', undefined, edit);
     assert.equal(supportedDefault.body.background, undefined);
-    const unsupported = await requestBackground('seedream-4.5', 'auto', edit);
+    const unsupported = await requestImage('seedream-4.5', 'auto', edit);
     assert.equal(unsupported.body.background, undefined);
-    const rejected = await requestBackground('seedream-4.5', 'transparent', edit);
+    const rejected = await requestImage('seedream-4.5', 'transparent', edit);
     assert.equal(rejected.body, undefined);
     assert.match(rejected.result.error, /不支持透明背景/);
+
+    const mode = edit ? 'image-to-image' : 'text-to-image';
+    const model = 'nano-banana-2.1-' + mode + '-economy';
+    const rh = await requestImage(model, 'auto', edit, { label: 'rh', rhpool: true });
+    assert.equal(rh.result.ok, true);
+    assert.equal(rh.body.model, model);
+    assert.equal(rh.body.resolution, '2k');
+    assert.equal(rh.body.aspect_ratio, '1:1');
+    assert.equal(rh.body.size, undefined);
+    if (edit) assert.equal(rh.body['image[]'].size, 1);
   }
-  console.log('通过：尺寸比例映射、背景模式、文生图和图生图请求');
+  console.log('通过：尺寸比例映射、背景模式、RHPool 文生图和图生图请求');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

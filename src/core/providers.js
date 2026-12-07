@@ -20,7 +20,8 @@ function metaOf(prov) {
   if (PROVIDERS[prov]) return PROVIDERS[prov];
   if (/^cus_[a-z0-9]{3,16}$/.test(prov || '')) {
     const pc = config.providers[prov] || {};
-    return { label: pc.label || prov, base: pc.base || '', currency: '¥', dynamicModels: true, openai: true, models: {}, custom: true };
+    const rhpool = /^(?:rh|rhpool)$/i.test(String(pc.label || '').trim());
+    return { label: pc.label || prov, base: pc.base || '', currency: '¥', dynamicModels: true, openai: true, models: {}, custom: true, rhpool };
   }
 }
 // 给UI的完整表：内置两家 + 运行时合成的 cus_* 自定义渠道
