@@ -537,30 +537,6 @@
     void ring.offsetWidth;
     ring.classList.add('once');
   }
-  // 生图提示音（跟随AI生图卡的音量/开关设置）
-  function playChime() {
-    window.orange.getConfig().then((c) => {
-      const g = c.gen || {};
-      if (g.soundOn === false) return;
-      const vol = (Number(g.soundVol) >= 0 ? Number(g.soundVol) : 60) / 100 * 0.5;
-      if (!vol) return;
-      try {
-        const ac = new (window.AudioContext || window.webkitAudioContext)();
-        [[660, 0], [880, 0.16]].forEach(([f, t]) => {
-          const o = ac.createOscillator(), gn = ac.createGain();
-          o.type = 'sine'; o.frequency.value = f;
-          o.connect(gn); gn.connect(ac.destination);
-          const st = ac.currentTime + t;
-          gn.gain.setValueAtTime(0, st);
-          gn.gain.linearRampToValueAtTime(vol, st + 0.02);
-          gn.gain.exponentialRampToValueAtTime(0.001, st + 0.35);
-          o.start(st); o.stop(st + 0.4);
-        });
-        setTimeout(() => { try { ac.close(); } catch {} }, 900);
-      } catch {}
-    });
-  }
-
   // ---------- 生成/中断 ----------
   function setRunning(on) {
     running = on;
@@ -597,7 +573,6 @@
       setTimeout(() => {
         setRunning(false);
         flashDone();      // 完成脉冲
-        playChime();      // 提示音
       }, 380);
     } else {
       setRunning(false);

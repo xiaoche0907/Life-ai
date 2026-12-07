@@ -238,23 +238,6 @@
     </div>
 
     <div>
-      <div class="label">生图提示音</div>
-      <div class="swrow">
-        <span class="swlab">批次完成提示音</span>
-        <div class="sw" id="swSound" data-pass></div>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <input type="range" id="sndVol" min="0" max="100" step="1" />
-        <span class="val" id="sndVolVal"></span>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <select id="sndSel" style="flex:1;min-width:0;height:30px;border-radius:9px;background:var(--option-bg);color:var(--text);border:1px solid var(--inset-border);font-size:12px;padding:0 8px;outline:none"></select>
-        <button class="mbtn" id="btnSndFolder" style="flex:none;height:30px;padding:0 12px;font-size:11px">打开提示音文件夹</button>
-      </div>
-      <div class="modeDesc">把mp3/wav等音频丢进文件夹，回来点开下拉即可选用（自动刷新+试听）；「内置合成音」=原双音提示；失败音恒为低音便于听声辨结果</div>
-    </div>
-
-    <div>
       <div class="label">预设主题</div>
       <div id="themeRow"></div>
     </div>
@@ -574,81 +557,6 @@
     save({ psDialogTop });
   });
 
-  // ---------- 生图提示音：开关/音量/自定义音效（音频文件放文档目录橙子/sounds） ----------
-  const swSound = $('swSound'), sndSel = $('sndSel');
-  let sndOn = true, sndVol = 60, sndFile = '', sndDir = '';
-  function playTest() {
-    if (!sndOn || sndVol <= 0) return;
-    if (sndFile && sndDir) {
-      try {
-        const a = new Audio('file:///' + (sndDir + '/' + sndFile).replace(/\\/g, '/'));
-        a.volume = Math.max(0, Math.min(1, sndVol / 100));
-        a.play().catch(() => {});
-      } catch (e) {}
-      return;
-    }
-    // 内置合成音试听（与生图卡同款上行双音）
-    try {
-      const ac = new AudioContext();
-      const t0 = ac.currentTime, peak = 0.32 * (sndVol / 100);
-      [[880, 0], [1318.5, 0.12]].forEach(([f, dt]) => {
-        const o = ac.createOscillator(), g = ac.createGain();
-        o.frequency.value = f; o.type = 'sine';
-        g.gain.setValueAtTime(0.0001, t0 + dt);
-        g.gain.exponentialRampToValueAtTime(Math.max(0.001, peak), t0 + dt + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.35);
-        o.connect(g); g.connect(ac.destination);
-        o.start(t0 + dt); o.stop(t0 + dt + 0.4);
-      });
-      setTimeout(() => { try { ac.close(); } catch (e) {} }, 1200);
-    } catch (e) {}
-  }
-  async function refreshSndList() {
-    if (!window.orange.soundList) return;
-    const r = await window.orange.soundList();
-    sndDir = r.dir || '';
-    sndSel.innerHTML = '';
-    const o0 = document.createElement('option');
-    o0.value = ''; o0.textContent = '内置合成音';
-    sndSel.appendChild(o0);
-    (r.files || []).forEach((f) => {
-      const o = document.createElement('option');
-      o.value = f; o.textContent = f;
-      sndSel.appendChild(o);
-    });
-    sndSel.value = (r.files || []).includes(sndFile) ? sndFile : '';
-  }
-  function syncSound() { swSound.classList.toggle('on', sndOn); $('sndVolVal').textContent = sndVol + '%'; $('sndVol').value = sndVol; }
-  swSound.addEventListener('click', () => {
-    sndOn = !sndOn;
-    syncSound();
-    window.orange.setConfig({ gen: { sound: sndOn } });
-    if (sndOn) playTest();
-  });
-  $('sndVol').addEventListener('input', () => {
-    sndVol = Number($('sndVol').value);
-    $('sndVolVal').textContent = sndVol + '%';
-    window.orange.setConfig({ gen: { soundVol: sndVol } });
-  });
-  $('sndVol').addEventListener('change', () => playTest());   // 松手试听
-  $('sndVol').addEventListener('wheel', (e) => {
-    e.preventDefault();
-    sndVol = Math.max(0, Math.min(100, sndVol + (e.deltaY > 0 ? -2 : 2)));
-    $('sndVolVal').textContent = sndVol + '%'; $('sndVol').value = sndVol;
-    window.orange.setConfig({ gen: { soundVol: sndVol } });
-  });
-  sndSel.addEventListener('pointerdown', () => refreshSndList());   // 点开下拉时刷新（新丢的文件即时可见）
-  sndSel.addEventListener('change', () => {
-    sndFile = sndSel.value;
-    window.orange.setConfig({ gen: { soundFile: sndFile } });
-    playTest();
-  });
-  $('btnSndFolder').setAttribute('data-pass', '');
-  $('btnSndFolder').addEventListener('click', async () => {
-    await window.orange.soundOpenFolder();
-    setTimeout(refreshSndList, 600);
-  });
-
   // ---------- PS插件重装 ----------
   const btnBridge = $('btnBridge');
   btnBridge.setAttribute('data-pass', '');
@@ -667,7 +575,6 @@
   // 这里只留一句指路文案（见 HTML 的「更新」块）。**通道一个没删**：
   //   plibUpdateCheck / plibUpdateStatus / onPlibUpdateVars / plibUpdatePreview / plibUpdateApply
   //   全部还在，提示词卡的同步页照常用 plibUpdatePreview/Apply。
-  // ⚠删这块时别碰下面初始化里同一行的 sndVol——它和 syncPlibUpd() 挤在一行（已处理）。
 
   // ---------- 初始化 ----------
   (async () => {
@@ -686,11 +593,6 @@
     syncPsTop();
     psDialogTop = ui.psDialogTop !== false;
     syncPsDlg();
-    sndOn = !(cfg.gen && cfg.gen.sound === false);
-    sndVol = (cfg.gen && cfg.gen.soundVol != null) ? Number(cfg.gen.soundVol) : 60;
-    sndFile = (cfg.gen && cfg.gen.soundFile) || '';
-    syncSound();
-    refreshSndList();
     const hsv = hexToHsv(/^#[0-9a-f]{6}$/i.test(ui.accent) ? ui.accent : DEFAULTS.accent);
     H = hsv.h; S = hsv.s; V = hsv.v;
     hue.value = H;

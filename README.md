@@ -128,7 +128,7 @@ npm run build
 dist/Life-ai测试版-安装包.exe
 ```
 
-构建使用 electron-builder 与 NSIS。桥接插件和提示音通过 `extraResources` 随包分发；`build/icon.ico` 包含 16、24、32、48、64、128、256 像素七种尺寸。
+构建使用 electron-builder 与 NSIS。桥接插件通过 `extraResources` 随包分发；`build/icon.ico` 包含 16、24、32、48、64、128、256 像素七种尺寸。
 
 首次构建可能需要下载 Electron 和打包工具。仓库中的 `dist`、`node_modules` 与用户配置已加入忽略规则，安装包通过 Releases 分发。
 
@@ -144,7 +144,6 @@ Life-ai/
 │  ├─ assets/             # Life 标志资源
 │  └─ modules.json        # 功能模块注册表
 ├─ ps-bridge/             # Photoshop 桥接插件
-├─ sounds/                # 出厂提示音
 ├─ build/icon.ico         # 应用和安装器图标
 ├─ scripts/               # 源码检查脚本
 └─ package.json           # 依赖、运行命令与打包配置

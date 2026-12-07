@@ -1,57 +1,8 @@
-// 杂项：尿尿提醒（主进程计时） + 打光灯具OS级拖放 + 自定义提示音文件夹
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+// 杂项：尿尿提醒（主进程计时） + 打光灯具OS级拖放
+const { BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const ctx = require('./ctx');
-
-// ---------- 自定义提示音：文档目录橙子/sounds，丢音频进去即可在设置里选用（卸载重装不丢） ----------
-const soundDir = () => path.join(app.getPath('documents'), '橙子', 'sounds');
-
-// 出厂音效播种：随包分发的音频首启复制进用户提示音文件夹（已存在的不覆盖，用户删了不复活——
-// 靠soundSeedV1一次性标志），并把「爱你.mp3」设为出厂默认提示音（用户改过就不动）
-app.whenReady().then(() => setTimeout(() => {
-  try {
-    const src = app.isPackaged
-      ? path.join(process.resourcesPath, 'sounds')
-      : path.join(__dirname, '..', '..', 'sounds');
-    if (!fs.existsSync(src)) return;
-    const config = ctx.config;
-    const SEED_V = 2;   // 出厂音效批次号：新增音效时+1，老用户会补种新增的（不复活他们删过的老音效）
-    if ((config.soundSeedV || 0) >= SEED_V) return;
-    const dst = soundDir();
-    fs.mkdirSync(dst, { recursive: true });
-    let seeded = 0;
-    for (const f of fs.readdirSync(src)) {
-      if (!/\.(mp3|wav|ogg|m4a|flac)$/i.test(f)) continue;
-      const to = path.join(dst, f);
-      if (!fs.existsSync(to)) { fs.copyFileSync(path.join(src, f), to); seeded++; }
-    }
-    if (!config.gen.soundFile && fs.existsSync(path.join(dst, '爱你.mp3'))) {
-      config.gen.soundFile = '爱你.mp3';
-    }
-    config.soundSeedV = SEED_V;
-    ctx.saveConfig();
-    if (seeded) ctx.dlog('[sound-seed] 出厂音效已播种 ' + seeded + ' 个');
-  } catch (e) {
-    try { ctx.dlog('[sound-seed] 异常: ' + (e && e.message)); } catch {}
-  }
-}, 3000));
-ipcMain.handle('sound-list', () => {
-  try {
-    const dir = soundDir();
-    fs.mkdirSync(dir, { recursive: true });
-    const files = fs.readdirSync(dir).filter((f) => /\.(mp3|wav|ogg|m4a|flac|aac|webm)$/i.test(f)).sort();
-    return { dir, files };
-  } catch (e) {
-    return { dir: soundDir(), files: [], error: e.message || String(e) };
-  }
-});
-ipcMain.handle('sound-open-folder', async () => {
-  const dir = soundDir();
-  try { fs.mkdirSync(dir, { recursive: true }); } catch {}
-  try { await shell.openPath(dir); } catch {}
-  return { ok: true, dir };
-});
 
 // ---------- 背景图片/视频：系统文件对话框选一个，路径落config.ui.bgFile（glass.js各窗口直引file://） ----------
 ipcMain.handle('bg-pick', async () => {

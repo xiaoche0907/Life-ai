@@ -574,7 +574,7 @@
   setInterval(refreshBalance, 60000);
 
   // 0915：不再显示"本次扣费"——报错未出图时部分渠道不扣钱，显示金额会冤枉渠道；
-  // 余额刷新+批末响铃由下方统一的 onBilling 订阅处理（余额是唯一真账）
+  // 批次结束时通过 onBilling 刷新余额。
 
   // ---------- 模型下拉（动态拉取；带「拉取模型列表」项） ----------
   function renderModelMenu() {
@@ -635,55 +635,6 @@
     setStatus('设置已保存', 'ok');
     refreshBalance();
   });
-
-  // ---------- 生图音效（开关/音量/自定义音效都在「设置」卡里调，本卡只负责播放） ----------
-  let soundOn = true;
-  let soundVol = 60;
-  let soundFile = '';       // 自定义音效文件名（空=内置合成音）
-  let soundDirPath = '';    // 文档目录橙子/sounds
-  if (window.orange.soundList) window.orange.soundList().then((r) => { soundDirPath = r.dir || ''; });
-  function playCustom() {
-    try {
-      const a = new Audio('file:///' + (soundDirPath + '/' + soundFile).replace(/\\/g, '/'));
-      a.volume = Math.max(0, Math.min(1, soundVol / 100));
-      a.play().catch(() => {});
-    } catch (e) {}
-  }
-  function playTones(tones, type) {
-    if (!soundOn || soundVol <= 0) return;
-    try {
-      const ac = new AudioContext();
-      const t0 = ac.currentTime;
-      const peak = 0.32 * (soundVol / 100);
-      tones.forEach(([f, dt, dur]) => {
-        const o = ac.createOscillator(), g = ac.createGain();
-        o.frequency.value = f; o.type = type || 'sine';
-        g.gain.setValueAtTime(0.0001, t0 + dt);
-        g.gain.exponentialRampToValueAtTime(Math.max(0.001, peak), t0 + dt + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + (dur || 0.35));
-        o.connect(g); g.connect(ac.destination);
-        o.start(t0 + dt); o.stop(t0 + dt + (dur || 0.35) + 0.05);
-      });
-      setTimeout(() => ac.close(), 1200);
-    } catch (e) {}
-  }
-  // 成功：自定义音效优先，没有则内置上行双音；失败恒为内置下行低音（听声辨结果）
-  const playChime = () => {
-    if (!soundOn || soundVol <= 0) return;
-    if (soundFile) playCustom();
-    else playTones([[880, 0], [1318.5, 0.12]], 'sine');
-  };
-  const playFail = () => playTones([[330, 0, 0.28], [196, 0.2, 0.45]], 'triangle'); // 失败：下行低音
-
-  // 设置卡里改动实时跟随（gen-vars广播）
-  if (window.orange.onGenVars) {
-    window.orange.onGenVars((g) => {
-      if (!g) return;
-      if (g.sound !== undefined) soundOn = g.sound !== false;
-      if (g.soundVol != null) soundVol = Number(g.soundVol);
-      if (g.soundFile !== undefined) soundFile = g.soundFile || '';
-    });
-  }
 
   // ---------- 缓存文件夹 ----------
   $('btnOpenCache').addEventListener('click', () => window.orange.openCache());
@@ -761,8 +712,7 @@
       refs: (fresh.gen && fresh.gen.refs) || [],   // 参考图由「参考图」卡维护
     };
   };
-  // 批次结束的提示音：监听计费广播（批末必发）
-  if (window.orange.onBilling) window.orange.onBilling(() => { playChime(); refreshBalance(); });
+  if (window.orange.onBilling) window.orange.onBilling(refreshBalance);
 
   // ---------- 初始化 ----------
   (async () => {
@@ -779,9 +729,6 @@
     applyProviderUI();
     // 设置页初始填充：渠道网格（两列+小眼睛+增删）
     renderProvGrid();
-    soundOn = cfg.gen.sound !== false;
-    soundVol = cfg.gen.soundVol != null ? cfg.gen.soundVol : 60;
-    soundFile = cfg.gen.soundFile || '';
     window.orange.cacheInfo().then((d) => { $('cachePath').textContent = d; });
     // 生成超时 + 自动清理初始值（同时初始化内存缓存值）
     genTimeoutSaved = cfg.gen.genTimeout != null ? cfg.gen.genTimeout : 600;

@@ -914,59 +914,9 @@
     if (r && !r.ok) $('progress').textContent = '✗ ' + (r.error || '启动失败');
   });
   $('btnStop').addEventListener('click', () => window.orange.autofixStop());
-  // ---------- 完成提示音（跟随生图卡的声音设置：开关/音量/自定义音效，gen-vars实时同步） ----------
-  let soundOn = true, soundVol = 60, soundFile = '', soundDirPath = '';
-  if (window.orange.soundList) window.orange.soundList().then((r) => { soundDirPath = (r && r.dir) || ''; }).catch(() => {});
-  function playTones(tones, type) {
-    if (!soundOn || soundVol <= 0) return;
-    try {
-      const ac = new AudioContext();
-      const t0 = ac.currentTime;
-      const peak = 0.32 * (soundVol / 100);
-      tones.forEach(([f, dt, dur]) => {
-        const o = ac.createOscillator(), g = ac.createGain();
-        o.frequency.value = f; o.type = type || 'sine';
-        g.gain.setValueAtTime(0.0001, t0 + dt);
-        g.gain.exponentialRampToValueAtTime(Math.max(0.001, peak), t0 + dt + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + (dur || 0.35));
-        o.connect(g); g.connect(ac.destination);
-        o.start(t0 + dt); o.stop(t0 + dt + (dur || 0.35) + 0.05);
-      });
-      setTimeout(() => ac.close(), 1200);
-    } catch (e) {}
-  }
-  function playChime() {
-    if (!soundOn || soundVol <= 0) return;
-    if (soundFile && soundDirPath) {
-      try {
-        const a = new Audio('file:///' + (soundDirPath + '/' + soundFile).replace(/\\/g, '/'));
-        a.volume = Math.max(0, Math.min(1, soundVol / 100));
-        a.play().catch(() => {});
-        return;
-      } catch (e) {}
-    }
-    playTones([[880, 0], [1318.5, 0.12]], 'sine');
-  }
-  const playFail = () => playTones([[330, 0, 0.28], [196, 0.2, 0.45]], 'triangle');
-  if (window.orange.onGenVars) {
-    window.orange.onGenVars((g) => {
-      if (!g) return;
-      if (g.sound !== undefined) soundOn = g.sound !== false;
-      if (g.soundVol != null) soundVol = Number(g.soundVol);
-      if (g.soundFile !== undefined) soundFile = g.soundFile || '';
-    });
-  }
-
-  let wasRunning = false;
   if (window.orange.onAutofixProgress) {
     window.orange.onAutofixProgress((p) => {
       running = !!p.running;
-      if (wasRunning && !running) {
-        // 批次收尾：听声辨结果（有成品=上行双音/全军覆没=下行低音），跟随生图卡音效设置
-        const m = (p.msg || '').match(/完成 (\d+)/);
-        (m && Number(m[1]) > 0) ? playChime() : playFail();
-      }
-      wasRunning = running;
       document.body.classList.toggle('running', running);
       $('btnRun').disabled = running;
       $('progress').textContent = (running ? '⏳ ' : '✓ ') + (p.msg || '') + (p.total ? '（第' + Math.min(p.done + 1, p.total) + '/' + p.total + '图）' : '')
@@ -1001,11 +951,6 @@
     provList.push({ id: 'forge', label: 'Forge（本地）' });
     try { FORGE_PRESETS = (await window.orange.forgePresets()) || []; } catch (e) { FORGE_PRESETS = []; }
     const cfg = await window.orange.getConfig();
-    if (cfg.gen) {   // 提示音初始值跟随生图卡设置
-      soundOn = cfg.gen.sound !== false;
-      if (cfg.gen.soundVol != null) soundVol = Number(cfg.gen.soundVol);
-      soundFile = cfg.gen.soundFile || '';
-    }
     try { CHATP = ((await window.orange.chatProviders()) || {}).conf || {}; } catch (e) { CHATP = {}; }   // 识图渠道=对话渠道表（0908）
     initDetSelectors(cfg.autofix && cfg.autofix.det, cfg.chat);
     refreshChainBtn();

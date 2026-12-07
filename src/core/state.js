@@ -192,6 +192,8 @@ function loadConfig() {
     // ---- 第一段：回读（每个字段都要读，漏读=每次重启回弹，坑28）----
     Object.assign(config.api, saved.api || {});
     Object.assign(config.gen, saved.gen || {});
+    delete config.gen.sound;
+    delete config.gen.soundFile;
     if (saved.providers) {
       for (const k of Object.keys(config.providers)) {
         if (saved.providers[k]) Object.assign(config.providers[k], saved.providers[k]);
@@ -272,8 +274,6 @@ function loadConfig() {
     // 老的一次性标志继续回读+回写（老版本软件读这份配置时还认它们）
     config.noSelFullV2 = true;
     config.peeCompactV2 = true;
-    // 出厂音效播种批次号——漏回读=用户删掉的音效每启复活；兼容老的布尔标志soundSeedV1
-    config.soundSeedV = Number(saved.soundSeedV) || (saved.soundSeedV1 ? 1 : 0);
     Object.assign(config.ui, saved.ui || {});
     config.ballPos = saved.ballPos || null;
     config.hubPos = saved.hubPos || null;

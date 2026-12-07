@@ -1043,7 +1043,7 @@ async function runBatch(params, count, forceDocId, { requireSelection = false } 
   if (placedOk || held) await ctx.settleChartIfOn(psCtx ? psCtx.docId : null);
 
   // 计费（魔改版口径：按请求次数计）；0915起不再显示扣费金额——报错未出图时部分渠道不扣钱，
-  // 显示"已扣费"会冤枉渠道。广播保留：生图卡靠它响铃+自动刷新官网余额（余额才是唯一真账）
+  // 计费广播用于触发生图卡刷新余额。
   let costTotal = null;
   if (rvb.cost != null) {
     costTotal = Math.round(rvb.cost * total * 100) / 100;

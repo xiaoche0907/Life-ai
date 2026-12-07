@@ -141,9 +141,6 @@ const API = {
   readImageThumb: (path, size) => ipcRenderer.invoke('read-image-thumb', { path, size }),
   // --- 背景图片/视频（设置卡选文件；路径直引） ---
   bgPick: () => ipcRenderer.invoke('bg-pick'),
-  // --- 自定义提示音（文档目录橙子/sounds） ---
-  soundList: () => ipcRenderer.invoke('sound-list'),
-  soundOpenFolder: () => ipcRenderer.invoke('sound-open-folder'),
   // --- PS桥接插件自动安装 ---
   bridgeReinstall: () => ipcRenderer.invoke('bridge-reinstall'),
 
