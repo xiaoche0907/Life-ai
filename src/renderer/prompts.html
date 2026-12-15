@@ -23,7 +23,7 @@
   #head .title { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: #fff; flex-shrink: 0; }
   #head .title svg { width: 16px; height: 16px; color: var(--accent-text); }
   #head .sp { flex: 1; }
-  /* 搜索框并进标题行=真·最上方 */
+
   #head #searchInput {
     flex: 1; min-width: 0; height: 26px;
     border: 1px solid var(--inset-border); border-radius: 9px;
@@ -41,13 +41,13 @@
   .hbtn:hover { background: var(--btn-bg-hover); }
   .hbtn svg { width: 14px; height: 14px; }
 
-  /* 翻牌双面：正面=logo网格，背面=分组词条列表（压扁-弹开2D翻牌，3D翻牌在透明窗=闪烁坑38） */
+
   #flipWrap { flex: 1; position: relative; overflow: hidden; min-height: 0; }
-  /* ⚠ 每个翻牌面都必须列进来：漏一个 = 那面没有定位也没有竖排方向，整面塌成一条横带（1012 同步面踩过） */
+
   #faceA, #faceB, #faceC, #faceD, #faceE { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; }
   #faceB { display: none; }
 
-  /* 分组logo网格（正面整面）：一排4个，滚轮上下滑 */
+
   #groups {
     flex: 1;
     display: grid; grid-template-columns: repeat(4, 1fr);
@@ -57,7 +57,7 @@
   }
   #groups::-webkit-scrollbar { width: 0; }
 
-  /* 背面顶栏：返回 + 当前分组logo/名/条数 */
+
   #gbar {
     display: flex; align-items: center; gap: 8px;
     padding: 2px 14px 8px; flex-shrink: 0;
@@ -76,21 +76,25 @@
     cursor: pointer; min-width: 0;
   }
   .gtile:hover { background: var(--btn-bg-hover); }
+
+  .gtile.off { opacity: 0.38; cursor: default; pointer-events: none; }
+  .gtile.off:hover { background: var(--btn-bg); }
+  .gtile.off:hover svg { transform: none; }
   .gtile.cur { background: var(--accent-soft); border-color: var(--accent-border); box-shadow: 0 0 9px var(--accent-soft); }
   .gtile svg {
     width: 29px; height: 29px; stroke-width: 1.45;
     color: var(--text); flex-shrink: 0;
     transition: transform 0.15s;
   }
-  .gtile:hover svg { transform: scale(1.1); }
+  .gtile:hover svg { color: var(--accent-text); }
   .gtile.cur svg { color: var(--accent-text); }
-  /* 文字标注跟随全局修图模式（控制台-设置）：新手=显示，盲人=纯图标（glass.js挂body.blindmode） */
+
   .gtile .glab {
     font-size: 8.5px; color: var(--text-dim);
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .gtile.cur .glab { color: var(--accent-text); }
-  /* 盲人模式：常态纯图标；悬停=小翻牌亮名字（图标压扁→名字弹开，压扁-弹开安全手法迷你版） */
+
   body.blindmode .gtile svg {
     position: absolute; left: 50%; top: 50%;
     transform: translate(-50%, -50%) scaleX(1);
@@ -106,7 +110,7 @@
     transition: transform 0.13s cubic-bezier(0.34, 1.3, 0.64, 1) 0.1s;
   }
   body.blindmode .gtile:hover .glab { transform: translateY(-50%) scaleX(1); }
-  /* 悬停亮名字时数量角标退场，不挤名字 */
+
   body.blindmode .gtile .gcount { transition: opacity 0.1s; }
   body.blindmode .gtile:hover .gcount { opacity: 0; }
   body.blindmode .gtile { min-height: 55px; }
@@ -114,7 +118,7 @@
   .gtile.op svg { width: 22px; height: 22px; color: var(--text-dim); }
   .gtile.op.on { background: var(--accent-soft); border-color: var(--accent-border); }
   .gtile.op.on svg { color: var(--accent-text); }
-  /* 删除模式：iOS风抖动 + 红✕角标 */
+
   @keyframes gwiggle { 0% { transform: rotate(-1.6deg); } 100% { transform: rotate(1.6deg); } }
   .gtile.del { animation: gwiggle 0.18s ease-in-out infinite alternate; }
   .gdel {
@@ -124,7 +128,7 @@
     font-size: 9px; font-weight: 700;
     background: rgba(255, 92, 92, 0.92); color: #fff;
   }
-  /* 词条数量角标：有货的分组一眼看见 */
+
   .gcount {
     position: absolute; top: 4px; right: 5px;
     min-width: 13px; height: 13px; padding: 0 3px;
@@ -135,7 +139,7 @@
     border: 1px solid var(--accent-border);
   }
 
-  /* 弹层里的图标选择器（6列）/ 分组logo选择器（4列） */
+
   .dlgGrid {
     display: none;
     gap: 5px;
@@ -158,7 +162,7 @@
   .pick.cur svg, .pick.cur .plab { color: var(--accent-text); }
   .pick .plab { font-size: 8px; color: var(--text-dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  /* 提示词列表 */
+
   #list { flex: 1; overflow-y: auto; padding: 2px 14px 10px; display: flex; flex-direction: column; gap: 6px; }
   #list::-webkit-scrollbar { width: 4px; }
   #list::-webkit-scrollbar-thumb { background: var(--btn-bg-hover); border-radius: 2px; }
@@ -174,11 +178,11 @@
   .row:hover { border-color: var(--accent-border); }
   .row.sel { border-color: var(--accent-text); background: var(--accent-soft); }
   .row .heart { display: flex; flex-shrink: 0; color: var(--text-dim); cursor: pointer; }
-  .row .heart:hover { color: var(--accent-text); transform: scale(1.15); }
+  .row .heart:hover { color: var(--accent-text); }
   .row .heart.on { color: var(--accent-text); }
   .row .heart svg { width: 15px; height: 15px; }
   .row .heart.on svg { fill: var(--accent-text); }
-  /* 词条名完整显示：不截断不省略号，超长自动换行（预览文字让位） */
+
   .row .name { font-size: 12px; color: #fff; flex-shrink: 0; max-width: 78%; line-height: 1.35; word-break: break-all; }
   .row .fbadge {
     flex-shrink: 0;
@@ -192,9 +196,9 @@
 
   #empty { text-align: center; font-size: 11.5px; color: var(--text-dim); padding: 30px 10px; }
 
-  /* 底部操作条 */
+
   #foot { display: flex; align-items: center; gap: 8px; padding: 0 14px 12px; }
-  /* 检查更新（1012）：结果写在格子上（分组正面），转圈用 svg 旋转——不弹框（透明窗禁原生弹窗） */
+
   #gtileUpd.busy svg { animation: updspin 0.9s linear infinite; }
   #gtileUpd.busy .glab { color: var(--accent-text); }
   #gtileUpd.err .glab { color: var(--err); }
@@ -208,20 +212,19 @@
   }
   .fbtn:hover { background: var(--btn-bg-hover); }
   .fbtn.accent { background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-border); }
+
   .fbtn.icon {
     width: 26px; height: 26px; padding: 0; justify-content: center; border-radius: 50%;
-    border: 1px solid var(--inset-border); color: #fff;
   }
-  .fbtn.icon:hover { border-color: var(--accent-border); color: var(--accent-text); }
   .fbtn.icon svg { width: 13px; height: 13px; }
-  /* 删除二段确认态：圆钮展开成红色胶囊（0904用户裁定） */
-  .fbtn.icon.confirm { width: auto; padding: 0 10px; border-radius: 10px; background: var(--err); color: #fff; font-size: 11px; }
+
+  .fbtn.icon.confirm { width: auto; padding: 0 10px; border-radius: 10px; color: var(--err); font-size: 11px; }
   .fbtn:disabled { opacity: 0.35; cursor: default; }
   .fbtn:disabled:hover { background: var(--btn-bg); }
   #btnDel:not(:disabled):hover { color: var(--err); }
   #foot .sp { flex: 1; }
 
-  /* 编辑面（新建/改名/保存提示词）：第三个翻牌面，玻璃通透度与其他面一致（弹窗遮罩太闷已废） */
+
   #faceC { display: none; gap: 9px; padding: 2px 14px 12px; }
   #dlgTitle { font-size: 12.5px; font-weight: 600; color: #fff; flex-shrink: 0; }
   .dlgInput {
@@ -243,11 +246,11 @@
   #dlgBtns { display: flex; gap: 8px; justify-content: flex-end; flex-shrink: 0; margin-top: auto; }
   #dlgDanger { margin-right: auto; color: var(--err) !important; }
 
-  /* 批量导入面（第四翻牌面，0906）：来源选择 → 候选列表(勾选/改名/改组) → 开始导入/撤销 */
+
   #faceD { display: none; }
   #faceE { display: none; }
-  /* ⚠ 导入面和同步面各有一条顶栏，**id 必须不同**（1012 踩过：两处都叫 ibar =
-     非法 HTML，样式互相抢，同步页的标题字被压成看不清）——共用写法走 .bar 类 */
+
+
   .bar { display: flex; align-items: center; gap: 8px; padding: 2px 14px 8px; flex-shrink: 0; }
   .bar .barIco { display: flex; flex: none; } .bar .barIco svg { width: 18px; height: 18px; color: var(--accent-text); }
   .bar .barName { font-size: 12.5px; font-weight: 600; color: #fff; flex: none; }
@@ -260,9 +263,9 @@
   #ilist { flex: 1; overflow-y: auto; padding: 2px 14px 6px; display: flex; flex-direction: column; gap: 5px; min-height: 0; }
   #ilist::-webkit-scrollbar { width: 4px; }
   #ilist::-webkit-scrollbar-thumb { background: var(--btn-bg-hover); border-radius: 2px; }
-  /* ⚠ 行底不用 --inset-bg（rgba(0,0,0,.28) 叠暗卡＝黑压黑，看不清；1012 同步页踩过同一个坑）
-     ⚠ flex-direction 必须显式写 row：#ilist/#slist 是 column，光写 display:flex 会继承列方向，
-       结果勾选框/名字/徽标竖着堆成 121px 高的一条（1012 实测） */
+
+
+
   .irow {
     display: flex; flex-direction: row; align-items: center; gap: 7px; padding: 6px 9px;
     border-radius: 10px; background: var(--btn-bg); border: 1px solid var(--inset-border);
@@ -286,15 +289,15 @@
     flex: none; height: 22px; font-size: 10.5px; border-radius: 7px; padding: 0 4px;
     background: var(--option-bg); color: var(--text); border: 1px solid var(--inset-border); outline: none; cursor: pointer;
   }
-  .igrp.unsure { border-color: var(--accent-border); color: var(--accent-text); }   /* 没把握的自动分组：亮边提醒看一眼 */
+  .igrp.unsure { border-color: var(--accent-border); color: var(--accent-text); }
   .ibadge { flex: none; font-size: 9px; padding: 1px 5px; border-radius: 6px; background: var(--btn-bg); color: var(--text-dim); }
   .ibadge.dup { color: #ffb3ad; border: 1px solid rgba(255, 59, 48, 0.5); background: rgba(255, 59, 48, 0.12); }
-  /* 同步页的「新 / 可更新」徽标：走主题色（1012） */
+
   .ibadge.accent { color: var(--accent-text); border: 1px solid var(--accent-border); background: var(--accent-soft); }
-  /* 「你改过」= 中性提示，不是错误（别用红色 dup 那种报错语气） */
+
   .ibadge.mute { color: var(--text-dim); border: 1px solid var(--inset-border); background: var(--btn-bg); }
   .irow.forge { background: var(--accent-soft); border-color: var(--accent-border); }
-  /* 搬运插件选单（0908）：魔改版可点；其他橙子系列插件只列名字、灰掉不可点 */
+
   .irow.pick { cursor: pointer; }
   .irow.pick:hover { border-color: var(--accent-border); background: var(--accent-soft); }
   .irow.nopick { opacity: 0.42; cursor: not-allowed; }
@@ -303,13 +306,13 @@
   #ifootCnt { font-size: 10px; color: var(--text-dim); }
   #iempty { text-align: center; font-size: 11.5px; color: var(--text-dim); padding: 26px 10px; line-height: 1.8; }
 
-  /* ---------- 同步页（1012）：云端有哪些词条，勾选后只同步勾上的 ----------
-     ⚠ 行的样式**直接复用搬运面那套 .irow**（用户裁定：跟隔壁搬运提示词的 UI 一致）——
-     两面的行长得一样、改一处两边同步。 */
+
+
+
   #slist { flex: 1; overflow-y: auto; padding: 2px 14px 6px; display: flex; flex-direction: column; gap: 5px; min-height: 0; }
   #slist::-webkit-scrollbar { width: 4px; }
   #slist::-webkit-scrollbar-thumb { background: var(--btn-bg-hover); border-radius: 2px; }
-  /* 只读名字（搬运面那个是可编辑 input，同步面这里不让改，外观保持一致） */
+
   .iname-st {
     height: 20px; line-height: 20px; padding: 0 4px; font-size: 11.5px; color: #fff;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -333,7 +336,7 @@
     </div>
     <div id="faceB">
       <div id="gbar">
-        <span class="hbtn" id="btnBack" data-pass title="返回分组"></span>
+        <span class="hbtn ico-btn" id="btnBack" data-pass title="返回分组"></span>
         <span id="gbarIco"></span>
         <span id="gbarName"></span>
         <span id="gbarCnt"></span>
@@ -342,10 +345,10 @@
       <div id="list"></div>
       <div id="foot">
         <span class="sp"></span>
-        <button class="fbtn icon" id="btnDel" title="删除选中的提示词（二次确认；可在设置里整体恢复）" disabled></button>
-        <button class="fbtn icon" id="btnExport" title="导出整库为json文件"></button>
-        <button class="fbtn icon" id="btnImport" title="导入 json 库 / txt 文本"></button>
-        <button class="fbtn icon" id="btnSave" title="保存当前提示词（点logo选分组）"></button>
+        <button class="fbtn icon ico-btn ico-del" id="btnDel" title="删除选中的提示词（二次确认；可在设置里整体恢复）" disabled></button>
+        <button class="fbtn icon ico-btn" id="btnExport" title="导出整库为json文件"></button>
+        <button class="fbtn icon ico-btn" id="btnImport" title="导入 json 库 / txt 文本"></button>
+        <button class="fbtn icon ico-btn" id="btnSave" title="保存当前提示词（点logo选分组）"></button>
       </div>
     </div>
     <div id="faceC">
@@ -362,7 +365,7 @@
     </div>
     <div id="faceD">
       <div class="bar" id="ibar">
-        <span class="hbtn" id="ibtnBack" data-pass title="返回分组"></span>
+        <span class="hbtn ico-btn" id="ibtnBack" data-pass title="返回分组"></span>
         <span class="barIco" id="ibarIco"></span>
         <span class="barName" id="ibarName">批量导入</span>
         <span class="barCnt" id="ibarCnt"></span>
@@ -377,7 +380,7 @@
       </div>
       <div id="ilist"><div id="iempty">选一个文件夹，或搬运魔改版插件里的提示词<br><span style="font-size:10px;opacity:0.75">按文件名自动分组，亮边的是没把握的，导入前可手改</span></div></div>
       <div id="ifoot">
-        <button class="fbtn icon" id="ibtnAll" data-pass title="全选 / 全不选"></button>
+        <button class="fbtn icon ico-btn" id="ibtnAll" data-pass title="全选 / 全不选"></button>
         <span id="ifootCnt"></span>
         <span class="sp"></span>
         <button class="fbtn" id="ibtnUndo" data-pass style="display:none">撤销本次导入</button>
@@ -386,7 +389,7 @@
     </div>
     <div id="faceE">
       <div class="bar" id="sbar">
-        <span class="hbtn" id="sbtnBack" data-pass title="返回分组"></span>
+        <span class="hbtn ico-btn" id="sbtnBack" data-pass title="返回分组"></span>
         <span class="barIco" id="sbarIco"></span>
         <span class="barName" id="sbarName">同步提示词</span>
         <span class="barCnt" id="sbarCnt"></span>
@@ -394,7 +397,7 @@
       </div>
       <div id="slist"><div id="sempty">正在检查云端…</div></div>
       <div id="sfoot">
-        <button class="fbtn icon" id="sbtnAll" data-pass title="全选 / 全不选"></button>
+        <button class="fbtn icon ico-btn" id="sbtnAll" data-pass title="全选 / 全不选"></button>
         <span id="sfootCnt"></span>
         <span class="sp"></span>
         <button class="fbtn accent" id="sbtnGo" data-pass disabled>同步</button>
@@ -408,30 +411,34 @@
   const IC = window.ORANGE_ICONS;
   $('ico').innerHTML = IC.prompts;
 
-  // 内联小图标（列表行专用）
+
   const I_HEART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
   const I_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
   const I_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
   const I_BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>';
   const I_MINUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14"/></svg>';
-  // 批量导入：托盘+落入箭头（与全家线描图标同语言）
+
   const I_INBOX = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M12 8v4"/><path d="m9.5 10.5 2.5 2.5 2.5-2.5"/></svg>';
   const I_CHECKALL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>';
   const I_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>';
   const I_PLUG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>';
   const I_RESTORE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg>';
   const I_REFRESH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="21.5 3.5 21.5 9.5 15.5 9.5"/><polyline points="2.5 20.5 2.5 14.5 8.5 14.5"/><path d="M4.6 9a8 8 0 0 1 13.2-3l3.7 3.5"/><path d="M2.5 14.5 6.2 18a8 8 0 0 0 13.2-3"/></svg>';
-  // 文字标注跟随全局修图模式（控制台-设置里的新手/盲人）：
-  // glass.js收ui-vars给body挂/摘blindmode类，标注由CSS显隐，悬停提示glass.js统一摘还
 
-  // ---------- 翻牌：正面=logo网格 ⇄ 背面=词条列表（压扁-弹开） ----------
+
+
+
   let view = 'groups';
   let flipping = false;
-  let delMode = false;   // 分组删除模式（－点亮）
+  let flipWant = null;
+  let delMode = false;
   function flipTo(v) {
-    if (view === v || flipping) return;
+
+
+    if (flipping) { flipWant = v; return; }
+    if (view === v) return;
     flipping = true;
-    delMode = false;   // 翻面即退出删除模式
+    delMode = false;
     const w = $('flipWrap');
     w.style.transition = 'transform 0.13s ease-in';
     w.style.transform = 'scaleX(0.02)';
@@ -442,43 +449,45 @@
       $('faceC').style.display = v === 'edit' ? 'flex' : 'none';
       $('faceD').style.display = v === 'import' ? 'flex' : 'none';
       $('faceE').style.display = v === 'sync' ? 'flex' : 'none';
-      if (v !== 'edit' && v !== 'import' && v !== 'sync') renderAll();   // 编辑面/导入面/同步面的内容各自铺好，不重渲
+      if (v !== 'edit' && v !== 'import' && v !== 'sync') renderAll();
       w.style.transition = 'transform 0.16s cubic-bezier(0.34, 1.4, 0.64, 1)';
       w.style.transform = 'scaleX(1)';
       setTimeout(() => {
         flipping = false; w.style.transition = '';
         if (v === 'edit') $('dlgName').focus();
+        const nx = flipWant; flipWant = null;
+        if (nx && nx !== view) flipTo(nx);
       }, 180);
     }, 135);
   }
 
-  // ---------- 状态 ----------
+
   let lib = { groups: [], prompts: [] };
   let curGroup = 'other';
   let query = '';
-  let selId = null;   // 当前选中的提示词（右下✕删除的目标）
+  let selId = null;
 
   const save = () => window.orange.plibSet(lib);
 
-  // ---------- 分组logo ----------
+
   const PI = window.PLIB_ICONS || {};
   function groupIcon(grp) {
     if (grp.icon && PI[grp.icon]) return PI[grp.icon];
-    if (grp.id === 'forge') return PI.forgeF || IC.prompts;   // F组：字母F标
-    if (grp.id === 'factory') return IC.orange;               // 内置组：橙子logo
+    if (grp.id === 'forge') return PI.forgeF || IC.prompts;
+    if (grp.id === 'factory') return IC.orange;
     return PI.tag;
   }
 
   function renderGroups() {
     const g = $('groups');
     g.innerHTML = '';
-    // 每组词条数：角标提示哪组有货
+
     const cnt = {};
     lib.prompts.forEach((p) => { cnt[p.group] = (cnt[p.group] || 0) + 1; });
     lib.groups.forEach((grp) => {
       const el = document.createElement('div');
       el.className = 'gtile' + (curGroup === grp.id ? ' cur' : '') + (delMode ? ' del' : '');
-      el.setAttribute('data-pass', '');   // 锁定模式热区
+      el.setAttribute('data-pass', '');
       el.innerHTML = groupIcon(grp);
       const lab = document.createElement('span');
       lab.className = 'glab';
@@ -498,7 +507,7 @@
       }
       el.title = (grp.name || '') + (cnt[grp.id] ? '（' + cnt[grp.id] + '条）' : '（空）')
         + (delMode ? ' · 点击删除该分组' : ' · 点击翻牌进入 · 右键改名/换图标');
-      // 纯图标（盲人模式）：名字只在悬停提示里；点logo=翻牌进组；删除模式下点logo=删组
+
       el.addEventListener('click', () => {
         if (delMode) { removeGroup(grp); return; }
         curGroup = grp.id; selId = null;
@@ -508,7 +517,7 @@
       g.appendChild(el);
     });
 
-    // ＋新建分组 / －删除模式开关（纯图标操作钮）
+
     const mkLab = (t) => { const s = document.createElement('span'); s.className = 'glab'; s.textContent = t; return s; };
     const add = document.createElement('div');
     add.className = 'gtile op';
@@ -528,7 +537,7 @@
     minus.addEventListener('click', () => { delMode = !delMode; renderGroups(); });
     g.appendChild(minus);
 
-    // 最后一格：批量导入（logo式按钮，翻到导入面）
+
     const imp = document.createElement('div');
     imp.className = 'gtile op';
     imp.setAttribute('data-pass', '');
@@ -539,20 +548,20 @@
     imp.addEventListener('click', () => { delMode = false; openImport(); });
     g.appendChild(imp);
 
-    // 检查更新（1012）：和"加分组/减分组/批量导入"同排——都是全局操作，不属于任何分组。
-    // 刻意放在分组正面：用户打开提示词卡第一眼就能看见（放翻牌里要先进组才看得到，空库时更别扭）
+
+
     const upd = document.createElement('div');
-    upd.className = 'gtile op';
+
+    upd.className = 'gtile op off';
     upd.setAttribute('data-pass', '');
     upd.id = 'gtileUpd';
     upd.innerHTML = I_REFRESH;
     upd.appendChild(mkLab('更新词条'));
-    upd.title = '同步云端提示词：列出云端有哪些，自己挑要哪几条';
-    upd.addEventListener('click', () => { delMode = false; openSync(); });
+    upd.title = '暂不可用：云端词条地址还没开放公开读取，等开放后这里会自动能用（现有词条照常使用）';
     g.appendChild(upd);
   }
 
-  // 点分组面板空白处=退出删除模式（抖动取消的自然出口）
+
   $('faceA').addEventListener('click', (e) => {
     if (delMode && (e.target.id === 'groups' || e.target.id === 'faceA')) {
       delMode = false;
@@ -560,7 +569,7 @@
     }
   });
 
-  // 删组：词条并入「其他」（没有则并入第一组），不误删内容；留在删除模式可连删
+
   function removeGroup(grp) {
     lib.groups = lib.groups.filter((x) => x.id !== grp.id);
     if (!lib.groups.length) { lib.groups.push({ id: 'other', name: '其他', icon: 'other' }); delMode = false; }
@@ -570,7 +579,7 @@
     save(); renderGroups();
   }
 
-  // 背面顶栏：返回键 + 当前分组身份（搜索态显示搜索身份）
+
   function renderGbar() {
     const grp = lib.groups.find((x) => x.id === curGroup) || {};
     $('gbarIco').innerHTML = query ? IC.prompts : (groupIcon(grp) || '');
@@ -579,25 +588,12 @@
     $('gbarCnt').textContent = n + ' 条';
   }
 
-  // ---------- 列表 ----------
-  // 排序键统一走 pinyin.js 的 rank()：原文命中优先，其次拼音/首字母（不分平翘舌），模块异常自动退化为原文匹配
-  function nameRank(name, q) {
-    return window.ORANGE_PINYIN.rank(name, q);
-  }
+
+
   function visiblePrompts() {
-    if (query) {
-      // 0910用户裁定：只搜标题（搜正文会把"内容里顺带提到"的词条混进来）；按匹配位置排——标题以搜索词开头的最前，
-      // 其次出现位置靠前的，同位再甄选优先、时间倒序。
-      // 1011用户需求：再支持拼音/首字母，且不分平翘舌（pinyin.js，原文命中优先于拼音命中）
-      const q = query.toLowerCase();
-      return lib.prompts
-        .map((p) => ({ p, at: nameRank(p.name, q) }))
-        .filter((x) => x.at !== null)
-        .sort((a, b) => (a.at - b.at) || ((b.p.fav ? 1 : 0) - (a.p.fav ? 1 : 0)) || ((b.p.ts || 0) - (a.p.ts || 0)))
-        .map((x) => x.p);
-    }
+    if (query) return window.ORANGE_PINYIN.searchNames(lib.prompts, query);
     const arr = lib.prompts.filter((p) => p.group === curGroup);
-    // 甄选(喜欢)的词条置顶（0904用户裁定），其余按时间倒序
+
     return arr.slice().sort((a, b) => ((b.fav ? 1 : 0) - (a.fav ? 1 : 0)) || ((b.ts || 0) - (a.ts || 0)));
   }
 
@@ -616,7 +612,7 @@
       row.title = (p.text || '').slice(0, 300);
 
       const heart = document.createElement('span');
-      heart.className = 'heart' + (p.fav ? ' on' : '');
+      heart.className = 'heart ico-btn' + (p.fav ? ' on' : '');
       heart.innerHTML = I_HEART;
       heart.title = p.fav ? '取消甄选' : '加入甄选';
       heart.addEventListener('click', (e) => {
@@ -630,28 +626,32 @@
       name.className = 'name';
       name.textContent = p.name || '未命名';
 
-      // 单击=选中并填入；F词条→Forge卡正向提示词；普通→提示词卡；双击=编辑
+
       row.addEventListener('click', () => {
         selId = p.id;
         if (p.forge) {
           if (window.orange.glassLog) window.orange.glassLog('[plib] 点击F词条 ' + (p.name || '') + ' preset=' + (p.presetName || '无'));
-          // 整预设应用（模型/采样器/步数/重绘/正反向词全套）；老词条无presetName则退回只填正向词
+
           if (window.orange.forgeApplyPreset) window.orange.forgeApplyPreset(p.presetName || '', p.text);
           else if (window.orange.forgeFillPos) window.orange.forgeFillPos(p.text);
           if (window.orange.armModule) window.orange.armModule('forge');
         } else {
-          // 来源标记先行（0904机制）：提示词卡收到后，这次填入若带滑块/正则控件就优先翻控件面
-          if (window.orange.glassLog) window.orange.glassLog('[plib] 点击词条 ' + (p.name || '') + ' →发唤醒信号=' + !!window.orange.promptLibFill);
-          if (window.orange.promptLibFill) window.orange.promptLibFill();
-          window.orange.setConfig({ gen: { prompt: p.text } });
-          if (window.orange.armModule) window.orange.armModule('prompt-box');
+
+          window.orange.plibUse(p.id);
         }
         renderList();
       });
       row.addEventListener('dblclick', () => editPrompt(p));
 
       row.append(heart, name);
-      // F词条标识：爱心右侧的F方框
+      if (p.refFiles?.length) {
+        const count=document.createElement('span');
+        count.className='promptRefCount';
+        count.textContent=p.refFiles.length+' 图';
+        count.title='点击时一并载入参考图';
+        row.append(count);
+      }
+
       if (p.forge) {
         const fb = document.createElement('span');
         fb.className = 'fbadge';
@@ -666,25 +666,25 @@
 
   function renderAll() { renderGroups(); renderGbar(); renderList(); }
 
-  // ---------- 弹层：分组新建/改名/换图标/删除 与 提示词编辑/保存 ----------
+
   let dlgCb = null, dlgIcon = null, dlgGid = null;
-  // 图标自选池（新建/编辑分组时点选）
+
   function renderDlgIcons(cur) {
     dlgIcon = cur;
     const box = $('dlgIcons');
     box.innerHTML = '';
     const NAMES = window.PLIB_ICON_NAMES || {};
     Object.keys(PI).forEach((k) => {
-      if (k === 'forgeF') return;   // F组专属标不进自选池
+      if (k === 'forgeF') return;
       const el = document.createElement('div');
       el.className = 'pick' + (dlgIcon === k ? ' cur' : '');
       el.innerHTML = PI[k];
-      el.title = NAMES[k] || k;   // 纯图标：名字只在悬停提示
+      el.title = NAMES[k] || k;
       el.addEventListener('click', () => renderDlgIcons(k));
       box.appendChild(el);
     });
   }
-  // 分组logo选择器（保存提示词时点选目标分组）
+
   function renderDlgGroups(cur) {
     dlgGid = cur;
     const box = $('dlgGroups');
@@ -693,12 +693,12 @@
       const el = document.createElement('div');
       el.className = 'pick' + (dlgGid === grp.id ? ' cur' : '');
       el.innerHTML = groupIcon(grp);
-      el.title = grp.name || '';   // 纯图标：名字只在悬停提示
+      el.title = grp.name || '';
       el.addEventListener('click', () => renderDlgGroups(grp.id));
       box.appendChild(el);
     });
   }
-  // 编辑面=翻牌第三面：记住来处，确定/取消/删除后翻回去
+
   let dlgPrev = 'groups';
   function openDlg({ title, name, text, showText, showDanger, iconPick, groupPick, onOk, onDanger }) {
     $('dlgTitle').textContent = title;
@@ -744,7 +744,7 @@
       },
       onDanger: () => {
         if (!grp) return;
-        // 删分组（内置默认组也可删）：组内提示词并入「其他」（没有则并入第一组），不误删内容
+
         lib.groups = lib.groups.filter((x) => x.id !== grp.id);
         if (!lib.groups.length) lib.groups.push({ id: 'other', name: '其他', icon: 'other' });
         const fb = (lib.groups.find((x) => x.id === 'other') || lib.groups[0]).id;
@@ -765,19 +765,19 @@
         save(); renderList();
       },
       onDanger: () => {
-        trashPrompt(p.id);   // 同走回收站（0904）：设置里可整体恢复
+        trashPrompt(p.id);
         save(); renderList();
       },
     });
   }
 
-  // ---------- 搜索（120ms防抖）：正面/导入面敲字自动翻到列表面看结果 ----------
-  // 0910用户实报"搬运成功但搜不到"：导入完停在导入面（铁律17），此时搜索结果渲染进了藏着的列表面，看起来像没搜到
+
+
   let queryTimer = null;
   function applyQuery() {
     if (query && (view === 'groups' || view === 'import')) {
-      if (flipping) { queryTimer = setTimeout(applyQuery, 150); return; }   // 翻面动画中 flipTo 会直接丢弃请求，等它落定再翻
-      flipTo('list'); return;   // flip内部会renderAll
+      if (flipping) { queryTimer = setTimeout(applyQuery, 150); return; }
+      flipTo('list'); return;
     }
     renderGbar(); renderList();
   }
@@ -789,7 +789,7 @@
     }, 120);
   });
 
-  // 返回：清搜索、翻回logo网格
+
   $('btnBack').innerHTML = I_BACK;
   $('btnBack').addEventListener('click', () => {
     query = '';
@@ -798,7 +798,7 @@
   });
 
 
-  // ---------- 底部：删除选中 / 导入 / 保存当前（图标按钮，右下） ----------
+
   const I_SAVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>';
   const I_IMPORT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
   const I_EXPORT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 8 12 3 17 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>';
@@ -808,18 +808,18 @@
   $('btnDel').innerHTML = I_X;
 
   function updateDelBtn() {
-    if (delArm) delDisarm();   // 换目标/重渲=撤销待确认的删除，防错删新选中的词条
+    if (delArm) delDisarm();
     $('btnDel').disabled = !selId || !lib.prompts.find((x) => x.id === selId);
   }
 
-  // 软删除进回收站（0904用户裁定）：墓碑防工厂词条重启复活；设置卡「恢复系统提示词」整体找回
+
   function trashPrompt(id) {
     const p = lib.prompts.find((x) => x.id === id);
     if (p) { lib.trash = lib.trash || []; lib.trash.push(Object.assign({}, p, { delTs: Date.now() })); }
     lib.prompts = lib.prompts.filter((x) => x.id !== id);
   }
 
-  // 删除=二段确认（0904用户裁定）：点删除→红色"确认删除?"→3秒内再点才真删
+
   let delArm = null;
   function delDisarm() {
     clearTimeout(delArm); delArm = null;
@@ -840,12 +840,17 @@
     save(); renderList();
   });
 
-  // ---------- 同步页（1012）：点「更新词条」格 → 翻牌 → 列出云端条目 → 勾选 → 同步 ----------
-  // UI 与「搬运提示词」那面完全一致（用户裁定）：.irow + .ick + .imeta(.iname/.iprev) + 右侧徽标
+
+
   const sync = { items: [], picked: new Set(), busy: false };
-  const S_TAG = { new: '新', chg: '可更新', same: '已最新', mine: '你改过' };
-  // 徽标配色：新的/可更新=高亮；已最新/你改过=灰（跟搬运面的 .ibadge 一个调子）
-  const S_BADGE = { new: 'accent', chg: 'accent', same: '', mine: 'mute' };
+
+
+  const S_TAG = { new: '新', has: '新', chg: '可更新', same: '已最新', mine: '你改过' };
+
+  const S_BADGE = { new: 'accent', has: 'accent', chg: 'accent', same: '', mine: 'mute' };
+
+
+  const pendingSync = (x) => x && x.state !== 'same' && x.state !== 'gone';
 
   function syncCount() {
     const n = sync.items.filter((x) => sync.picked.has(x.key)).length;
@@ -859,16 +864,18 @@
     const list = $('slist');
     list.innerHTML = '';
     if (!sync.items.length) {
-      list.innerHTML = '<div id="sempty">云端还没有词条<br><span style="font-size:10px;opacity:0.75">（发布词条后这里就能看到）</span></div>';
+      list.innerHTML = sync.total
+        ? '<div id="sempty">词条都是最新的<br><span style="font-size:10px;opacity:0.75">（云端 ' + sync.total + ' 条你都已收下，有新的会出现在这里）</span></div>'
+        : '<div id="sempty">云端还没有词条<br><span style="font-size:10px;opacity:0.75">（发布词条后这里就能看到）</span></div>';
       syncCount();
       return;
     }
-    // 分组名（预览行里显示"会进哪个组"）——和搬运面显示分组选择器同一个信息位
+
     const gname = (id) => { const g = (lib.groups || []).find((x) => x.id === id); return g ? (g.name || g.id) : (id || '其他'); };
     sync.items.forEach((it) => {
       const on = sync.picked.has(it.key);
       const row = document.createElement('div');
-      // 复用搬运面的类：.off=没勾的变暗；.done=这次同步过的亮边；.nopick=你改过的不可点
+
       row.className = 'irow' + (on ? '' : ' off') + (it.done ? ' done' : '') + (it.state === 'mine' ? ' nopick' : ' pick');
       row.dataset.key = it.key;
       row.setAttribute('data-pass', '');
@@ -885,9 +892,9 @@
       nm.title = it.name;
       const pv = document.createElement('span');
       pv.className = 'iprev';
-      // 预览行 = 状态说明（跟搬运面的"预览正文"同一个位置，给的是这条会怎样）
+
       pv.textContent = it.state === 'mine' ? '你改过它 — 同步不会覆盖你的版本'
-        : it.state === 'new' ? '云端新词条 · 同步后进「' + gname(it.group) + '」'
+        : (it.state === 'new' || it.state === 'has') ? '云端新词条 · 同步后进「' + gname(it.group) + '」'
         : it.state === 'chg' ? '云端有更新 · 同步后覆盖（你没改过）'
         : '与云端一致 · 无需更新';
       meta.append(nm, pv);
@@ -914,12 +921,17 @@
   }
 
   async function openSync() {
-    sync.items = []; sync.picked = new Set(); sync.busy = false; sync.touched = new Set();
+    sync.items = []; sync.total = 0; sync.picked = new Set(); sync.busy = false; sync.touched = new Set();
     flipTo('sync');
     $('slist').innerHTML = '<div id="sempty">正在检查云端…</div>';
     syncCount();
     let r;
-    try { r = await window.orange.plibUpdatePreview(); }
+    try {
+      r = await Promise.race([
+        window.orange.plibUpdatePreview(),
+        new Promise((res) => setTimeout(() => res({ ok: false, message: '连不上更新地址（等了 20 秒没回应）' }), 20000)),
+      ]);
+    }
     catch (e) { r = { ok: false, message: (e && e.message) || '检查失败' }; }
     if (!r || !r.ok) {
       $('slist').innerHTML = '<div id="sempty">' + ((r && r.message) || '检查失败') +
@@ -927,8 +939,9 @@
       syncCount();
       return;
     }
-    sync.items = r.items || [];
-    // 默认全勾上（用户裁定）；"你改过"的不勾（同步也不会动它）
+    sync.items = (r.items || []).filter(pendingSync);
+    sync.total = (r.items || []).length;
+
     sync.picked = new Set(sync.items.filter((x) => x.state !== 'mine').map((x) => x.key));
     renderSync();
   }
@@ -954,12 +967,12 @@
     catch (e) { r = { ok: false, message: (e && e.message) || '同步失败' }; }
     sync.busy = false;
     if (r && r.ok) {
-      // 刚同步过的这几条打 done 标（跟搬运面的「已导入」亮边一个意思），再刷新状态
-      const did = new Set(keys);
+
       try {
         const p = await window.orange.plibUpdatePreview();
         if (p && p.ok) {
-          sync.items = (p.items || []).map((x) => Object.assign({}, x, { done: did.has(x.key) && (r.added || r.updated) }));
+          sync.items = (p.items || []).filter(pendingSync);
+          sync.total = (p.items || []).length;
           sync.picked = new Set();
         }
       } catch (_) {}
@@ -976,34 +989,37 @@
   });
 
   $('btnSave').addEventListener('click', async () => {
-    const cfg = await window.orange.getConfig();
-    const text = (cfg.gen && cfg.gen.prompt) || '';
-    if (!text.trim()) return;
+    let cfg = null;
+    try { cfg = await window.orange.getConfig(); } catch (e) {
+      try { window.orange.ologWrite && window.orange.ologWrite('保存提示词：读配置失败（' + ((e && e.message) || e) + '）', 'err'); } catch (e2) {}
+      return;
+    }
+    const text = (cfg && cfg.gen && cfg.gen.prompt) || '';
+    if (!text.trim()) {
+
+      try { window.orange.ologWrite && window.orange.ologWrite('保存提示词：先在提示词输入框里写点内容，再回来点保存', 'err'); } catch (e) {}
+      return;
+    }
     openDlg({
       title: '保存当前提示词 · 点logo选分组',
       name: '', text, showText: true,
       groupPick: { cur: curGroup },
-      onOk: (nm, tx, ex) => {
+      onOk: async (nm, tx, ex) => {
         if (!tx.trim()) return;
-        const gid = (ex && ex.gid) || curGroup;
-        lib.prompts.push({
-          id: 'p' + Date.now(),
-          name: nm || tx.trim().slice(0, 12),
-          text: tx, group: gid,
-          fav: false,
-          ts: Date.now(),
-        });
-        curGroup = gid;   // 跳到保存目标分组，存进哪一眼看得见
-        save(); renderAll();
+        const group = (ex && ex.gid) || curGroup;
+        const saved=await window.orange.plibSaveCurrent({name:nm,text:tx,group,fav:false});
+        if (!saved.ok) {window.orange.ologWrite(saved.error,'err');return;}
+        curGroup=saved.group;
+        renderAll();
       },
     });
   });
 
   $('btnImport').addEventListener('click', async () => {
-    await window.orange.plibImport(curGroup);   // 结果经 plib-changed 广播回来刷新
+    await window.orange.plibImport(curGroup);
   });
 
-  // ---------- 批量导入面（0906）：文件夹/老插件 → 候选（勾选·改名·改组）→ 入库（复制语义）→ 可撤销 ----------
+
   const imp = { items: [], forge: [], forgeOn: true, label: '', lastBatch: null, busy: false, source: '', picks: [] };
   $('ibarIco').innerHTML = I_INBOX;
   $('ibtnBack').innerHTML = I_BACK;
@@ -1011,8 +1027,8 @@
   $('ibtnDir').innerHTML = I_FOLDER + '<span>选择文件夹</span>';
   $('ibtnPlugin').innerHTML = I_PLUG + '<span>搬运插件</span>';
   $('ibtnRestore').innerHTML = I_RESTORE + '<span>恢复系统提示词</span>';
-  // 搬回键：库里存在"最近从插件搬来的一批"才现身（重启后也在）；点击=整批移出来福库，
-  // 库里原有词条/搬运时因重复没入库的对象都不带批次标记，天然不动；插件侧文件从未被碰过
+
+
   async function syncCarryBack() {
     try {
       const st = await window.orange.plibCarryStatus();
@@ -1021,7 +1037,17 @@
       if (st && st.batch) btn.textContent = '搬回 ' + st.count + ' 条';
     } catch (e) {}
   }
+
+  let carryArmT = null;
   $('ibtnCarry').addEventListener('click', async () => {
+    const btn = $('ibtnCarry');
+    if (!carryArmT) {
+      btn.dataset.label = btn.textContent;
+      btn.textContent = '再点一次确认' + btn.dataset.label;
+      carryArmT = setTimeout(() => { carryArmT = null; btn.textContent = btn.dataset.label; }, 3000);
+      return;
+    }
+    clearTimeout(carryArmT); carryArmT = null; btn.textContent = btn.dataset.label;
     const r = await window.orange.plibCarryBack();
     $('ifootCnt').textContent = r && r.ok ? '已搬回：移除 ' + r.removed + ' 条（原有词条未动）' : '✗ ' + ((r && r.error) || '搬回失败');
     imp.items.forEach((it) => { if (it.done) { it.done = false; it.on = true; } });
@@ -1050,7 +1076,7 @@
       $('ibtnGo').disabled = true;
       return;
     }
-    // 搬运插件选单（0908用户裁定）：本机橙子系列插件全列出来，只有魔改版那行可点（.pick），其余灰掉不可点（.nopick）
+
     if (imp.picks.length) {
       imp.picks.forEach((p) => {
         const row = document.createElement('div');
@@ -1111,9 +1137,9 @@
     $('ifootCnt').textContent = '已勾选 ' + n + (imp.forge.length && imp.forgeOn ? ' · Forge预设 ' + imp.forge.length : '');
     $('ibtnGo').disabled = imp.busy || (!n && !(imp.forge.length && imp.forgeOn));
   }
-  // 容器级事件委托（止血规范：监听挂容器，data-act寻址，重渲不丢）
+
   $('ilist').addEventListener('click', (e) => {
-    const pk = e.target.closest('.irow.pick');   // 搬运选单：点魔改版那行=扫它；灰行没有 .pick 天然不响应
+    const pk = e.target.closest('.irow.pick');
     if (pk) { scanPlugin(pk.dataset.id); return; }
     const act = e.target.dataset && e.target.dataset.act;
     if (act === 'forge') { imp.forgeOn = !imp.forgeOn; renderImport(); return; }
@@ -1136,15 +1162,15 @@
   });
   function takeScan(r, label) {
     if (!r || !r.ok) { if (r && !r.canceled) $('isrcLab').textContent = '✗ ' + (r.error || '扫描失败'); return; }
-    imp.picks = [];   // 扫描成功=离开插件选单
+    imp.picks = [];
     imp.items = (r.items || []).map((it) => Object.assign({}, it, { on: !it.dup, done: false }));
     imp.forge = (r.forge || []).map((f) => f.file);
     imp.forgeOn = imp.forge.length > 0;
     imp.label = label + ' · ' + (r.files || 0) + ' 个文件' + (r.unknown ? '（' + r.unknown + ' 个不认识的格式已跳过）' : '')
-      + (r.sources ? ' · ' + [...new Set(r.sources.map((s) => s.id.replace(/^com\./, '')))].join(',') : '');   // 同一插件多层目录共存只报一次
+      + (r.sources ? ' · ' + [...new Set(r.sources.map((s) => s.id.replace(/^com\./, '')))].join(',') : '');
     imp.lastBatch = null;
     $('ibtnUndo').style.display = 'none';
-    syncCarryBack();   // 扫描后也刷新搬回键（旧批次回退解析在主进程）
+    syncCarryBack();
     renderImport();
   }
   $('ibtnDir').addEventListener('click', async () => {
@@ -1153,7 +1179,7 @@
     imp.source = 'dir';
     takeScan(r, r && r.label ? '文件夹「' + r.label + '」' : '文件夹');
   });
-  // 搬运插件（0908改）：先列本机橙子系列插件，只有魔改版可点、其余灰掉只看名字；点了才扫（主进程同样只认魔改版）
+
   $('ibtnPlugin').addEventListener('click', async () => {
     if (imp.busy) return;
     const r = await window.orange.plibListPlugins();
@@ -1168,7 +1194,7 @@
     imp.source = 'plugin';
     takeScan(r, (r && r.label) || '来福魔改版');
   }
-  // 恢复系统提示词（0904 用户裁定的功能，0910 从设置卡搬到这里）：回收站整体找回 + 工厂词条补种；结果经 plib-changed 广播刷新
+
   $('ibtnRestore').addEventListener('click', async () => {
     if (imp.busy) return;
     const btn = $('ibtnRestore');
@@ -1203,7 +1229,7 @@
     $('ifootCnt').textContent = msg;
     $('ibtnUndo').style.display = imp.lastBatch ? '' : 'none';
     syncCarryBack();
-    // 外部写入后停在能看见结果的视图（铁律17）：留在导入面，行上打「已导入」徽标 + 边框亮一次
+
     const lg = document.querySelector('.lg');
     if (lg) { let ring = lg.querySelector(':scope > .glowring.once'); if (!ring) { ring = document.createElement('div'); ring.className = 'glowring once'; lg.appendChild(ring); } else { ring.classList.remove('once'); void ring.offsetWidth; ring.classList.add('once'); } }
   });
@@ -1217,11 +1243,11 @@
     $('ifootCnt').textContent = r && r.ok ? '已撤销，移除 ' + r.removed + ' 条' : '撤销失败';
   });
 
-  // ---------- 初始化 ----------
+
   (async () => {
     lib = await window.orange.plibGet();
     if (!lib.groups.length) lib.groups.push({ id: 'other', name: '其他', icon: 'other' });
-    // 开卡落在第一个有词条的分组——全空组打头时点开一片空白，体感像坏了
+
     const firstFull = lib.groups.find((g) => lib.prompts.some((p) => p.group === g.id));
     curGroup = (firstFull || lib.groups[0]).id;
     renderAll();
@@ -1229,8 +1255,8 @@
   if (window.orange.onPlibChanged) {
     window.orange.onPlibChanged((l) => {
       lib = l;
-      // 兜底（0907"搬回后卡上还显示旧词条"）：当前分组被整批清空/删没了就退回分组面，
-      // 避免停在一个已经不存在内容的列表视图里让用户以为没删掉
+
+
       if (view === 'list' && !query && !lib.prompts.some((p) => p.group === curGroup)) {
         if (!flipping) flipTo('groups');
         else renderAll();
@@ -1239,5 +1265,6 @@
   }
 </script>
 <script src="glass.js"></script>
+<script src="prompt-motion.js" data-lift data-items="#groups > .gtile, #list > .row, .dlgGrid > .pick, .irow.pick"></script>
 </body>
 </html>

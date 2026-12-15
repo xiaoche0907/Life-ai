@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<link rel="stylesheet" href="theme.css" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  #card {
+    position: absolute; inset: 12px;
+    border-radius: 22px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    color: var(--text);
+  }
+  #head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 14px 8px;
+    cursor: grab;
+  }
+  #head:active { cursor: grabbing; }
+  #head .title { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: #fff; flex-shrink: 0; }
+  #head .title svg { width: 16px; height: 16px; color: var(--accent-text); }
+  #head .sp { flex: 1; }
+  .hbtn {
+    height: 26px; padding: 0 10px; border-radius: 9px;
+    display: flex; align-items: center; gap: 5px;
+    font-size: 11px; cursor: pointer;
+    background: var(--btn-bg); color: var(--text);
+    border: 1px solid transparent;
+  }
+  .hbtn:hover { background: var(--btn-bg-hover); }
+  #tileMode[hidden], #prompt[hidden], #upscaleHint[hidden] { display: none; }
+  #tileMode { flex: none; padding: 0 6px; gap: 6px; border-radius: 5px; }
+  #tileMode::after { content: ''; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-1px) rotate(45deg); }
+  #upscaleHint { flex: none; margin: 2px 14px 9px; font-size: 11px; line-height: 1.5; color: var(--text-dim); }
+  .hbtn svg { width: 13px; height: 13px; }
+
+  #genWrap { flex: none; margin: 2px 14px 6px; display: flex; min-width: 0; }
+  #genWrap iframe { display: block; width: 100%; height: 26px; border: 0; background: transparent; }
+  #genModels { display: none; position: absolute; z-index: 200; left: 12px; right: 12px; border-radius: 9px; background: var(--option-bg); box-shadow: 0 4px 12px #0006; max-height: 200px; overflow: auto; }
+  #genModels.show { display: block; top: var(--gen-menu-top, 120px); }
+  #genModels .mi { padding: 6px 10px; cursor: pointer; font-size: 12px; overflow-wrap: anywhere; }
+  #genModels .mi:hover { background: var(--accent-soft); }
+
+  #prompt {
+    flex: none; margin: 0 14px 8px; height: 54px; resize: none;
+    border: 1px solid var(--inset-border); border-radius: 10px;
+    background: var(--inset-bg); color: var(--text);
+    font-size: 11.5px; line-height: 1.5; padding: 7px 9px; outline: none;
+    user-select: text; cursor: text;
+  }
+  #prompt:focus { border-color: var(--accent-border); }
+
+  #ctrl { flex: none; display: flex; align-items: center; gap: 12px; padding: 0 14px 8px; flex-wrap: wrap; }
+  .ctl { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 190px; }
+  .ctl > span { flex: none; font-size: 11px; color: var(--text-dim); }
+  .ctl > b { flex: none; font-size: 11px; color: var(--accent-text); min-width: 46px; text-align: right; font-weight: 600; }
+  .ctl input[type=range] { flex: 1; min-width: 60px; }
+  .modes { flex: none; display: flex; gap: 4px; }
+  .modes button {
+    height: 22px; padding: 0 8px; border-radius: 7px; cursor: pointer;
+    border: 1px solid var(--inset-border); background: var(--btn-bg); color: var(--text-dim);
+    font-size: 10.5px;
+  }
+  .modes button.on { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent-text); }
+
+  #stage { flex: 1; min-height: 90px; margin: 0 14px 8px; position: relative; border-radius: 12px; background: rgba(0,0,0,0.16); overflow: hidden; }
+  #shotBox { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #shot { max-width: 100%; max-height: 100%; display: block; pointer-events: none; }
+  #overlay { position: absolute; inset: 0; }
+  #overlay .tk {
+    position: absolute; border: 1px solid var(--accent-text);
+    background: color-mix(in srgb, var(--accent-text) 12%, transparent);
+    border-radius: 3px; touch-action: none; cursor: move;
+  }
+  #overlay .tk .no { position: absolute; left: 3px; top: 2px; font-size: 9px; line-height: 1; color: var(--accent-text); opacity: .85; pointer-events: none; }
+
+  #overlay .tk.miss {
+    border: 1.5px solid #ff4d40;
+    background: color-mix(in srgb, #ff4d40 24%, transparent);
+    box-shadow: 0 0 0 1px rgba(255,77,64,0.35), 0 0 12px rgba(255,77,64,0.4);
+    cursor: pointer;
+    z-index: 3;
+  }
+  #overlay .tk.miss .no { color: #ff6b60; opacity: 1; font-weight: 600; }
+  #overlay .tk.miss .hd { display: none; }
+  #overlay .tk.miss::after {
+    content: '没出图 · 点一下';
+    position: absolute; left: 3px; bottom: 2px;
+    font-size: 9px; line-height: 1; color: #ff9a92; pointer-events: none; white-space: nowrap;
+  }
+  #overlay .tk .hd { position: absolute; width: 7px; height: 7px; border-radius: 2px; background: var(--accent-text); opacity: 0; }
+  #overlay .tk:hover .hd { opacity: .9; }
+  #overlay .tk .hd[data-h=nw] { left: -3px; top: -3px; cursor: nwse-resize; }
+  #overlay .tk .hd[data-h=ne] { right: -3px; top: -3px; cursor: nesw-resize; }
+  #overlay .tk .hd[data-h=sw] { left: -3px; bottom: -3px; cursor: nesw-resize; }
+  #overlay .tk .hd[data-h=se] { right: -3px; bottom: -3px; cursor: nwse-resize; }
+  #overlay .tk .hd[data-h=n] { left: 50%; top: -3px; margin-left: -3.5px; cursor: ns-resize; }
+  #overlay .tk .hd[data-h=s] { left: 50%; bottom: -3px; margin-left: -3.5px; cursor: ns-resize; }
+  #overlay .tk .hd[data-h=w] { left: -3px; top: 50%; margin-top: -3.5px; cursor: ew-resize; }
+  #overlay .tk .hd[data-h=e] { right: -3px; top: 50%; margin-top: -3.5px; cursor: ew-resize; }
+  #empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11.5px; color: var(--text-dim); padding: 12px; line-height: 1.7; }
+  #empty b { color: var(--accent-text); font-weight: 600; }
+
+  #ask { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; z-index: 6; background: rgba(0,0,0,0.38); }
+  #ask.show { display: flex; }
+  #ask .box {
+    width: min(300px, 88%); padding: 15px 16px 13px; border-radius: 14px;
+    background: var(--option-bg, #23262d); border: 1px solid var(--inset-border);
+    box-shadow: 0 12px 32px #0009; text-align: center;
+  }
+  #ask .t { font-size: 12.5px; line-height: 1.65; margin-bottom: 12px; }
+  #ask .t b { color: #ff8a80; font-weight: 700; }
+  #ask .btns { display: flex; gap: 8px; justify-content: center; }
+  #ask button {
+    height: 30px; padding: 0 14px; border-radius: 9px; cursor: pointer;
+    border: 1px solid var(--inset-border); background: var(--btn-bg); color: var(--text);
+    font-size: 12px;
+  }
+  #ask button:hover { background: var(--btn-bg-hover); }
+  #ask button.primary { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+
+  #shotDel {
+    position: absolute; right: 8px; top: 8px; z-index: 3;
+    width: 26px; height: 26px; border-radius: 50%;
+    display: none; align-items: center; justify-content: center;
+    border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(20,20,24,0.62); color: var(--text);
+    cursor: pointer;
+  }
+  #shotDel.show { display: flex; }
+  #shotDel:hover { background: rgba(200,60,55,0.85); border-color: rgba(255,255,255,0.35); color: #fff; }
+  #shotDel svg { width: 13px; height: 13px; }
+  #shotDel:disabled { opacity: 0.4; cursor: default; }
+
+  #foot { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px 12px; }
+  #status { flex: 1; min-width: 0; font-size: 10.5px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #status.err { color: #ff7b70; }
+  #status.ok { color: var(--accent-text); }
+  #stopBtn { display: none; }
+  #stopBtn.show { display: block; }
+  #goBtn {
+    height: 32px; padding: 0 22px;
+    border: 1px solid var(--accent-border); border-radius: 11px;
+    background: var(--accent-soft); color: var(--accent-text);
+    font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  #goBtn:hover { background: color-mix(in srgb, var(--accent-soft) 80%, #fff 20%); }
+  #goBtn:disabled { opacity: 0.5; cursor: default; }
+  #genStatus { flex: 0 1 auto; min-width: 0; margin-right: 4px; color: var(--text-dim); font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #genStatus.err { color: var(--err); }
+  #genStatus:empty { display: none; }
+</style>
+</head>
+<body>
+<script src="icons.js"></script>
+<div id="card" class="lg">
+  <div id="head">
+    <span class="title"><span id="ico"></span>分区跑图</span>
+    <span class="sp"></span>
+    <button class="hbtn" id="capBtn" data-pass><span id="capIco"></span>读取画面</button>
+  </div>
+  <div id="genWrap" data-pass><iframe id="genBar" title="分区跑图的生成参数"></iframe></div>
+  <div id="genModels" data-pass></div>
+  <textarea id="prompt" data-nodrag placeholder="写一段提示词，每一块都用这同一段提示词生成…"></textarea>
+  <div id="upscaleHint" hidden>按原始像素取图，每块返回一张，按原位置贴回。8K 小图可能先升至 2K，分两次计费。</div>
+  <div id="ctrl">
+    <label class="ctl"><span>分块数量</span><input type="range" id="nRange" min="2" max="36" step="1" value="4" data-pass /><b id="nVal">4 块</b></label>
+    <label class="ctl"><span>交叠像素</span><input type="range" id="oRange" min="0" max="400" step="5" value="80" data-pass /><b id="oVal">80 px</b></label>
+    <div class="modes" data-pass>
+      <button id="mEq" class="on">等比缩放</button>
+      <button id="mH">横向拉伸</button>
+      <button id="mFree">自由变形</button>
+    </div>
+  </div>
+  <div id="stage" data-nodrag>
+    <div id="shotBox"><img id="shot" alt="" /></div>
+    <div id="overlay"></div>
+    <button id="shotDel" data-pass title="删除这张画面"></button>
+    <div id="empty">点右上角 <b>读取画面</b>，从 PS 抓取当前选区（没有选区就抓整幅画布）<br>抓到后可以直接拖动分块框调整位置和大小</div>
+    <div id="ask">
+      <div class="box">
+        <div class="t">第 <b id="askNo">1</b> 块一张图都没回来<br>需要再跑一次吗？</div>
+        <div class="btns"><button id="askYes" class="primary" data-pass>再跑一次</button><button id="askNoBtn" data-pass>不用了</button></div>
+      </div>
+    </div>
+  </div>
+  <div id="foot">
+    <span id="genStatus" aria-live="polite"></span>
+    <span id="status">还没有读取画面</span>
+    <button class="hbtn" id="stopBtn" data-pass>停止</button>
+    <button class="hbtn pill" id="tileMode" data-pass data-nodrag hidden aria-haspopup="menu">正常跑图</button>
+    <button id="goBtn" data-pass>▶ 生成</button>
+  </div>
+</div>
+
+<script src="card-menu.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  $('ico').innerHTML = window.ORANGE_ICONS.tile;
+  $('capIco').innerHTML = window.ORANGE_ICONS.camera;
+
+  const RATIOS = { '1:1': 1, '4:3': 4 / 3, '3:4': 3 / 4, '3:2': 3 / 2, '2:3': 2 / 3, '16:9': 16 / 9, '9:16': 9 / 16, '21:9': 21 / 9, '2.35:1': 2.35 };
+
+  let st = { image: null, mime: 'image/jpeg', w: 0, h: 0, docW: 0, docH: 0, docId: null, selection: null, fullMode: false };
+  let blocks = [];
+  let mode = 'eq';
+  let nWanted = 4;
+  let overlapDoc = 80;
+  let ratioLabel = 'Auto';
+  let busy = false;
+  let drag = null;
+  let disp = { left: 0, top: 0, w: 0, h: 0, k: 1 };
+  let missSet = new Set();
+  let askBlock = 0;
+  let upscale = false, activeRoute = '', dedicated = false;
+  function syncMode(s) {
+    const route = s.provider + '/' + s.model;
+    dedicated = route === 'evolink/gemini-nano-banana-3-upscale';
+    const canUpscale = dedicated || (['evolink','google'].includes(s.provider) && s.model === 'gemini-nano-banana-3');
+    if (route !== activeRoute) { activeRoute = route; upscale = dedicated; window.closeCardMenu(); }
+    if (!canUpscale) upscale = false;
+    $('tileMode').hidden = !canUpscale;
+    $('tileMode').textContent = upscale ? '超分放大' : '正常跑图';
+    $('prompt').hidden = upscale;
+    $('upscaleHint').hidden = !upscale;
+    $('goBtn').textContent = upscale ? '▶ 分区超分' : '▶ 生成';
+    $('genBar').contentWindow.__setPromptRunMode?.(upscale ? 'tile-upscale' : 'normal');
+  }
+  $('tileMode').onclick = () => {
+    if (busy) return;
+    window.showCardMenu($('tileMode'), ['正常跑图','超分放大'].map((label,i) => ({
+      label, selected: upscale === !!i, run: async () => {
+        if (!i && dedicated) await window.orange.setGenerationSettings('tile', { model:'gemini-nano-banana-3' });
+        upscale = !!i;
+        await readSettings();
+      }
+    })));
+  };
+
+  const setStatus = (t, cls) => { const s = $('status'); s.textContent = t; s.className = cls || ''; };
+
+  function aspectOf(label) {
+    const r = RATIOS[label];
+    return r > 0 ? r : 1;
+  }
+
+
+
+  function autoGrid() {
+    if (!st.w || !st.h) { blocks = []; return; }
+    const r = aspectOf(ratioLabel);
+    const o = overlapDoc * (st.w / Math.max(1, st.docW));
+    const n = Math.max(2, Math.min(64, Math.round(nWanted)));
+    let best = null;
+    for (let cols = 1; cols <= n; cols++) {
+      const rows = Math.ceil(n / cols);
+      const base = Math.floor(n / rows), rem = n - base * rows;
+      const counts = Array.from({ length: rows }, (_, j) => base + (j < rem ? 1 : 0)).filter((k) => k > 0);
+      if (counts.length !== rows || counts.some((k) => k > cols)) continue;
+      let lo = 0, hi = Math.min(st.w / r, st.h);
+      for (const k of counts) {
+        if (k === 1) { const need = st.w / r; lo = Math.max(lo, need); hi = Math.min(hi, need); }
+        else lo = Math.max(lo, (st.w + o * (k - 1)) / (k * r));
+      }
+      if (rows === 1) { lo = Math.max(lo, st.h); hi = Math.min(hi, st.h); }
+      else lo = Math.max(lo, (st.h + o * (rows - 1)) / rows);
+      if (!(lo <= hi + 1e-6)) continue;
+      const bh = lo, bw = r * bh;
+      if (bw > st.w + 0.5 || bh > st.h + 0.5) continue;
+      const score = bh / st.h + Math.abs(cols - rows) * 0.01;
+      if (!best || score < best.score) best = { counts, bw, bh, score };
+    }
+    if (!best) {
+
+
+      const out = [];
+      if (st.h >= st.w) {
+        const bh = Math.min(st.h, st.w / r), bw = r * bh;
+        for (let j = 0; j < n; j++) out.push({ x: (st.w - bw) / 2, y: n > 1 ? j * (st.h - bh) / (n - 1) : 0, w: bw, h: bh });
+      } else {
+        const bw = Math.min(st.w, st.h * r), bh = bw / r;
+        for (let j = 0; j < n; j++) out.push({ x: n > 1 ? j * (st.w - bw) / (n - 1) : 0, y: (st.h - bh) / 2, w: bw, h: bh });
+      }
+      blocks = out;
+      $('nVal').textContent = out.length + ' 块';
+      return;
+    }
+    const out = [];
+    const rows = best.counts.length;
+    const yStep = rows > 1 ? (st.h - best.bh) / (rows - 1) : 0;
+    best.counts.forEach((k, j) => {
+      const xStep = k > 1 ? (st.w - best.bw) / (k - 1) : 0;
+      for (let i = 0; i < k; i++) out.push({ x: i * xStep, y: j * yStep, w: best.bw, h: best.bh });
+    });
+    blocks = out;
+    $('nVal').textContent = out.length + ' 块';
+  }
+
+  function measure() {
+    const box = $('stage').getBoundingClientRect();
+    const img = $('shot');
+    const iw = st.w, ih = st.h;
+    if (!iw || !ih || !img.naturalWidth) { disp = { left: 0, top: 0, w: 0, h: 0, k: 1 }; return; }
+    const availW = box.width, availH = box.height;
+    const k = Math.min(availW / iw, availH / ih);
+    const w = iw * k, h = ih * k;
+    disp = { left: (availW - w) / 2, top: (availH - h) / 2, w, h, k };
+    img.style.width = w + 'px';
+    img.style.height = h + 'px';
+    const ov = $('overlay');
+    ov.style.left = disp.left + 'px';
+    ov.style.top = disp.top + 'px';
+    ov.style.width = w + 'px';
+    ov.style.height = h + 'px';
+  }
+
+  function draw() {
+    const ov = $('overlay');
+    ov.innerHTML = '';
+    if (!st.image) return;
+    measure();
+    if (!disp.k) return;
+    blocks.forEach((b, i) => {
+      const el = document.createElement('div');
+      el.className = 'tk' + (missSet.has(i + 1) ? ' miss' : '');
+      el.dataset.i = i;
+      el.style.left = b.x * disp.k + 'px';
+      el.style.top = b.y * disp.k + 'px';
+      el.style.width = Math.max(2, b.w * disp.k) + 'px';
+      el.style.height = Math.max(2, b.h * disp.k) + 'px';
+      const no = document.createElement('span'); no.className = 'no'; no.textContent = i + 1;
+      el.append(no);
+      ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].forEach((h) => {
+        const hd = document.createElement('span'); hd.className = 'hd'; hd.dataset.h = h; el.append(hd);
+      });
+      ov.append(el);
+    });
+  }
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  function resizeBlock(b0, h, dx, dy) {
+    const minW = Math.max(12, st.w * 0.02), minH = Math.max(12, st.h * 0.02);
+    let { x, y, w, h: hh } = b0;
+    const has = (s) => h.includes(s);
+    const left = has('w'), right = has('e'), top = has('n'), bottom = has('s');
+    if (mode === 'free') {
+      if (left) { const nx = clamp(x + dx, 0, x + w - minW); w += x - nx; x = nx; }
+      if (right) { w = clamp(w + dx, minW, st.w - x); }
+      if (top) { const ny = clamp(y + dy, 0, y + hh - minH); hh += y - ny; y = ny; }
+      if (bottom) { hh = clamp(hh + dy, minH, st.h - y); }
+    } else if (mode === 'h') {
+      if (left) { const nx = clamp(x + dx, 0, x + w - minW); w += x - nx; x = nx; }
+      else if (right) { w = clamp(w + dx, minW, st.w - x); }
+    } else {
+
+      const ar0 = b0.w / b0.h;
+      let nw = w, nh = hh, ax = x, ay = y;
+      const corner = (left || right) && (top || bottom);
+      if (corner) {
+        const candW = left ? w - dx : w + dx;
+        const candH = top ? hh - dy : hh + dy;
+        const useW = Math.abs(Math.log(Math.max(1e-6, (candW / hh))) - Math.log(ar0)) < Math.abs(Math.log(Math.max(1e-6, (candH / w))) - Math.log(ar0));
+        if (useW) { nw = clamp(candW, minW, st.w); nh = nw / ar0; }
+        else { nh = clamp(candH, minH, st.h); nw = nh * ar0; }
+        if (nw > st.w) { nw = st.w; nh = nw / ar0; }
+        if (nh > st.h) { nh = st.h; nw = nh * ar0; }
+        if (left) ax = x + w - nw;
+        if (top) ay = y + hh - nh;
+      } else if (left || right) {
+        nw = clamp(left ? w - dx : w + dx, minW, st.w);
+        nh = nw / ar0;
+        if (nh > st.h) { nh = st.h; nw = nh * ar0; }
+        if (left) ax = x + w - nw;
+        ay = y + (hh - nh) / 2;
+      } else {
+        nh = clamp(top ? hh - dy : hh + dy, minH, st.h);
+        nw = nh * ar0;
+        if (nw > st.w) { nw = st.w; nh = nw / ar0; }
+        if (top) ay = y + hh - nh;
+        ax = x + (w - nw) / 2;
+      }
+      x = clamp(ax, 0, st.w - nw); y = clamp(ay, 0, st.h - nh);
+      w = nw; hh = nh;
+    }
+    x = clamp(x, 0, st.w - minW); y = clamp(y, 0, st.h - minH);
+    w = clamp(w, minW, st.w - x); hh = clamp(hh, minH, st.h - y);
+    return { x, y, w, h: hh };
+  }
+
+  $('overlay').addEventListener('pointerdown', (e) => {
+    if (!st.image || e.button !== 0) return;
+    const tk = e.target.closest('.tk');
+    if (!tk) return;
+    e.preventDefault();
+    const idx = Number(tk.dataset.i);
+    const h = e.target.dataset.h || '';
+    drag = { idx, h, sx: e.clientX, sy: e.clientY, b0: { ...blocks[idx] }, moved: false };
+    tk.setPointerCapture ? tk.setPointerCapture(e.pointerId) : null;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  });
+
+  function onMove(e) {
+    if (!drag) return;
+    const dx = (e.clientX - drag.sx) / disp.k;
+    const dy = (e.clientY - drag.sy) / disp.k;
+    if (!drag.moved && Math.abs(e.clientX - drag.sx) < 2 && Math.abs(e.clientY - drag.sy) < 2) return;
+    drag.moved = true;
+    const b0 = drag.b0;
+    if (!drag.h) {
+      const nx = clamp(b0.x + dx, 0, st.w - b0.w);
+      const ny = clamp(b0.y + dy, 0, st.h - b0.h);
+      blocks[drag.idx] = { ...b0, x: nx, y: ny };
+    } else {
+      blocks[drag.idx] = resizeBlock(b0, drag.h, dx, dy);
+    }
+    const el = $('overlay').querySelector('.tk[data-i="' + drag.idx + '"]');
+    const b = blocks[drag.idx];
+    if (el) {
+      el.style.left = b.x * disp.k + 'px';
+      el.style.top = b.y * disp.k + 'px';
+      el.style.width = Math.max(2, b.w * disp.k) + 'px';
+      el.style.height = Math.max(2, b.h * disp.k) + 'px';
+    }
+  }
+
+  function onUp() {
+    const d = drag;
+    drag = null;
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+
+    if (d && !d.moved && !d.h && missSet.has(d.idx + 1)) showAsk(d.idx + 1);
+  }
+
+
+  function showAsk(no) {
+    if (busy) { setStatus('这一轮还在跑，跑完再重跑', 'err'); return; }
+    askBlock = no;
+    $('askNo').textContent = no;
+    $('ask').classList.add('show');
+  }
+  function hideAsk() { $('ask').classList.remove('show'); askBlock = 0; }
+  $('askNoBtn').onclick = hideAsk;
+  $('ask').addEventListener('pointerdown', (e) => { if (e.target === $('ask')) hideAsk(); });
+  $('askYes').onclick = async () => {
+    const no = askBlock;
+    hideAsk();
+    if (!no || busy) return;
+    startBusy();
+    setStatus('第 ' + no + ' 块 正在重跑…', 'ok');
+    try {
+      const r = await window.orange.tile('rerun', { block: no - 1 });
+      if (!(r && r.ok)) {
+        finishBusy();
+        setStatus((r && r.error) || '重跑没有开始', 'err');
+      }
+    } catch (e) {
+      finishBusy();
+      setStatus('重跑出错：' + ((e && e.message) || e), 'err');
+    }
+  };
+
+  function setMode(m) {
+    mode = m;
+    $('mEq').classList.toggle('on', m === 'eq');
+    $('mH').classList.toggle('on', m === 'h');
+    $('mFree').classList.toggle('on', m === 'free');
+  }
+  $('mEq').onclick = () => setMode('eq');
+  $('mH').onclick = () => setMode('h');
+  $('mFree').onclick = () => setMode('free');
+
+  $('nRange').addEventListener('input', () => {
+    nWanted = Number($('nRange').value) || 1;
+    autoGrid();
+    draw();
+  });
+  $('oRange').addEventListener('input', () => {
+    overlapDoc = Number($('oRange').value) || 0;
+    $('oVal').textContent = overlapDoc + ' px';
+    autoGrid();
+    draw();
+  });
+
+  async function capture() {
+    setStatus('正在从 PS 读取画面…');
+    $('capBtn').disabled = true;
+    try {
+      const r = await window.orange.tile('capture');
+      if (!r || !r.ok) { setStatus((r && r.error) || '读取失败', 'err'); return; }
+      st = r;
+      $('shot').src = 'data:' + st.mime + ';base64,' + st.image;
+      $('empty').style.display = 'none';
+      shotHas(true);
+      $('shot').onload = () => { autoGrid(); draw(); };
+      if ($('shot').complete && $('shot').naturalWidth) { autoGrid(); draw(); }
+      setStatus('已读取 ' + st.w + '×' + st.h + (st.fullMode ? '（无选区·整幅画布）' : '（选中区域）'));
+    } catch (e) {
+      setStatus('读取失败：' + ((e && e.message) || e), 'err');
+    } finally {
+      $('capBtn').disabled = false;
+    }
+  }
+  $('capBtn').onclick = capture;
+
+
+  $('shotDel').innerHTML = window.ORANGE_ICONS.trash;
+  function shotHas(has) { $('shotDel').classList.toggle('show', !!has); }
+  function clearShot() {
+    st = { image: null, mime: 'image/jpeg', w: 0, h: 0, docW: 0, docH: 0, docId: null, selection: null, fullMode: false };
+    blocks = [];
+    disp = { left: 0, top: 0, w: 0, h: 0, k: 1 };
+    $('shot').removeAttribute('src');
+    $('shot').style.width = '';
+    $('shot').style.height = '';
+    $('overlay').innerHTML = '';
+    $('empty').style.display = '';
+    $('genStatus').textContent = '';
+    shotHas(false);
+    setStatus('还没有读取画面');
+  }
+  $('shotDel').onclick = () => {
+    if (busy) { setStatus('这批还在生成，跑完再删画面', 'err'); return; }
+    if (!st.image) return;
+    clearShot();
+  };
+
+  async function readSettings() {
+    try {
+      const s = await window.orange.getGenerationSettings('tile');
+      if (s && typeof s === 'object') {
+        syncMode(s);
+        const next = s.ratio || 'Auto';
+        if (next !== ratioLabel) {
+          ratioLabel = next;
+          if (st.image) { autoGrid(); draw(); }
+        }
+      }
+      return s || {};
+    } catch (e) { return {}; }
+  }
+
+  window.orange.onGenerationSettings(({ id, settings }) => {
+    if (id !== 'tile' || !settings) return;
+    syncMode(settings);
+    const next = settings.ratio || 'Auto';
+    if (next !== ratioLabel) {
+      ratioLabel = next;
+      if (st.image) { autoGrid(); draw(); }
+    }
+  });
+
+  window.orange.onTileProgress((p) => {
+    if (!p) return;
+    if (p.phase === 'capturing') { setStatus('正在读取原图 · 第 ' + p.block + '/' + p.blockCount + ' 块'); return; }
+    if (p.phase === 'start') { setStatus('开始：共 ' + p.total + ' 张…', 'ok'); return; }
+    if (p.phase === 'done') {
+      missSet = new Set((p.missing || []).map(Number));
+      draw();
+      const missTxt = missSet.size ? '；第 ' + [...missSet].sort((a, b) => a - b).join('、') + ' 块没出图（点红块可重跑）' : '';
+      setStatus(p.stopped ? '已停止（生成 ' + p.made + ' / 贴回 ' + p.placed + '）' : '完成：生成 ' + p.made + ' 张，贴回 ' + p.placed + ' 张' + (p.fail ? '，失败 ' + p.fail : '') + missTxt, (p.fail || missSet.size) ? 'err' : 'ok');
+      finishBusy();
+      return;
+    }
+    if (p.phase === 'block-result') {
+      if (p.made > 0) missSet.delete(p.block); else missSet.add(p.block);
+      draw();
+      return;
+    }
+    if (p.phase === 'rerun-start') { setStatus('第 ' + p.block + ' 块 正在重跑…', 'ok'); return; }
+    if (p.phase === 'rerun-done') {
+      if (p.ok) missSet.delete(p.block); else missSet.add(p.block);
+      draw();
+      finishBusy();
+      setStatus(p.ok
+        ? ('第 ' + p.block + ' 块补好了，已放进「第' + p.block + '块」文件夹' + (p.warn ? '（' + p.warn + '）' : ''))
+        : ('第 ' + p.block + ' 块重跑没成：' + (p.error || '还是没出图')), p.ok ? 'ok' : 'err');
+      return;
+    }
+    if (p.phase === 'generating') setStatus('第 ' + p.block + '/' + p.blockCount + ' 块 · 正在生成第 ' + p.k + ' 张…');
+    if (p.phase === 'made') setStatus('第 ' + p.block + '/' + p.blockCount + ' 块 已出图');
+    if (p.phase === 'placed') setStatus('第 ' + p.block + '/' + p.blockCount + ' 块 已贴回');
+    if (p.phase === 'grouped') setStatus('已按块归到 ' + (p.grouped || 0) + ' 个小文件夹，外面套「来福 分区跑图」', 'ok');
+    if (p.phase === 'error' || p.phase === 'place-fail') setStatus((p.error || '出错') + ' · 仍在继续后面的块', 'err');
+  });
+
+  function finishBusy() { busy = false; $('goBtn').disabled = false; $('stopBtn').classList.remove('show'); }
+  function startBusy() { busy = true; $('goBtn').disabled = true; $('stopBtn').classList.add('show'); }
+
+  $('stopBtn').onclick = () => { window.orange.tile('stop'); setStatus('正在停止（当前这张结束后停）…'); };
+
+  $('goBtn').onclick = async () => {
+    if (busy) return;
+    if (!st.image) { setStatus('先点「读取画面」', 'err'); return; }
+    const s = await readSettings();
+    if (busy) return;
+    const prompt = upscale ? '' : $('prompt').value.trim();
+    if (!prompt && !upscale) { setStatus('提示词为空', 'err'); $('prompt').focus(); return; }
+    if (!blocks.length) { setStatus('没有分块', 'err'); return; }
+    const count = upscale ? 1 : Math.max(1, Math.min(8, Number(s.count) || 1));
+    const total = blocks.length * count;
+    if (total > 64) { setStatus('张数太多（' + blocks.length + ' 块 × ' + count + ' 张 = ' + total + '），先把块数或张数调小', 'err'); return; }
+
+
+    startBusy(); setStatus('开始：共 ' + total + ' 张…', 'ok');
+    const r = await window.orange.tile('run', {
+      docId: st.docId,
+      selection: st.selection,
+      image: st.image,
+      mime: st.mime,
+      blocks: blocks.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h })),
+      prompt,
+      ratio: (!s.ratio || s.ratio === 'Auto') ? '1:1' : s.ratio,
+      provider: s.provider,
+      model: s.model,
+      runMode: upscale ? 'upscale' : 'normal',
+      size: upscale && !['2K','4K','8K'].includes(s.size) ? '2K' : s.size,
+      count,
+    });
+    if (!(r && r.ok)) { finishBusy(); if (!(r && r.stopped)) setStatus((r && r.error) || '没有开始', 'err'); }
+  };
+
+  new ResizeObserver(() => { if (st.image) draw(); }).observe($('stage'));
+
+
+  (() => {
+    $('genBar').addEventListener('load', readSettings);
+    $('genBar').src = 'ai-gen.html?view=toolbar&card=tile';
+    document.addEventListener('pointerdown', (e) => { if (!$('genModels').contains(e.target)) $('genModels').classList.remove('show'); }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('genModels').classList.remove('show'); });
+    new ResizeObserver(() => {
+      $('card').style.setProperty('--gen-menu-top', ($('genWrap').offsetTop + $('genWrap').offsetHeight + 3) + 'px');
+    }).observe($('genWrap'));
+  })();
+
+  readSettings();
+</script>
+<script src="glass.js"></script>
+</body>
+</html>

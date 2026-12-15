@@ -14,15 +14,22 @@
     overflow: hidden;
     color: var(--text);
   }
+
+
   #head {
     display: flex; align-items: center; gap: 8px;
-    padding: 12px 14px 8px;
+    flex: none; height: 36px; padding: 0 10px; z-index: 1001;
     cursor: grab;
   }
   #head:active { cursor: grabbing; }
-  #head .title { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: #fff; }
-  #head .title svg { width: 16px; height: 16px; color: var(--accent-text); }
+  #head .title { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: #fff; }
+  #head .title svg { width: 14px; height: 14px; color: var(--accent-text); }
   #head .sp { flex: 1; }
+
+
+  #head > .title, #head > #pgInfo, #head > .hbtn { position: relative; top: 0; }
+  #pgInfo { font-size: calc(10px * var(--fz, 1)); color: var(--text-dim); letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+  #head .hbtn { width: 20px; height: 20px; font-size: 11px; }
   .hbtn {
     width: 26px; height: 26px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
@@ -31,94 +38,250 @@
   }
   .hbtn:hover { background: var(--btn-bg-hover); }
 
+
+
+
   #list {
-    flex: 1; overflow-y: auto;
-    padding: 0 14px 14px;
+    flex: 1; min-height: 0;
+    overflow-y: auto; overflow-x: hidden;
+    padding: 10px 10px 10px;
     display: flex; flex-direction: column; gap: 10px;
+
+
+
+    overscroll-behavior: contain;
+  }
+  #list::-webkit-scrollbar { width: 0; height: 0; display: none; }
+  #list.custom {
+    display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr));
+    grid-auto-rows:var(--row); gap:6px; align-content:start; clip-path:inset(7px 0);
+  }
+  #list.custom.pad::after { content:""; grid-column:1/-1; grid-row:span var(--pad); pointer-events:none; }
+  #list.custom #empty {grid-column:1/-1}
+  #list.custom .gitem {min-width:0}
+  #list.dense .gitem {border-radius:11px}
+  #list.dense .gtop {padding:5px 7px; gap:2px}
+  #list.dense .grow {gap:3px; align-items:center}
+  #list.dense .gpr {font-size:11px;line-height:16px}
+  #list.dense .gtime {font-size:13px;transform:none;line-height:16px}
+  #list.dense .corr {position:absolute; bottom:6px; left:7px; margin:0; gap:8px}
+  #list.dense .corr .cico {width:16px;height:16px}
+  #list.dense .gtop:has(.corr) .gbot {padding-left:49px}
+  #list.dense :is(.gearly,.gtw,.gvid) {width:22px;height:22px;bottom:3px;right:5px;border-radius:6px}
+  #list.dense :is(.gearly,.gtw,.gvid) svg {width:16px;height:16px}
+  #list.dense .gtw:not(.solo) {right:30px}
+  #list.dense .gdots {right:6px;top:calc(50% - 1px);gap:6px;padding:3px;max-width:calc(100% - 66px);overflow-x:auto;scrollbar-width:none;}
+  #list.tight .gdots {top:auto;bottom:4px;transform:none;right:55px;max-width:calc(100% - 110px)}
+  #list.tight .gbot {display:none}
+  #list.tight .gtop {padding-top:3px}
+  #list.tight .gitem.brief .gbrief {padding-right:22px; font-size:10px}
+  #list.tight .gitem.brief .sub {display:none}
+  #list.tight .gx-abs {top:4px;right:6px}
+  #list.slim .chan {display:none}
+  .chan.gen-stage {display:flex; align-items:center; gap:5px; max-width:calc(100% - 44px); padding:2px 7px; border-radius:6px;
+    background:rgba(16,18,22,.66); font-size:11px; color:#fff; white-space:nowrap; line-height:16px}
+  .chan.gen-stage::before {content:""; flex:none; width:5px; height:5px; border-radius:50%; background:#ffb16b}
+  .gen-stage small {font-size:10px; opacity:.8; overflow:hidden; text-overflow:ellipsis}
+  #list.dense .gen-stage {left:5px; top:4px; font-size:10px; padding:0 5px}
+  #list.dense .gen-stage small {display:none}
+  #list.slim .chan.gen-stage {display:flex;top:1px;left:5px; line-height:13px}
+  #list.slim .gitem:has(.gen-stage) .corr {top:auto;bottom:1px;transform:none}
+  #list.slim .gitem:has(.gen-stage) .gdots {top:auto;bottom:0;right:24px;transform:none;max-width:calc(100% - 76px)}
+  #list.slim .gitem:has(.gen-stage) .gearly.wait {display:none}
+  #list.slim .gitem:has(.gen-stage) .gearly:not(.wait) ~ .gdots {right:50px;max-width:calc(100% - 103px)}
+  #list.slim .corr {left:6px;top:50%;bottom:auto;transform:translateY(-50%);gap:5px}
+  #list.slim .grow {position:absolute;top:50%;right:5px;transform:translateY(-50%)}
+  #list.slim :is(.gearly,.gtw,.gvid) {top:50%;bottom:auto;transform:translateY(-50%);right:25px;width:19px;height:19px}
+  #list.slim .gtw:not(.solo) {right:46px}
+  #list.slim .gdots {right:65px;top:50%;bottom:auto;transform:translateY(-50%);max-width:calc(100% - 108px)}
+  #list.slim .gbrief {margin-left:42px}
+  #list.dense .gx {width:16px;height:16px}
+  #list.dense .gshade { background:linear-gradient(180deg,rgba(0,0,0,.52),rgba(0,0,0,.06) 48%,rgba(0,0,0,.54)); }
+  #taskRange { flex:1; min-width:44px; margin:0; height:16px }
+  #taskCount { width:49px; flex:none; padding:3px 2px 3px 5px; color:var(--text);background:var(--btn-bg);border:1px solid var(--inset-border);border-radius:6px;text-align:center;user-select:text;font:inherit;font-size:12px }
+  #taskCount:focus {outline:1px solid var(--accent)}
+  #taskAuto { font:inherit; font-size:11px; padding:4px 7px; border-radius:7px; border:0; background:var(--btn-bg);color:var(--text-dim);cursor:pointer }
+  #taskAuto.on {color:var(--accent-text);background:color-mix(in srgb,var(--accent) 18%,transparent)}
+  #twSet .tws-row.task-count {gap:8px}
+
+  .gitem {
+    position: relative;
+    flex: 0 0 calc(50% - 5px);
+    min-height: 0;
+    border-radius: 16px;
+    overflow: hidden;
+
+
+    background: transparent;
+    isolation: isolate;
+  }
+  body.one .gitem { flex-basis: 100%; }
+
+  .gitem.has-image {
+    background: #181b21;
+    --text-dim: rgba(255,255,255,.8);
+    --accent-text: color-mix(in srgb,var(--accent) 65%,white);
+  }
+  .gitem.peek .gfade { visibility: hidden; }
+  #card.full-previews > .landscape { --scene-play: paused; }
+  .gbg {
+    position: absolute; inset: 0;
+    background-size: cover; background-position: center;
+    opacity: .56;
+    transition: opacity .22s cubic-bezier(.22,.7,.3,1);
   }
 
-  /* ---------- 一批 = 一个气泡组 ---------- */
-  .gitem {
-    display: flex; align-items: flex-start; gap: 9px;
-    padding: 8px; border-radius: 16px;
-    background: var(--inset-bg);
-    border: 1px solid var(--inset-border);
+  .gbg.antiflip, .gfade.antiflip { scale: 1 -1; }
+  .gbg.hover { opacity: 1; }
+  .gitem.peek .gshade, .gitem.live .gshade { background: linear-gradient(to top, rgba(0,0,0,.62) 0%, rgba(0,0,0,0) 22%); }
+  .gitem.live .gbg { opacity: 1; }
+
+
+  .gbg.input-preview:not(.hover)::before,.gbg.input-preview:not(.hover)::after {
+    content:"";position:absolute;inset:0;pointer-events:none
   }
-  .gin {
-    width: 68px; height: 68px; border-radius: 11px;
-    object-fit: cover; flex-shrink: 0;
-    cursor: pointer;
-    transition: transform 0.15s;
+  .gbg.input-preview:not(.hover)::before {background:rgba(9,12,18,.61)}
+  .gbg.input-preview:not(.hover)::after {
+    background-image:inherit;background-size:contain;background-repeat:no-repeat;background-position:center
   }
-  .gin:hover { transform: scale(1.06); }
-  .ginph {
-    width: 68px; height: 68px; border-radius: 11px; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center;
-    background: var(--btn-bg); color: var(--text-dim); font-size: 12px;
+  .gmeta { margin-left: 6px; font-size: 10px; color: var(--text-dim); font-weight: 400; }
+
+
+  .gfade {
+    position: absolute; inset: 0; pointer-events: none;
+    background-size: 100% 100%, cover; background-position: center;
   }
-  .gmid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-  /* 提示词字号锚定控制台（0908用户反馈"比控制台小"）：根因=进度卡出厂 zoom 0.755 而控制台 1.0，字随卡 zoom 缩了 25%。
-     这里用 --zi 反向补偿：渲染尺寸 = 11px × 文字滑杆(--fz) × (1/zoom) × zoom = 11px×滑杆，与控制台标签(11px)同大，
-     且照常跟随设置里的文字大小。calc 写法不走 glass.js 的 px 自动改写，所以 --fz 要手动乘上。 */
+
+
+  .gshade {
+    position: absolute; inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,.74) 0%, rgba(0,0,0,.34) 58%, rgba(0,0,0,.12) 100%);
+    pointer-events: none;
+    transition: opacity .18s;
+  }
+  .gtop {
+    position: relative; height: 100%;
+    display: flex; flex-direction: column;
+    padding: 8px 10px 8px 8px; gap: 4px;
+  }
+  .grow { display: flex; align-items: flex-start; justify-content: flex-end; gap: 6px; }
+
+
+
+
+  .chan { position: absolute; left: 10px; top: 8px; z-index: 4; font-size: calc(11px * var(--fz, 1) * var(--zic, 1)); line-height: 1.3; color: rgba(255,255,255,.92); text-shadow: 0 1px 3px rgba(0,0,0,.75); max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
   .gpr {
-    font-size: calc(11px * var(--fz, 1) * var(--zi, 1)); line-height: 1.4; color: var(--text); opacity: 0.85;
-    max-height: 2.8em; overflow: hidden;
+    flex: 1; min-width: 0;
+    font-size: calc(11px * var(--fz, 1) * var(--zic, 1)); line-height: 1.35; color: #fff;
+    white-space: nowrap; overflow: hidden;
+    -webkit-mask-image: linear-gradient(to right, #000 0%, rgba(0,0,0,.55) 45%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 0%, rgba(0,0,0,.55) 45%, transparent 100%);
     cursor: pointer;
   }
-  .gpr:hover { color: var(--accent-text); opacity: 1; }
-  .gpr.open { max-height: none; white-space: pre-wrap; }
-  .gouts { display: flex; flex-wrap: wrap; gap: 6px; }
-  .gout {
-    width: 62px; height: 62px; border-radius: 10px;
-    object-fit: cover; cursor: pointer;
-    transition: opacity 0.2s, transform 0.15s;
-  }
-  .gout:hover { transform: scale(1.08); }
-  .gout.dim { opacity: 0.32; }   /* 已贴回：变暗但可无限次重贴 */
-  .goutph {
-    width: 62px; height: 62px; border-radius: 10px;
-    display: flex; align-items: center; justify-content: center;
-    background: var(--btn-bg); color: var(--text-dim); font-size: 13px;
-  }
-  /* 0908用户裁定：失败/截断没能返图的占位=红色✕（不再用⚠警示号） */
-  .goutph.fail { color: var(--err); font-size: 26px; font-weight: 300; line-height: 1; }
+  .gpr.preset { color: var(--accent-text); font-weight: 600; }
+  .gpr.operation-info { mask-image: none; text-overflow: ellipsis; }
+  .gpr:hover { color: var(--accent-text); }
   .gx {
-    width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+    width: 18px; height: 18px; border-radius: 50%; flex: none;
     display: flex; align-items: center; justify-content: center;
-    background: var(--btn-bg); color: var(--text-dim);
-    font-size: 10px; cursor: pointer;
+    background: rgba(0,0,0,.34); color: var(--text-dim);
+    font-size: 9px; cursor: pointer;
   }
-  .gx:hover { color: var(--err); }
-  /* 提前贴回（0916）：橙子 logo 小圆钮，这批里有生成好还没贴的图才出现 */
-  /* 左列：输入图 + 提前贴回钮（0916 用户截图红框位置=缩略图正下方） */
-  .gleft { display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
+  .gx:hover { color: var(--err); background: rgba(0,0,0,.55); }
+  .gx-abs { position: absolute; top: 8px; right: 10px; z-index: 3; }
+  .gspace { flex: 1; }
+
+  .gbot { display: flex; align-items: center; gap: 6px; padding-right: var(--dotsw, 20px); }
+
+
+  .gleft { display: flex; flex-direction: row; align-items: center; gap: 4px; flex-shrink: 0; }
+
+
+  .gtime {
+    display: inline-block;
+    color: #fff;
+    font-family: "Bahnschrift Condensed", "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif;
+    font-size: calc(21px * var(--fz, 1) * var(--zic, 1)); font-weight: 600; letter-spacing: 0.2px; line-height: 1;
+    transform: scaleY(1.2); transform-origin: left bottom;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+    pointer-events: none;
+  }
+  .gtime.run { color: var(--accent-text); }
+
   .gearly {
-    width: 68px; height: 22px; border-radius: 11px;
+    position: absolute; right: 6px; bottom: 6px; z-index: 3;
+    padding: 0; border: none;
+    width: 30px; height: 30px; border-radius: 9px;
     display: flex; align-items: center; justify-content: center;
-    background: var(--btn-bg); color: var(--text-dim); cursor: pointer;
+    cursor: pointer;
   }
-  .gearly svg { width: 14px; height: 14px; }
-  .gearly:hover { color: var(--accent-text); background: var(--accent-soft); }
-  .gearly.wait { opacity: 0.35; cursor: default; pointer-events: none; }   /* 这批还没一张好的：先灰着占位 */
+  .gearly svg { width: 22px; height: 22px; }
+  .gearly.wait { opacity: 0.35; cursor: default; pointer-events: none; }
   .gearly.busy { opacity: 0.4; pointer-events: none; }
+  .gearly.returned::after { content: ''; position: absolute; right: 2px; bottom: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+
+
+
+
+  .gdots {
+    position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+    display: grid; grid-auto-flow: column;
+    grid-auto-columns: 14px; gap: 10px;
+    direction: rtl;
+    z-index: 2;
+  }
+  .gdots > * { direction: ltr; }
+  .gdot {
+    width: 14px; height: 14px; border-radius: 50%; flex: none;
+    background: rgba(255,255,255,.30);
+    box-shadow: 0 0 0 1px rgba(0,0,0,.35);
+    cursor: pointer;
+    transition: transform .13s, background .13s;
+  }
+  .gdot:hover { transform: scale(1.25); }
+  .gdot.done { background: var(--ok); }
+  .gdot.placed { background: color-mix(in srgb, var(--ok) 55%, transparent); }
+  .gdot.fail { background: var(--err); }
+  .gdot.run { background: rgba(255,255,255,.18); cursor: default; }
+  .gdot.run::after {
+    content: ''; display: block; width: 100%; height: 100%;
+    border-radius: 50%; border: 1.5px solid rgba(255,255,255,.85); border-top-color: transparent;
+    animation: spin 0.8s linear infinite;
+  }
+
   #empty { text-align: center; color: var(--text-dim); font-size: 11px; padding: 26px 0; letter-spacing: 1px; }
 
-  /* ---------- 悬停大图预览：出现在鼠标所在的另一半（不挡光标所在行），尽量铺满卡面 ---------- */
-  #bigPrev {
+  #errTip {
     display: none;
-    position: absolute;
-    left: 8px; right: 8px;
-    max-height: 72%;
-    margin: 0 auto;
-    object-fit: contain;
-    border-radius: 14px;
-    box-shadow: 0 14px 40px rgba(0,0,0,0.6);
-    z-index: 30;
+    position: absolute; left: 8px; top: 8px;
+    max-width: calc(100% - 16px);
+    padding: 7px 10px 8px;
+    border-radius: 10px;
+    background: var(--option-bg, #26262b);
+    border: 1px solid color-mix(in srgb, var(--err) 65%, transparent);
+    box-shadow: 0 6px 16px rgba(0,0,0,0.45);
+    color: var(--text);
+    z-index: 31;
     pointer-events: none;
-    background: rgba(0,0,0,0.55);
   }
-  #bigPrev.attop { top: 42px; bottom: auto; }
-  #bigPrev.atbottom { bottom: 8px; top: auto; }
+  #errTip.show { display: block; }
+  #errTip.correction {
+    --hint: var(--accent, #69ccd9);
+    max-width: min(calc(100% - 16px), calc(275px * var(--zic, 1) * var(--fz, 1)));
+    box-sizing: border-box;
+    border-color: color-mix(in srgb, var(--hint) 46%, transparent);
+    padding: calc(8px * var(--zic, 1)) calc(11px * var(--zic, 1));
+  }
+  #errTip.correction .et-h { color: var(--hint); }
+  #errTip.correction .et-m { line-height: 1.55; }
+  #errTip .et-action { display: none; }
+  #errTip.correction .et-action { display: block; color: var(--text-dim); font-size: calc(10px * var(--fz, 1) * var(--zic, 1)); margin-top: 4px; }
+  #errTip .et-h { font-size: calc(10.5px * var(--fz, 1) * var(--zic, 1)); font-weight: 600; color: var(--err); margin-bottom: 3px; letter-spacing: 0.5px; }
+  #errTip .et-m {
+    font-size: calc(11px * var(--fz, 1) * var(--zic, 1)); line-height: 1.45;
+    white-space: pre-wrap; word-break: break-all;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden;
+  }
 
   @keyframes spin { to { transform: rotate(360deg); } }
   .spin18 {
@@ -127,40 +290,291 @@
     border-top-color: var(--accent-text); border-radius: 50%;
     animation: spin 0.8s linear infinite;
   }
+
+  .gitem.brief .gtop { justify-content: center; padding: 9px 10px; }
+  .gbrief { display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: calc(11.5px * var(--fz, 1) * var(--zic, 1)); color: var(--text); min-width: 0; }
+  .gbrief .ico { width: 18px; height: 18px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .gbrief.ok .ico { color: var(--ok); }
+  .gbrief.err, .gbrief.err .ico { color: var(--err); }
+  .gbrief .sub { min-width: 0; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+
+  .gtw {
+    position: absolute; right: 40px; bottom: 6px; z-index: 3;
+    width: 30px; height: 30px; border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .gtw.solo { right: 6px; }
+  .gtw svg { width: 18px; height: 18px; }
+
+  .gvid {
+    position: absolute; right: 6px; bottom: 6px; z-index: 3;
+    width: 30px; height: 30px; border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .gvid svg { width: 20px; height: 20px; }
+  .gvid.wait { cursor: default; pointer-events: none; animation: gvidPulse 1.6s ease-in-out infinite; }
+  @keyframes gvidPulse { 0%, 100% { opacity: .5; } 50% { opacity: .2; } }
+  #head .hbtn svg { width: 13px; height: 13px; }
+
+
+
+  #head #twGear, #head #autoRetSw { width: 26px; height: 26px; flex: none; }
+  #head #twGear svg, #head #autoRetSw svg { width: 17px; height: 17px; }
+
+
+
+  #flipWrap { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+  body.setview #list, body.setview #pgInfo { visibility: hidden; }
+  body.setview #errTip { display: none !important; }
+  #twSet {
+    display: none;
+    position: absolute; inset: 0; z-index: 5;
+    padding: 6px 10px 10px;
+    overflow-y: auto;
+    color: var(--text);
+  }
+  #twSet::-webkit-scrollbar { width: 0; }
+  #twSet.show { display: flex; flex-direction: column; gap: 4px; }
+  .switch { position: relative; width: 36px; height: 19px; flex: none; border-radius: 10px; background: var(--btn-bg); border: 1px solid var(--inset-border); cursor: pointer; }
+  .switch .knob { position: absolute; top: 1px; left: 1px; width: 15px; height: 15px; border-radius: 50%; background: #ccc; transition: left .16s, background .16s; }
+  .switch.on { background: var(--accent); }
+  .switch.on .knob { left: 18px; background: #fff; }
+  .gset-wrap { flex: none; min-width: 0; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+
+
+
+  .gset-head { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+  .gset-t { flex: 1; min-width: 0; font-size: calc(11px * var(--fz, 1) * var(--zic, 1)); color: var(--text-dim); }
+  .gset-save { flex: none; width: 26px; height: 26px; }
+  .gset-save svg { width: 17px; height: 17px; }
+
+  #gsetSave.done { color: var(--ok); }
+
+
+  #gsetFrame { flex: none; width: 100%; height: 360px; border: 0; border-radius: 0; background: transparent; display: block; }
+  .corr { position: relative; flex: none; align-self: flex-start; z-index: 5; display: flex; align-items: center; gap: calc(7px * var(--zic, 1)); padding: 0; margin-top: calc(10px * var(--zic, 1)); }
+  .corr .cico { display: block; width: calc(15px * var(--zic, 1)); height: calc(15px * var(--zic, 1)); color: rgba(255, 255, 255, .40); cursor: pointer; transition: color .15s, opacity .15s; }
+  .corr .cico:hover { color: rgba(255, 255, 255, .85); }
+  .corr .cico.off { color: rgba(255, 255, 255, .20); }
+  .corr .cico.off:hover { color: rgba(255, 255, 255, .55); }
+  .corr .cico svg { display: block; width: 100%; height: 100%; }
+  .corr .cico.ok { color: var(--ok); }
+  .corr .cico.bad { color: var(--err); }
+  .corr .cico.partial { color: #e6ab56; }
+  .corr .cico.pending { color: var(--accent); opacity: .75; }
+  .corr .cico {
+    position:relative; border-radius:50%; border:0; padding:0; background:none;
+    transition:transform .16s ease, box-shadow .16s ease, background-color .16s ease,color .15s, opacity .15s;
+  }
+  .corr .cico::before { content:""; position:absolute; inset:-3px; border-radius:inherit; }
+  #list .corr .cico:not(.pending):is(:hover,:focus-visible) {
+    transform:scale(1.14) !important; background:color-mix(in srgb,currentColor 12%,transparent) !important;
+    box-shadow:0 0 8px 2px color-mix(in srgb,currentColor 40%,transparent) !important;
+  }
+  #list .corr .cico:not(.pending):active { transform:scale(.96) !important; }
+  .corr .cico.pending { cursor:progress; }
+  .corr .cico.bad { color:#ff575e; }
+  @media (prefers-reduced-motion:reduce) { .corr .cico {transition:none} }
+  #twSet .tws-row { flex: none; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; padding: 2px 2px 2px 6px; }
+  #twSet .tws-k { font-size: calc(11px); color: var(--text-dim); }
+  #twSet .seg { display: flex; flex-direction: row; padding: 2px; border-radius: 999px; background: var(--btn-bg); }
+  #twSet .sg { padding: 3px 11px; border-radius: 999px; color: var(--text-dim); cursor: pointer; font-size: calc(11px); transition: background .15s, color .15s; }
+  #twSet .sg:hover { color: var(--text); }
+  #twSet .sg.on { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--accent-text); }
+  #twSet .sg.dis { opacity: .35; cursor: not-allowed; }
+  #twSet .sg.dis:hover { color: var(--text-dim); }
+
+  #twSet .thumb-row {gap:8px; margin-top:3px}
+  #twSet .thumb-row .tws-k { min-width:5em; }
+  #twSet .thumb-row #twThumbV:not(.on) {border-color:var(--inset-border)}
+  #twSet #twThumb { flex: 1; min-width: 40px; height: 16px; margin: 0; }
+  #twSet #twThumbV {cursor:pointer; font:inherit; font-size:calc(11px); text-align:center; background:var(--btn-bg); border:1px solid transparent; border-radius:7px; padding:4px 7px; white-space:nowrap; min-width:7em; transition:background .14s,border-color .14s}
+  #twSet #twThumbV.on {color:var(--accent-text); background:color-mix(in srgb,var(--accent) 18%,transparent)}
+  #twSet #twThumbV:hover, #twSet .thumb-row #twThumbV:not(.on):hover {border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+  #twSet .tws-v { flex: none; min-width: 4.4em; text-align: right; font-size: calc(11px); color: var(--text); font-variant-numeric: tabular-nums; }
+  #twSet #twThumbMem.warn { color: #ffb347; opacity: 1; }
+  #twSet #twThumbMem.bad { color: #ff8a8a; opacity: 1; }
+  #twSet .tws-note { flex: none; padding: 0 6px 3px; font-size: calc(10.5px); line-height: 1.35; color: var(--text-dim); opacity: 0.7; }
+  #twSet .tws-sep { flex: none; height: 1px; margin: 4px 2px; background: color-mix(in srgb, var(--text) 10%, transparent); }
+  #twSet .tws-h { flex: none; padding: 0 6px; font-size: calc(11px * var(--fz, 1) * var(--zic, 1)); font-weight: 600; color: var(--text); }
+
+
+
+
+
+
+
+  #flowSet { flex: none; display: flex; flex-direction: column; gap: 4px; padding-top: 2px; }
+  #flowSet .fs-row { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 0 6px; }
+  #flowSet .tws-k { flex: none; }
+  #flowSet .seg { flex: none; }
+  #flowSet .fs-n { flex: 1; min-width: 0; font-size: calc(10.5px); line-height: 1.3; color: var(--text-dim); opacity: 0.7; }
+
+
+
+
+
+
+  #cutMsg {
+    display: none;
+    position: fixed; left: 22px; right: 22px; bottom: 40px;
+    padding: 6px 9px; border-radius: 10px;
+    background: var(--option-bg, #26262b);
+    border: 1px solid color-mix(in srgb, var(--err) 65%, transparent);
+    box-shadow: 0 6px 16px rgba(0,0,0,0.45);
+    color: var(--text); font-size: calc(11px * var(--fz, 1) * var(--zic, 1)); line-height: 1.4;
+    pointer-events: none; z-index: 31;
+  }
+  #cutMsg.show { display: block; }
+  #cutMsg.info { border-color: color-mix(in srgb, var(--accent) 65%, transparent); }
 </style>
-</head>
+<style id="pageLayout"></style></head>
 <body>
 <script src="icons.js"></script>
+<script src="anti-view.js"></script>
+<script src="card-menu.js"></script>
 <div id="card" class="lg">
   <div id="head">
     <span class="title"><span id="ico"></span>生图进度</span>
     <div class="sp"></div>
+    <span id="grabInfo" role="status" style="font-size:10px;color:var(--accent-text);white-space:nowrap" hidden></span>
+    <span id="pgInfo"></span>
+    <div class="hbtn ico-btn" id="autoRetSw" data-pass title="自动回传：生成完自动贴回 PS（亮着 = 开）"></div>
+    <div class="hbtn ico-btn" id="twGear" data-pass title="设置（生图设置 / 强度调节 / 缩略图 / 本地模型）"></div>
   </div>
+  
+  <div id="flipWrap">
   <div id="list"></div>
-  <img id="bigPrev" />
+  <div id="cutMsg"></div>
+  <div id="twSet" data-pass>
+    <div class="tws-row task-count" data-nodrag>
+      <label for="taskCount" class="tws-k">同屏任务数</label>
+      <input type="range" id="taskRange" min="1" max="12" step="1" value="2" data-pass aria-label="同屏任务数">
+      <input type="number" id="taskCount" min="1" max="12" step="1" value="2" data-pass aria-label="输入同屏任务数">
+      <button type="button" id="taskAuto" class="on" data-pass title="按窗口高度显示 1 或 2 个任务">自动</button>
+    </div>
+    <div class="tws-note">每页显示 1–12 个任务，同一批回图占一个位置。</div>
+    <div class="tws-row thumb-row" data-nodrag>
+      <label class="tws-k" for="twThumb">缩略图</label>
+      <input type="range" id="twThumb" data-pass min="192" max="1600" step="64" value="192" title="向右拖动可固定宽度，最左端恢复自动">
+      <button type="button" class="tws-v on" id="twThumbV" data-pass aria-pressed="true" aria-label="自动调整缩略图尺寸">自动 256px</button>
+    </div>
+    <div class="tws-note" id="twThumbMem"></div>
+    <div class="tws-sep"></div>
+    <div class="gset-wrap">
+      <div class="gset-head"><div class="gset-t">生图设置</div><div class="hbtn ico-btn gset-save" id="gsetSave" data-pass title="保存设置"></div></div>
+      <iframe id="gsetFrame" src="ai-gen.html"></iframe>
+    </div>
+    <div id="flowSet">
+      <div class="fs-row"><span class="tws-k">预览</span><div class="seg" data-k="preview"><div class="sg" data-pass data-v="768">标准</div><div class="sg" data-pass data-v="1024">高清</div></div><span class="fs-n" data-note>高清看得更清楚，计算慢约一倍</span></div>
+      <div class="fs-row"><span class="tws-k">贴回</span><div class="seg" data-k="quality"><div class="sg" data-pass data-v="std">标准</div><div class="sg" data-pass data-v="fine">精细</div></div><span class="fs-n" data-note>贴回总是原图尺寸；精细过渡更柔和</span></div>
+    </div>
+    <div class="tws-sep"></div>
+    <div class="tws-row"><span class="tws-k">自动对齐</span><span class="switch" id="swAlign" data-pass title="贴回前自动把回图对齐到原选区"><span class="knob"></span></span></div>
+    <div class="tws-row"><span class="tws-k">自动校色</span><span class="switch" id="swCal" data-pass title="贴回前自动把回图颜色校准回原图"><span class="knob"></span></span></div>
+  </div>
+  </div>
+  <div id="errTip" role="tooltip"><div class="et-h">生成失败</div><div class="et-m"></div><div class="et-action"></div></div>
   <div class="glowring" id="glow"></div>
 </div>
 <script>
   const $ = (id) => document.getElementById(id);
   $('ico').innerHTML = window.ORANGE_ICONS.progress;
 
-  // 悬停大图预览：光标在卡片上半→大图贴底部；下半→大图贴顶部（永远躲开鼠标所在行）
-  // 小图用 256px 缩略图（data-full 记原图路径），只有悬停大图才读原图——原图当小图源=渲染进程囤整张解码位图（0908）
-  const bigPrev = $('bigPrev');
   const fileUrl = (p) => 'file:///' + String(p).replace(/\\/g, '/');
-  function hoverPreview(img) {
-    img.addEventListener('mouseenter', (e) => {
-      const half = e.clientY < document.documentElement.clientHeight / 2;
-      bigPrev.classList.toggle('atbottom', half);
-      bigPrev.classList.toggle('attop', !half);
-      bigPrev.src = img.dataset.full || img.src;
-      bigPrev.style.display = 'block';
-    });
-    img.addEventListener('mouseleave', () => { bigPrev.style.display = 'none'; bigPrev.removeAttribute('src'); });
+
+
+
+
+
+
+  const thumbs = { w: 0, manualW: 384, eff: 256, min: 256, max: 1600, step: 64, aspect: 1.5, nAsp: 0 };
+  const variants = new Map();
+  const thumbUrl = (orig, thumb, big) => (big && thumbs.eff > thumbs.min && orig && variants.has(orig)) ? variants.get(orig) : (thumb ? fileUrl(thumb) : (orig ? fileUrl(orig) : ''));
+
+  function autoThumbWidth() {
+
+
+    const gap = customCount ? 6 : GAP;
+    const width = Math.max(1, (list.clientWidth - PAGE_PAD - (cols - 1) * gap) / cols);
+    const dpr = window.devicePixelRatio || 1;
+    const need = Math.max(width, rowHeight) * dpr;
+    return Math.min(thumbs.max, Math.max(thumbs.min, Math.ceil(need / thumbs.step) * thumbs.step));
+  }
+  function effW() { return thumbs.w || autoThumbWidth(); }
+  const wantSet = new Set();
+  let wantTimer = 0;
+  function want(orig) {
+    if (thumbs.eff <= thumbs.min || !orig || variants.has(orig) || /\.(mp4|webm|mov)$/i.test(orig)) return;
+    wantSet.add(orig);
+    if (!wantTimer) wantTimer = setTimeout(flushWant, 20);
+  }
+  function wantFor(it) { if (it && it._bgBig) want(it._bgOrig); }
+  async function flushWant() {
+    wantTimer = 0;
+    const visible = new Set();
+    for (const it of list.querySelectorAll('[data-mounted]')) {
+      if (!it._bgOn) continue;
+      visible.add(it._bgOrig);
+      if (it._hoverOrig) visible.add(it._hoverOrig);
+    }
+    const files = [...wantSet].filter(file=>visible.has(file) && !variants.has(file));
+    wantSet.clear();
+    if (!files.length || typeof window.orange.thumbs !== 'function') return;
+    try { const r = await window.orange.thumbs('pick', { files, visible: [...visible], w: thumbs.eff }); ((r && r.ready) || []).forEach(gotVariant); } catch (e) {}
+  }
+  function gotVariant(d) {
+    if (!d || d.w !== thumbs.eff || !d.file) return;
+    const u = fileUrl(d.path);
+    variants.set(d.file, u);
+    if (d.iw > 0 && d.ih > 0) { thumbs.aspect = (thumbs.aspect * thumbs.nAsp + d.ih / d.iw) / (thumbs.nAsp + 1); thumbs.nAsp = Math.min(thumbs.nAsp + 1, 20); twMem(); }
+    for (const it of list.querySelectorAll('[data-mounted]')) {
+      const hovering = !!(it._bg && it._bg.classList.contains('hover'));
+      if (it._bgBig && it._bgOrig === d.file) {
+        if (liveSrc.get(it.dataset.bid) === it._bgSrc) liveSrc.set(it.dataset.bid, u);
+        it._bgSrc = u;
+        if (it._bgOn && !hovering) setBgImage(it._bg, u, it._done);
+      }
+      it.querySelectorAll('.gout').forEach((dot) => { if (dot._orig === d.file) dot.dataset.thumb = u; });
+      if (hovering && it._bgOn && it._hoverOrig === d.file) setBgImage(it._bg, u, false);
+    }
   }
 
+  function refreshThumbs() {
+    const nw = effW();
+    const changed = nw !== thumbs.eff;
+    thumbs.eff = nw;
+    syncThumbUi();
+    if (!changed) return;
+
+    clearTimeout(wantTimer);
+    wantTimer = 0;
+    wantSet.clear();
+    variants.clear();
+    for (const it of list.querySelectorAll('[data-mounted]')) {
+      if (it._bgBase) {
+        if (liveSrc.get(it.dataset.bid) === it._bgSrc) liveSrc.set(it.dataset.bid, it._bgBase);
+        it._bgSrc = it._bgBase;
+      }
+      it.querySelectorAll('.gout').forEach((d) => { if (d._base) d.dataset.thumb = d._base; });
+      if (!it._bgOn || !it._bg) continue;
+      const hover = it._bg.classList.contains('hover') && it._hoverOrig;
+      const dot = hover && [...it.querySelectorAll('.gout')].find(d=>d._orig===hover);
+      if (dot) {
+        setBgImage(it._bg, dot.dataset.thumb, false);
+        want(dot._orig);
+      } else if (it._bgBase) setBgImage(it._bg, it._bgBase, it._done);
+      wantFor(it);
+    }
+
+    planAdjacent();
+    if (nw === thumbs.min) window.orange.thumbs?.('pick', {files:[], w:nw})?.catch(()=>{});
+  }
+  if (typeof window.orange.onThumbsReady === 'function') window.orange.onThumbsReady(gotVariant);
   let gtasks = [];
-  // 每有一张图从"生成中"变为完成 → 边框发光一次
   const prevStatus = new Map();
   function pulseGlow() {
     const g = $('glow');
@@ -170,20 +584,21 @@
   }
   function checkNewDone(tasks, silent) {
     let hit = false;
+    if (prevStatus.size > tasks.length) {
+      const ids = new Set(tasks.map(t=>t.id));
+      for (const id of prevStatus.keys()) if (!ids.has(id)) prevStatus.delete(id);
+    }
     tasks.forEach((t) => {
       const prev = prevStatus.get(t.id);
       if (!silent && prev === 'running' && (t.status === 'done' || t.status === 'placed')) hit = true;
-      if (!silent && prev === undefined && t.status === 'running') hit = true;   // 新任务加入也闪一下
+      if (!silent && prev === undefined && t.status === 'running') hit = true;
       prevStatus.set(t.id, t.status);
     });
-    // 首次加载也要闪：本卡通常是"开始跑图"时自动弹出来的，弹出瞬间就该高亮一次
     if (silent && tasks.some((t) => t.status === 'running')) hit = true;
     if (hit) pulseGlow();
-    // 有任务在跑=边框持续呼吸闪烁（一眼看出"正在生成"）
     $('glow').classList.toggle('loop', tasks.some((t) => t.status === 'running'));
   }
 
-  // 按批次分组：一批一个气泡
   function groupBatches(tasks) {
     const map = new Map();
     tasks.forEach((t) => {
@@ -194,138 +609,1398 @@
     return [...map.values()];
   }
 
+
+
+
+  const presetExact = new Map();
+  const presetHead = new Map();
+  const normText = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  function buildPresetMap(lib) {
+    labelsRevision++;
+    presetExact.clear(); presetHead.clear();
+    for (const p of ((lib && lib.prompts) || [])) {
+      if (!p || !p.text || !p.name) continue;
+      const nt = normText(p.text);
+      if (!nt) continue;
+      if (!presetExact.has(nt)) presetExact.set(nt, p.name);
+      const h = nt.slice(0, 24);
+      if (!presetHead.has(h)) presetHead.set(h, p.name);
+    }
+    if (gtasks.length) paintNearby();
+  }
+  function presetNameOf(text) {
+    const nt = normText(text);
+    if (!nt) return '';
+    return presetExact.get(nt) || presetHead.get(nt.slice(0, 24)) || '';
+  }
+  try { window.orange.plibGet().then(buildPresetMap).catch(() => {}); } catch (e) {}
+  if (window.orange.onPlibChanged) window.orange.onPlibChanged(buildPresetMap);
+
+
+  const list = $('list');
+  let page = 0;
+
+
+
+  const PAGE_PAD = 20, PAD_TOP = 10, GAP = 10, TWO_MIN = 120;
+  let per = 2, customCount=0, cols=1, rowHeight=0, layoutKey='';
+  const innerH = () => Math.max(1, list.clientHeight - PAGE_PAD);
+  const countValue=v=>Math.min(12,Math.max(1,Math.round(Number(v)||1)));
+  function countUI() {
+    $('taskRange').value=per;
+    if(document.activeElement!==$('taskCount')) $('taskCount').value=per;
+    $('taskAuto').classList.toggle('on',!customCount);
+    $('taskAuto').setAttribute('aria-pressed',String(!customCount));
+  }
+  function syncPer() {
+    const height=innerH(),width=list.clientWidth-20;
+    const p = customCount || (height >= TWO_MIN * 2 + GAP ? 2 : 1);
+    const sig=[customCount,p,height,width].join('/');
+    if(sig===layoutKey) {
+      if(customCount) padPage();
+      return false;
+    }
+    layoutKey=sig;
+    per = p;
+    cols=1;
+    if(customCount && p>2 && height/p<114 && width>=280) cols=2;
+    if(customCount && p>=6 && height/Math.ceil(p/2)<62 && width>=415) cols=3;
+    const rows=Math.ceil(p/cols),gap=customCount?6:GAP;
+    rowHeight=(height-(rows-1)*gap)/rows;
+    list.classList.toggle('custom',!!customCount);
+    list.classList.toggle('dense',!!customCount && (rowHeight<115 || width/cols<224));
+    list.classList.toggle('tight',!!customCount && (rowHeight<76 || width/cols<168));
+    list.classList.toggle('slim',!!customCount && rowHeight<47);
+    list.style.setProperty('--cols',cols);
+    list.style.setProperty('--row',Math.max(1,rowHeight)+'px');
+    $('pageLayout').textContent=p%cols ? '#list.custom > .gitem:nth-child('+p+'n){grid-column:span '+(cols-p%cols+1)+'}' : '';
+    padPage();
+    countUI();
+    document.body.classList.toggle('one', per === 1);
+    refreshThumbs();
+    return true;
+  }
+  function padPage() {
+    const rest=groups.length%per;
+    const missing=rest ? Math.ceil(per/cols)-Math.ceil(rest/cols) : 0;
+    list.classList.toggle('pad',!!customCount && missing>0);
+    list.style.setProperty('--pad',Math.max(1,missing));
+  }
+  const strideOf = () => innerH() + (customCount?6:GAP);
+  const pageCount = () => Math.max(1, Math.ceil(list.children.length / per));
+  let adjacentTimer = 0, direction = 1;
+  function planAdjacent() {
+    clearTimeout(adjacentTimer);
+
+
+    if (document.hidden || thumbs.eff <= thumbs.min || thumbs.eff > 640 || groups.length <= per) return;
+    adjacentTimer = setTimeout(async () => {
+      if (document.hidden || pageFrame || thumbs.eff <= thumbs.min || thumbs.eff > 640) return;
+      const first = (page + direction) * per;
+      if (first < 0 || first >= groups.length) return;
+      const files = [];
+      for (let i = first; i < Math.min(first + per, groups.length); i++) {
+        const it = list.children[i];
+        if (it?._bgBig && it._bgOrig && !variants.has(it._bgOrig)) files.push(it._bgOrig);
+      }
+      if (!files.length) return;
+      try {
+        const ready = await window.orange.thumbs('pick', { files, w: thumbs.eff, adjacent: true });
+        ready?.ready?.forEach(gotVariant);
+      } catch (_) {}
+    }, 285);
+  }
+  let pageFrame = 0, movingLayout = '';
+  function goPage(p, smooth) {
+    const next = Math.max(0, Math.min(pageCount() - 1, p));
+    const sameTurn = !smooth && pageFrame && next === page && movingLayout === layoutKey;
+    if (next !== page) direction = Math.sign(next - page);
+    page = next;
+
+
+    if (sameTurn) { paintNearby(); updatePgInfo(); return; }
+    cancelAnimationFrame(pageFrame);
+    pageFrame = 0;
+    const el = list.children[page * per];
+    const from = list.scrollTop;
+    const top = el ? Math.max(0, Math.round(from + el.getBoundingClientRect().top - list.getBoundingClientRect().top - PAD_TOP)) : page * strideOf();
+    if (smooth && top !== from && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const start = performance.now();
+      movingLayout = layoutKey;
+      const advance = () => {
+        const t = Math.min(1, (performance.now() - start) / 190);
+        list.scrollTop = from + (top - from) * (1 - Math.pow(1 - t, 3));
+        pageFrame = t < 1 ? requestAnimationFrame(advance) : 0;
+      };
+      pageFrame = requestAnimationFrame(advance);
+    } else list.scrollTop = top;
+    paintNearby();
+    planAdjacent();
+    updatePgInfo();
+  }
+  function updatePgInfo() {
+    const n = pageCount();
+    $('pgInfo').textContent = n > 1 ? (page + 1) + '/' + n : '';
+  }
+  let wheelLock = 0;
+  list.addEventListener('wheel', (e) => {
+    if (!e.deltaY) return;
+    e.preventDefault(); e.stopPropagation();
+    const dots=e.target.closest?.('.gdots');
+    if (dots && dots.scrollWidth>dots.clientWidth+1) {
+      const old=dots.scrollLeft;
+      dots.scrollLeft-=Math.sign(e.deltaY)*40;
+      if(dots.scrollLeft!==old) return;
+    }
+    const now = Date.now();
+    if (now < wheelLock) return;
+    wheelLock = now + 205;
+    goPage(page + (e.deltaY > 0 ? 1 : -1), true);
+  }, { passive: false });
+
+  list.addEventListener('scroll', () => {
+    const p = Math.round(list.scrollTop / strideOf());
+    if (!pageFrame && p !== page && Date.now() > wheelLock) { page = Math.min(pageCount()-1,Math.max(0,p)); paintNearby(); updatePgInfo(); }
+  }, { passive: true });
+
+
+
+  const bgObs = ('IntersectionObserver' in window) ? new IntersectionObserver((ents) => {
+    for (const en of ents) applyBg(en.target, en.isIntersecting);
+  }, { root: list, threshold: 0 }) : null;
+  function applyBg(it, on) {
+    const bg = it._bg;
+    if (!bg) return;
+    if (!on) { bg.style.backgroundImage = ''; bg._hueWant = null; it._bgOn = false; return; }
+    if (it._bgOn) return;
+    const src = it._bgSrc;
+    if (!src) return;
+    it._bgOn = true;
+    setBgImage(bg, src, it._done);
+    wantFor(it);
+  }
+
+
+  function setBgImage(bg, src, gray) {
+
+
+    if (bg._hue && src && window.AntiView) {
+      const fixed = window.AntiView.cached(src);
+      if (!fixed) {
+        bg._hueWant = src; bg._hueGray = gray;
+        window.AntiView.hueUrl(src).then(
+          (u) => { if (bg._hueWant === src) { bg._hueWant = null; paintBg(bg, u, bg._hueGray); } },
+          () => { if (bg._hueWant === src) { bg._hueWant = null; paintBg(bg, src, bg._hueGray); } });
+        return;
+      }
+      bg._hueWant = null;
+      src = fixed;
+    }
+    paintBg(bg, src, gray);
+  }
+  function paintBg(bg, src, gray) {
+    const u = 'url("' + src + '")';
+    bg.style.backgroundImage = gray ? u + ', linear-gradient(#808080, #808080)' : u;
+    bg.style.backgroundBlendMode = gray ? 'luminosity, normal' : 'normal';
+  }
+
+
+  function lightingName(name) {
+    if (name === '实时打光' || name === '人像实时打光') return '人像打光';
+    if (name === 'AI打光' || name === 'AI 打光') return '生成式打光';
+    return name;
+  }
+  function renderBrief(it, batch, name) {
+    it.classList.add('brief');
+    const running = batch.filter((t) => t.status === 'running').length;
+    const ok = batch.filter((t) => t.status === 'done' || t.status === 'placed' || t.status === 'deleted').length;
+    const bad = batch.filter((t) => t.status === 'error' || t.status === 'blocked');
+    const n = batch.length;
+    const counted = name === '生成式打光' && n > 1;
+    const failed = !running && !ok;
+    const row = document.createElement('div');
+    row.className = 'gbrief' + (running ? '' : failed ? ' err' : ' ok');
+    const ico = document.createElement('span');
+    ico.className = 'ico';
+    if (running) ico.innerHTML = '<span class="spin18"></span>';
+    else ico.textContent = failed ? '✕' : '✓';
+    const txt = document.createElement('span');
+    txt.textContent = running ? name + '生成中…' + (counted ? '（' + ok + '/' + n + '）' : '')
+      : failed ? name + '失败'
+      : name + '已完成' + (counted ? ' ×' + ok : '') + (bad.length ? '（失败 ' + bad.length + ' 张）' : '');
+    row.appendChild(ico); row.appendChild(txt);
+    if (failed && bad[0] && bad[0].error) {
+      const sub = document.createElement('span');
+      sub.className = 'sub';
+      sub.textContent = bad[0].error;
+      sub.title = bad[0].error;
+      row.appendChild(sub);
+    }
+    const top = document.createElement('div');
+    top.className = 'gtop';
+    top.appendChild(row);
+    it.appendChild(top);
+
+    const x = document.createElement('div');
+    x.className = 'gx gx-abs ico-btn ico-del';
+    x.textContent = '✕';
+    x.title = '移除这一批';
+    x.addEventListener('click', () => window.orange.taskAction(batch[0].id, 'remove-batch'));
+    it.appendChild(x);
+  }
+
+
+  const DOT = 14, DOT_GAP = 10;
+  function dotRows() {
+    if(customCount) return list.classList.contains('tight') ? 1 : Math.max(1,Math.floor((rowHeight-48)/21));
+    const itemH = per === 2 ? (innerH() - GAP) / 2 : innerH();
+    return Math.max(3, Math.floor((itemH - 64 + DOT_GAP) / (DOT + DOT_GAP)));
+  }
+
+
+
+  const FADE_MS = 1200;
+  const liveSrc = new Map();
+  const fading = new Map();
+
+  const antiCls = (am) => ((am === 1 || am === 3) ? ' antiflip' : '');
+  function addFade(it, bid, am) {
+    const f = fading.get(bid);
+    if (!f) return;
+    const left = FADE_MS - (Date.now() - f.t0);
+    if (left <= 30) { fading.delete(bid); return; }
+    const ov = document.createElement('div');
+    ov.className = 'gfade' + antiCls(am);
+
+    let fsrc = f.src;
+    if (window.AntiView && window.AntiView.isHue(am)) { fsrc = window.AntiView.cached(f.src); if (!fsrc) return; }
+
+    ov.style.backgroundImage = 'linear-gradient(to ' + ((am === 1 || am === 3) ? 'bottom' : 'top') + ', rgba(0,0,0,.62) 0%, rgba(0,0,0,0) 22%), url("' + fsrc + '")';
+    ov.style.opacity = String(left / FADE_MS);
+    it.appendChild(ov);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      ov.style.transition = 'opacity ' + left + 'ms linear';
+      ov.style.opacity = '0';
+    }));
+    setTimeout(() => { ov.remove(); if (fading.get(bid) === f && Date.now() - f.t0 >= FADE_MS - 30) fading.delete(bid); }, left + 60);
+  }
+
+
+
+  let provMeta = null;
+  const FIXED_PROV = { forge: 'Forge', comfyui: 'ComfyUI' };
+  function loadProvNames() {
+    if (!window.orange.getProviders) return;
+    window.orange.getProviders().then((p) => {
+      const meta = (p && p.meta) || {}, conf = (p && p.conf) || {};
+      provMeta = { meta, conf };
+      labelsRevision++;
+      try { renderTasks(); } catch (e) {}
+    }).catch(() => {});
+  }
+  function chanText(t) {
+    const pid = String(t.provider || t.video?.prov || (t.kind === 'forge' ? 'forge' : t.kind === 'comfy' ? 'comfyui' : '')), mid = String(t.model || t.video?.model || '');
+    const m = provMeta && provMeta.meta[pid];
+    let pl = FIXED_PROV[pid] || (m && m.label) || (provMeta && provMeta.conf[pid] && provMeta.conf[pid].label) || '';
+    if (!pl && pid) pl = /^[ -~]+$/.test(pid) ? pid.toUpperCase() : pid;
+    const mm = m && ((m.models && m.models[mid]) || (m.chatModels && m.chatModels[mid]));
+    const ml = (mm && mm.name) || mid;
+    return [pl, ml].filter(Boolean).join(' · ');
+  }
+  window.__chanText = chanText;
+  loadProvNames();
+  if (window.orange.onProvidersChanged) window.orange.onProvidersChanged(loadProvNames);
+
+
+  const corrWant = new Map();
+  function corrState(bid, task) {
+    const w = corrWant.get(bid);
+    if (w && task && w.a === !task.noAlign && w.c === !task.noCalib) corrWant.delete(bid);
+    return w ? { a: w.a, c: w.c } : { a: !(task && task.noAlign), c: !(task && task.noCalib) };
+  }
+  const correcting=new Map();
+  function toggleCorr(batchId, key, retry=false) {
+    const bid = String(batchId);
+    if(correcting.has(bid) || corrWant.has(bid) || sendingBatches.has(bid)) return;
+    const task = gtasks.find((t) => String(t.batchId || t.id) === bid);
+    if (!task || gtasks.some(t=>String(t.batchId || t.id)===bid && t.corrPending)) return;
+    const cur = corrState(bid, task);
+    const next = retry ? cur : { a: key === 'align' ? !cur.a : cur.a, c: key === 'calib' ? !cur.c : cur.c };
+    const label=key==='align'?'构图对齐':'校色';
+    const op=(retry?'强制':(key==='align'?next.a:next.c)?'开启':'关闭')+label;
+    correcting.set(bid,key);
+    if (!retry) corrWant.set(bid, next);
+    if (!gtasks.some(t=>String(t.batchId || t.id)===bid && t.status==='running'))
+      cutMsg('正在'+op+'，另一个选项保持不变',true);
+    hideErrTip();
+    renderTasks();
+    window.orange.genCorr({ batchId: bid, action:key, align: next.a, calib: next.c, retry:retry?key:undefined }).then((r) => {
+      if (!r || !r.ok) throw new Error((r && r.error) || '切换失败');
+      if(!r.pending) {
+        const msg=[op];
+        if (r.returned) msg.push('已回传 PS '+r.returned+' 张，新建图层并保留原图层');
+        if (r.failed) msg.push(r.failed+' 张未通过，保留上次结果');
+        if (r.returnFailed) msg.push(r.returnFailed+' 张未回传，'+r.returnError+'，新版已保留在进度卡');
+        if (msg.length===1) msg.push('已更新进度卡');
+        cutMsg(msg.join(' · '), !r.failed && !r.returnFailed);
+      }
+      try { window.orange.glassLog('[progress] 对齐/校色 → ' + (next.a ? '对齐' : '') + (next.c ? '校色' : '')); } catch (_) {}
+    }).catch((e) => {
+      cutMsg(e.message||'切换失败',false);
+      try { window.orange.ologWrite && window.orange.ologWrite('🛠 切换对齐/校色没成功：' + ((e && e.message) || e), 'err'); } catch (_) {}
+    }).finally(() => {
+      correcting.delete(bid);
+      corrWant.delete(bid);
+      renderTasks();
+    });
+  }
+  window.__corrWant = corrWant;
+
+  function correctionHint(batch, key, name, off, pending, issues) {
+    const color = key === 'calib';
+    const what = color ? '对照原选区，修正回图的整体和局部偏色。' : '对照原选区，检查并修正回图的位置、大小和角度。';
+    const hint = (status, msg) => ({
+      title: name + ' · ' + status, msg,
+      action: pending ? '正在处理，请稍候' : '点击' + (off ? '开启' : '关闭') + '本批' + name +
+        (batch.some(t=>t.status==='running') ? '' : ' · 结果自动回传为 PS 新图层，保留原图层')
+    });
+    if (pending) return hint('切换中', '正在按新设置处理回图，请稍候。');
+    if (off) return hint('已关闭', color ? '本批跳过自动校色，保留回图的颜色。' : '本批跳过自动对齐，保留回图原有的构图。');
+    const ready = batch.filter(t => t.file && ['done','placed','deleted'].includes(t.status));
+    const running = batch.filter(t => t.status === 'running').length;
+    if (!ready.length) return hint('等待回图', '拿到图片后，' + what);
+    const reports = ready.map(t => {
+      const k = (t.noAlign ? '' : 'a') + (t.noCalib ? '' : 'c')+(t.forceAlign?'A':'')+(t.forceCalib?'C':'');
+      return t._corrInfo ? (t._corrFiles?.[k] === t.file && t._corrInfo[k]?.report?.[key]) : t.correction?.[key];
+    });
+    const failed = issues.find(w => !w.includes('部分区域仍有色差'));
+    if (failed) {
+      const skipped = failed.startsWith(name+'未完成');
+      return hint(ready.length > 1 ? '本批有异常' : skipped ? (color ? '未应用校色' : '未调整位置') : '处理提示',
+        skipped ? failed.replace(name+'未完成，','') : failed);
+    }
+    if (ready.length > 1 || running) {
+      const known = reports.filter(Boolean);
+      const count = known.filter(r => !r.noop).length;
+      const stats = known.length === ready.length
+        ? color ? '已校色 ' + count + ' 张' : '已调整 ' + count + ' 张，' + (known.length-count) + ' 张无需移动'
+        : '本批已回图 ' + ready.length + ' 张';
+      const skinCount = known.filter(r => r.skin).length;
+      return hint(running ? '生成中' : issues.length ? '仍有偏色' : '本批结果',
+        what + '\n' + stats + (skinCount ? '，其中 ' + skinCount + ' 张已校正肤色' : '') +
+        (running ? '，还有 ' + running + ' 张生成中' : '') + (issues.length ? '。部分区域仍有色差。' : ''));
+    }
+    const r = reports[0];
+    if (!r) return hint(issues.length ? '仍有偏色' : '已开启', issues[0] || what + '\n这条记录未保存处理明细。');
+    if (r.noop) return hint('无需移动', r.reason || '回图已与原选区对齐，保留了原位置。');
+    const lines = [color ? (r.local ? '已对照原选区修正整体和局部偏色。' : '已对照原选区修正整体偏色。') : r.change || '已按原选区调整回图位置。'];
+    if (r.skinOnly) lines[0] = '整体校色匹配不足，仅调整了可信的皮肤区域。';
+    if (r.person) lines[0] = '仅校正共同人物区域，保留新背景颜色。';
+    if (r.forced) lines[0] = '已强制'+(color?'校色':'对齐')+'。'+lines[0];
+    if (r.skin) lines.push('肤色平均偏差 ' + r.skin.before + ' → ' + r.skin.after);
+    if (r.neutral) lines.push('近灰区域平均偏差 ' + r.neutral.before + ' → ' + r.neutral.after);
+    if (Number.isFinite(r.before) && Number.isFinite(r.after))
+      lines.push((color ? (r.person?'人物中位色差 ':'整体校色中位色差 ') : '匹配点偏差 ') + r.before + ' → ' + r.after + (color ? '（越低越好）' : ' 像素'));
+    if (color && Number.isFinite(r.fraction)) lines.push('参与校色的有效样本占 ' + Math.round(r.fraction*100) + '%');
+    if (issues.length) lines.push('部分区域仍有色差。');
+    return hint(r.skinOnly ? '仅校正肤色' : issues.length ? '仍有偏色' : '已完成', lines.join('\n'));
+  }
+
+  async function runResultAction(task, action) {
+    try {
+      const reply = await window.orange.imageOperationAction(task.id, action);
+      if (!reply?.ok && reply?.error) cutMsg(reply.error, false);
+    } catch (e) { cutMsg(e.message || '操作失败', false); }
+  }
+
+  function showResultMenu(e, task) {
+    e.preventDefault();
+    e.stopPropagation();
+    const items = [];
+    if (task.status === 'error' && !task.file) {
+      items.push({ label: task.remoteId ? '继续取回原任务' : '按原设置重新生成', run: () => runResultAction(task, 'retry') });
+    }
+    if (task.kind === 'text' && task.file) {
+      if (task.textReturn === 'canvas' && task.status === 'done') items.push({ label: '贴回原画布', run: () => runResultAction(task, 'place') });
+      items.push({ label: '用 PS 按原尺寸打开', run: () => runResultAction(task, 'open') });
+    }
+    if(task.originalFile && task.originalFile !== task.file) {
+      items.push({label:'保存渠道原图 · 未校准',run:()=>runResultAction(task,'export-original')});
+    }
+    if (task.file || task.stageFile) {
+      const label = task.gifFile ? '保存原始 GIF 动图' : task.svgFile ? '保存 SVG 和预览' : task.originalFile ? (task.originalFile===task.file ? '保存渠道原图' : '保存校准后结果') : task.file ? '保存原尺寸结果' : '保存中间结果';
+      items.push({ label, run: () => runResultAction(task, 'export') });
+    }
+    if (items.length) window.showCardMenu(e.currentTarget, items, e);
+  }
+
+
+  let peekPrepared = false;
+  function preparePeek() {
+    if (peekPrepared || document.hidden || !list.querySelector('.gout')) return;
+    peekPrepared = true;
+    requestIdleCallback(() => {
+      if (document.hidden) { peekPrepared = false; return; }
+      window.orange.warmProgressPeek?.();
+    }, { timeout: 300 });
+  }
+  document.addEventListener('visibilitychange', preparePeek);
+
+
+  let hintTimer = 0, hintRow = null;
+  function clearHint() {
+    clearTimeout(hintTimer);
+    hintRow = null;
+  }
+  list.addEventListener('pointerover', e => {
+    const row = e.target.closest('.gitem');
+    if (row === hintRow) return;
+    clearHint();
+    if (!row || e.target.closest('.gout') || pageFrame) return;
+    hintRow = row;
+    hintTimer = setTimeout(() => {
+      const dot = row.querySelector('.gout');
+      if (dot?.isConnected && !peekDot && !document.hidden && row.matches(':hover'))
+        window.orange.warmProgressPeek?.(dot.dataset.tid);
+    }, 42);
+  });
+  list.addEventListener('pointerleave', clearHint);
+  list.addEventListener('scroll', clearHint, {passive:true});
+  let leaveTimer = 0;
+  let peekDot = null, peekX = 0, peekY = 0;
+  function rememberPeekPoint(e) { peekX = e.clientX; peekY = e.clientY; }
+  function clearResultPeek() {
+    clearTimeout(leaveTimer);
+    if (!peekDot) return;
+    peekDot = null;
+    window.orange.progressPeek?.(null);
+  }
+  list.addEventListener('pointerdown', clearResultPeek, true);
+  list.addEventListener('contextmenu', clearResultPeek, true);
+  list.addEventListener('scroll', clearResultPeek, { passive: true });
+  document.addEventListener('mouseleave', clearResultPeek);
+  document.addEventListener('visibilitychange', clearResultPeek);
+  window.addEventListener('blur', clearResultPeek);
+
+  const sendingBatches = new Set();
+  let groups = [], labelsRevision = 0;
+  const mounted = new Set();
+  const shell = () => {
+    const el = document.createElement('div');
+    el.className = 'gitem';
+    return el;
+  };
+  function forgetItem(el) {
+    if (!el) return;
+    if (peekDot && el.contains(peekDot)) clearResultPeek();
+    bgObs?.unobserve(el);
+    liveSrc.delete(el.dataset.bid);
+    fading.delete(el.dataset.bid);
+  }
+  function paintNearby() {
+    if (!groups.length) return;
+    const lo = groups.length <= 12 ? 0 : Math.max(0, (page-1)*per);
+    const hi = groups.length <= 12 ? groups.length : Math.min(groups.length,(page+2)*per);
+    const rowsMax = dotRows();
+    for (const i of mounted) if (i<lo || i>=hi) {
+      const el = list.children[i];
+      forgetItem(el);
+      if (el) el.replaceWith(shell());
+      mounted.delete(i);
+    }
+    let visibleImages = 0;
+    for (let i=lo; i<hi; i++) {
+      const batch = groups[i], el = list.children[i];
+      const bid = String(batch[0].batchId || batch[0].id);
+      const state = JSON.stringify([rowsMax, labelsRevision, corrWant.get(bid), correcting.get(bid)]);
+
+
+      const key = batch === el._batch ? el._key : JSON.stringify(batch);
+      if (key !== el._key || state !== el._state) {
+        if (el.dataset.bid !== bid) forgetItem(el);
+        else bgObs?.unobserve(el);
+        const next = buildItem(batch, rowsMax);
+        next._batch = batch;
+        next._state = state;
+        next._key = key;
+        next.dataset.mounted = '1';
+        el.replaceWith(next);
+        mounted.add(i);
+        bgObs?.observe(next);
+      } else el._batch = batch;
+      if (i >= page*per && i < (page+1)*per) {
+        const item = list.children[i];
+        if (item._bg) visibleImages++;
+        applyBg(item, true);
+      }
+    }
+    $('card').classList.toggle('full-previews', visibleImages === per);
+    preparePeek();
+
+    if (peekDot && !peekDot.isConnected) {
+      const next = document.elementFromPoint(peekX, peekY)?.closest('.gdot.gout');
+      if (next && next.dataset.tid === peekDot.dataset.tid) next._showPeek();
+      else clearResultPeek();
+    }
+  }
   function renderTasks() {
-    const list = $('list');
-    list.innerHTML = '';
-    bigPrev.style.display = 'none';
-    if (!gtasks.length) {
+    syncPer();
+    const top = groups[0]?.[0];
+    groups = groupBatches(gtasks);
+    if(customCount)padPage();
+    if (!groups.length) {
+      $('card').classList.remove('full-previews');
+      for (const i of mounted) forgetItem(list.children[i]);
+      mounted.clear();
+      page = 0;
       list.innerHTML = '<div id="empty">生成任务会出现在这里</div>';
+      updatePgInfo();
       return;
     }
-    groupBatches(gtasks).forEach((batch) => {
+    if (!top) list.replaceChildren();
+
+
+    const added = groups.length - list.children.length;
+    if (top && added > 0 && (groups[added]?.[0].batchId || groups[added]?.[0].id) === (top.batchId || top.id)) {
+      const fragment = document.createDocumentFragment();
+      for (let i = 0; i < added; i++) fragment.appendChild(shell());
+      list.prepend(fragment);
+      const previous = [...mounted];
+      mounted.clear();
+      for (const i of previous) mounted.add(i + added);
+    }
+    while (list.children.length > groups.length) {
+      mounted.delete(list.children.length-1);
+      forgetItem(list.lastElementChild);
+      list.lastElementChild.remove();
+    }
+    if (list.children.length < groups.length) {
+      const fragment = document.createDocumentFragment();
+      for (let i=list.children.length; i<groups.length; i++) fragment.appendChild(shell());
+      list.appendChild(fragment);
+    }
+
+
+    const newest=groups[0]?.[0];
+    const arrived=added>0 && newest?.phase && newest.status==='running' && newest.batchId!==top?.batchId;
+    goPage(arrived ? 0 : page, false);
+    errTipAfterRender();
+  }
+  const phaseNames = {preview:'读取预览', capture:'读取原图', prepare:'准备上传', queued:'等待发送',
+    sending:'正在上传', waiting:'等待回图', receiving:'接收回图', processing:'处理回图'};
+  function buildItem(batch, rowsMax) {
       const first = batch[0];
       const it = document.createElement('div');
       it.className = 'gitem';
+      it.dataset.bid = first.batchId || first.id;
+      const warnings = [...new Set(batch.flatMap(t => t.warnings || []))];
+      const brief = lightingName(first.brief || '');
+      const rt = /^\[(?:实时打光|人像打光)\]/.test(first.tag || '');
+      const studioName = /^(?:打光辅助图$|补跑)/.test(first.kind) ? lightingName(first.tag) : '';
+      const vd = first.kind === 'video';
+      const textOnly = first.kind === 'text';
+      const runningN = batch.filter((t) => t.status === 'running').length;
 
-      // 左：选区输入图——点击在PS里复原这个选区；悬停看大图。下面挂提前贴回钮
-      const left = document.createElement('div');
-      left.className = 'gleft';
-      if (first.inputFile) {
-        const i = document.createElement('img');
-        i.className = 'gin';
-        i.loading = 'lazy';   // 持久化后记录会攒到几百条：只解可视区的缩略图（0913）
-        i.src = fileUrl(first.inputThumb || first.inputFile);
-        i.dataset.full = fileUrl(first.inputFile);
-        i.title = '点击：在PS里复原这次生成的选区';
-        i.addEventListener('click', () => {
-          window.orange.restoreSelection({ docId: first.docId, selection: first.selection });
-        });
-        hoverPreview(i);
-        left.appendChild(i);
-      } else {
-        const d = document.createElement('div');
-        d.className = 'ginph';
-        d.textContent = '文';
-        d.title = '纯文生图（无选区输入）';
-        left.appendChild(d);
-      }
-      // 提前贴回（0916）：这批一开跑就在缩略图下面占位（没一张好的先灰着），有好图就亮。
-      // 点它=好的那几张现在就打组贴回PS（同自动回传一条链），这批还在跑的完成后不再自动贴，留在这里等手点
-      //（用户场景：跑4张第4张卡住，不想干等）。跑完自动贴回后全批已贴，钮就收掉。
-      const ready = batch.filter((t) => t.status === 'done' && t.file && !t.noPlace).length;
-      const running = batch.filter((t) => t.status === 'running').length;
-      if (ready || running) {
-        const ep = document.createElement('div');
-        ep.className = 'gearly' + (ready ? '' : ' wait');
-        ep.setAttribute('data-pass', '');   // 锁定穿透模式放行（铁律16）
-        ep.innerHTML = window.ORANGE_ICONS.orange;
-        ep.title = ready
-          ? '提前贴回：把已生成好的 ' + ready + ' 张现在就打组贴回PS' + (running ? '；还在跑的 ' + running + ' 张完成后不再自动贴回，留在这里等你手点' : '')
-          : '提前贴回：这批还没有生成好的图，有一张好了就能点';
-        ep.addEventListener('click', async () => {
-          if (ep.classList.contains('busy') || ep.classList.contains('wait')) return;
-          ep.classList.add('busy');
-          try { window.orange.glassLog('[progress] 提前贴回 ' + (first.batchId || first.id) + ' ready=' + ready + ' running=' + running); } catch (_) {}
-          try { await window.orange.earlyPlace(first.batchId || first.id); } catch (_) {}   // 成败都由主进程写进生图日志
-          ep.classList.remove('busy');
-        });
-        left.appendChild(ep);
-      }
-      it.appendChild(left);
 
-      // 中：提示词 + 结果图排
-      const mid = document.createElement('div');
-      mid.className = 'gmid';
 
-      const pr = document.createElement('div');
-      pr.className = 'gpr';
-      pr.textContent = (first.tag ? first.tag + ' ' : '') + (first.prompt || '');
-      pr.title = (first.prompt || '') + '\n\n——点击填入提示词卡片（全文在这个悬停提示里看）';
-      pr.addEventListener('click', () => {
-        try { window.orange.glassLog('[progress] 点击贴回提示词 len=' + (first.prompt || '').length); } catch (_) {}
-        // 0916 用户裁定：点击只贴到提示词卡，不在这里展开——展开几千字的提示词把进度卡撑长，翻记录翻不动
-        // 0919 用户实报：打开别的图时点这里，提示词填不进去。根因=提示词卡的"正在输入"门禁误判（窗口失焦后 activeElement 仍指向 textarea）。
-        // 修法：写 config（走正常 gen-vars 广播，会被门禁拦）的同时发专用"强制填入"信号（提示词卡无条件覆盖）
-        window.orange.setConfig({ gen: { prompt: first.prompt || '' } });
-        if (window.orange.sendPromptForceFill) window.orange.sendPromptForceFill(first.prompt || '');
-        window.orange.showCard('prompt-box');   // 确保提示词卡可见并浮起（贴到藏着的卡=看着像没贴上）
-        pr.style.color = 'var(--ok)';
-        setTimeout(() => { pr.style.color = ''; }, 600);
-      });
-      mid.appendChild(pr);
-
-      const outs = document.createElement('div');
-      outs.className = 'gouts';
-      batch.forEach((t) => {
-        if (t.file) {
-          const o = document.createElement('img');
-          o.className = 'gout' + (t.status === 'placed' ? ' dim' : '');
-          o.loading = 'lazy';
-          o.src = fileUrl(t.thumb || t.file);
-          o.dataset.full = fileUrl(t.file);
-          o.dataset.tid = t.id;
-          o.title = t.status === 'placed' ? '已贴入 · 点击再次贴回原选区 · 右键看大图' : '点击贴入原选区 · 右键看大图';
-          o.addEventListener('click', async () => {
-            window.orange.taskAction(t.id, 'placed');
-            const r = await window.orange.placeInPS(t.file, { docId: t.docId, selection: t.selection, antiMode: t.antiMode || 0 });
-            if (!r.ok) window.orange.taskAction(t.id, 'restore');
-          });
-          // 右键=整屏看图层（0913）：压暗模糊整屏+大图居中，滚轮切图/点图贴回/点空白关闭。
-          // .gitem 在 glass.js 的 NODRAG 名单里，右键不会触发"摘走"；悬停大图先收掉（看图层盖住后 mouseleave 不一定来）
-          o.addEventListener('contextmenu', (e) => {
+      const hasResult = batch.some((t) => t.status === 'done' || t.status === 'placed' || t.status === 'deleted');
+      if (!rt && !vd && !textOnly && first.kind !== 'relight' && !first.operationJob && (runningN || hasResult)) {
+        const corr = document.createElement('div');
+        corr.className = 'corr';
+        const corrKey = String(first.batchId || first.id);
+        const cs = corrState(corrKey, first);
+        const busy = correcting.get(corrKey) || batch.find(t => t.corrPending)?.corrPending?.action;
+        const pending = busy || corrWant.has(corrKey) || batch.some(t => t.corrPending);
+        const done = !runningN && hasResult;
+        const mk = (icon, re, name, off, key) => {
+          const s = document.createElement('button');
+          s.type='button';
+          s.dataset.pass=s.dataset.nodrag='';
+          const bad = done && !off && warnings.some((w) => re.test(w));
+          const partial = bad && warnings.filter(w => re.test(w)).every(w => w.includes('部分区域仍有色差'));
+          s.className = 'cico ' + (off ? 'off' : done ? (bad ? 'bad' : 'ok') : 'gen');
+          s.innerHTML = icon;
+          if (partial) s.className = 'cico partial';
+          const working = pending && (!busy || busy === key);
+          if (working) s.className = 'cico pending';
+          s.dataset.correction = key;
+          s._hint = correctionHint(batch,key,name,off,working,warnings.filter(w=>re.test(w)));
+          const retry=bad && !partial;
+          if (retry && !pending) {
+            const message=warnings.find(w=>re.test(w)&& !w.includes('部分区域仍有色差'));
+            s.title=message;
+            s._hint.action='点击强制'+(key==='align'?'对齐':'校色')+'并新增 PS 图层 · 右键关闭本项';
+            s.addEventListener('mouseenter',()=>s.removeAttribute('title'));
+            s.addEventListener('mouseleave',()=>{s.title=message;});
+          }
+          if(pending) s.setAttribute('aria-disabled','true');
+          s.setAttribute('aria-label', [s._hint.title,s._hint.msg,s._hint.action].join(' '));
+          s.addEventListener('click', (e) => {
             e.preventDefault(); e.stopPropagation();
-            bigPrev.style.display = 'none'; bigPrev.removeAttribute('src');
-            try { window.orange.glassLog('[progress] 右键看大图 ' + t.id); } catch (_) {}
-            window.orange.viewerOpen(t.id);
+            if(!pending) toggleCorr(corrKey,key,retry);
           });
-          hoverPreview(o);
-          outs.appendChild(o);
-        } else {
-          const d = document.createElement('div');
-          d.className = 'goutph';
-          if (t.status === 'running') d.innerHTML = '<div class="spin18"></div>';
-          else { d.classList.add('fail'); d.textContent = '✕'; d.title = t.error || '生成失败'; }
-          outs.appendChild(d);
+          s.addEventListener('contextmenu',e=>{
+            if (!retry || pending) return;
+            e.preventDefault();e.stopPropagation();
+            toggleCorr(corrKey,key);
+          });
+          return s;
+        };
+        corr.appendChild(mk(window.ORANGE_ICONS.align, /对齐/, '自动对齐', !cs.a, 'align'));
+        corr.appendChild(mk(window.ORANGE_ICONS.colorcal, /校色|色卡|校准/, '自动校色', !cs.c, 'calib'));
+        it.appendChild(corr);
+      }
+
+
+
+      const allDone = !runningN && batch.some((t) => t.status === 'done' || t.status === 'placed');
+      it._done = allDone;
+
+      const ch = chanText(batch.find(t => t.provider) || first);
+      const job = first.operationJob;
+      const active=batch.filter(t=>t.status==='running' && phaseNames[t.phase]);
+      const stage = active.find(t=>t.phase==='sending') || active[0];
+      if (stage) {
+        const label=document.createElement('div');
+        label.className='chan gen-stage';
+        label.setAttribute('role','status');
+        label.textContent=phaseNames[stage.phase];
+        const sub=document.createElement('small');
+        sub.textContent=ch;
+        label.appendChild(sub);
+        it.appendChild(label);
+      } else if (ch) { const ce = document.createElement("div"); ce.className = "chan"; ce.textContent = ch; it.appendChild(ce); }
+
+      if (runningN) it.classList.add('live');
+
+
+
+      const backAt = (t) => t.backTs || t.endTs || 0;
+      const latest = batch.reduce((a, t) => (t.file && (t.status === 'done' || t.status === 'placed') && (!a || backAt(t) > backAt(a)) ? t : a), null);
+
+      const big = !vd;
+      const inSrc = first.inputThumb ? thumbUrl(first.inputFile, first.inputThumb, big) : '';
+      const outSrc = latest ? ((vd && !latest.thumb) ? '' : vd ? fileUrl(latest.thumb || latest.file) : thumbUrl(latest.file, latest.thumb, big)) : '';
+      const bgSrc = rt ? (inSrc || outSrc) : (outSrc || inSrc);
+      const bgOrig = !bgSrc ? null : (bgSrc === inSrc && first.inputThumb) ? first.inputFile : (vd ? null : (latest && latest.file) || null);
+      const bgBase = !bgSrc ? '' : (bgSrc === inSrc && first.inputThumb) ? fileUrl(first.inputThumb) : (latest ? fileUrl(latest.thumb || latest.file) : '');
+
+      const bid = it.dataset.bid;
+      if (runningN) { if (bgSrc) liveSrc.set(bid, bgSrc); }
+      else if (liveSrc.has(bid)) {
+        if (allDone && !fading.has(bid)) fading.set(bid, { src: liveSrc.get(bid), t0: Date.now() });
+        liveSrc.delete(bid);
+      }
+      if (bgSrc) {
+        it.classList.add('has-image');
+        const bg = document.createElement('div');
+        const displayAnti = bgSrc === inSrc && first.quickInput ? 0 : Number(first.antiMode) || 0;
+        bg.className = 'gbg' + antiCls(displayAnti) + (stage && bgSrc===inSrc ? ' input-preview' : '');
+        bg._hue = !!(window.AntiView && window.AntiView.isHue(displayAnti));
+        it._bg = bg; it._bgSrc = bgSrc; it._bgOrig = bgOrig; it._bgBase = bgBase; it._bgBig = big && !!bgOrig;
+        it.appendChild(bg);
+      }
+      const shade = document.createElement('div');
+      shade.className = 'gshade';
+      it.appendChild(shade);
+      addFade(it, bid, Number(first.antiMode) || 0);
+
+      if (brief) { renderBrief(it, batch, brief); }
+      else {
+        const top = document.createElement('div');
+        top.className = 'gtop';
+
+
+        const row = document.createElement('div');
+        row.className = 'grow';
+        const pr = document.createElement('div');
+        pr.className = 'gpr';
+
+        const srcName = first.kind === 'relight' ? '生成式打光' : first.kind === 'forge' ? 'Forge' : first.kind === 'tile' ? '分区跑图' : first.kind === 'comfy' ? 'ComfyUI' : rt ? '人像打光' : vd ? '视频' : studioName;
+        const pname = srcName ? '' : presetNameOf(first.prompt);
+        if (srcName) { pr.classList.add('preset'); pr.textContent = srcName + ' · ' + (studioName ? first.kind : (first.tag || '').replace(/^\[[^\]]*\]\s*/, '') || srcName); }
+        else if (pname) { pr.classList.add('preset'); pr.textContent = pname; }
+        else pr.textContent = first.prompt || '';
+
+        pr.title = srcName ? pr.textContent : (pname ? '预设：' + pname + '\n' : '') + (first.prompt || '') + '\n\n——点击填入提示词卡片（全文在这个悬停提示里看）';
+        if (textOnly) {
+          const pixels = latest?.outputWidth && latest?.outputHeight ? latest.outputWidth + '×' + latest.outputHeight : '';
+          pr.textContent = ['文生图', first.ratio, first.size, pixels].filter(Boolean).join(' · ');
+          pr.title = [pr.textContent, first.textReturn === 'canvas' ? '贴回原画布' : '新建 PS 文档', first.referenceCount && ('参考图 ' + first.referenceCount + ' 张'), first.prompt].filter(Boolean).join('\n');
         }
-      });
-      mid.appendChild(outs);
-      it.appendChild(mid);
+        if (job) {
+          const name = job.svg ? '可编辑 SVG' : { mask: job.maskMode === 'local' ? 'PS 本地蒙版' : '硬蒙版', split: '拆分图层', multi: '多图回图', upscale: '超分放大' }[first.kind];
+          const size = first.kind === 'multi' && first.files?.length ? '实收 ' + first.files.length + ' 张'
+            : first.kind === 'upscale' ? (first.outputWidth ? first.outputWidth + '×' + first.outputHeight : first.size)
+            : first.kind === 'split' && !job.svg && first.files?.length > 1 ? first.files.length + ' 层' : '';
+          const level = { min: '轻', medium: '中', high: '高' }[first.thinking];
+          pr.classList.add('operation-info');
+          pr.textContent = [first.tileBlock ? '分区超分' : name, size, first.outputNotice && '像素未增加'].filter(Boolean).join(' · ');
+          pr.title = [pr.textContent, job.sourceLabel, first.kind === 'multi' && job.refs?.length && ('主选参考图 ' + job.refs.length + ' 张'), level && '思考 ' + level, first.prompt].filter(Boolean).join('\n');
+        }
+        pr.addEventListener('click', async () => {
+          if (srcName || (job && !first.promptSrc && !first.prompt)) return;
 
-      // 尾：整批移除
-      const x = document.createElement('div');
-      x.className = 'gx';
-      x.textContent = '✕';
-      x.title = '移除这一批（还在跑的：完成后不再自动贴回PS）';
-      x.addEventListener('click', () => window.orange.taskAction(first.id, 'remove-batch'));
-      it.appendChild(x);
+          const txt = first.promptSrc || first.prompt || '';
+          try { window.orange.glassLog('[progress] 点击贴回提示词 len=' + txt.length + (first.promptSrc ? ' 带控件' : '')); } catch (_) {}
+          const patch = { prompt: txt };
+          if (first.promptSrc && first.ctl) {
 
-      list.appendChild(it);
-    });
-    // 渲染完自动滚回顶部，确保新进度可见
-    list.scrollTop = 0;
+            await window.orange.promptCtl('patch', { text: txt, ctl: first.ctl });
+          }
+          await window.orange.setConfig({ gen: patch });
+          if (window.orange.sendPromptForceFill) window.orange.sendPromptForceFill(txt);
+          window.orange.showCard('prompt-box');
+          pr.style.color = 'var(--ok)';
+          setTimeout(() => { pr.style.color = ''; }, 600);
+        });
+        const x = document.createElement('div');
+        x.className = 'gx ico-btn ico-del';
+        x.textContent = '✕';
+        x.title = '移除这一批（还在跑的：完成后不再自动贴回PS）';
+        x.addEventListener('click', () => window.orange.taskAction(first.id, 'remove-batch'));
+        row.appendChild(x);
+        top.appendChild(row);
+
+        const space = document.createElement('div');
+        space.className = 'gspace';
+        top.appendChild(space);
+
+
+        const bot = document.createElement('div');
+        bot.className = 'gbot';
+        const left = document.createElement('div');
+        left.className = 'gleft';
+        const tm = batchTimer(batch);
+        if (tm) left.appendChild(tm);
+        const tile = first.kind === 'tile' || !!first.tileBlock;
+        const eligible = batch.filter(t => (!t.noPlace || t.kind === 'tile') && (!t.operationJob || (t.operationJob.docId && !t.operationJob.svg)));
+        const ready = eligible.filter(t => t.status === 'done' && t.file).length;
+        const returned = eligible.filter(t => t.status === 'placed' && t.file).length;
+        const hasEarly = !rt && !vd && eligible.length && (ready || returned || runningN);
+        if (hasEarly) {
+          const repeat = !ready && !runningN && returned > 0;
+          const ep = document.createElement('button');
+          ep.type = 'button';
+          ep.className = 'gearly ico-btn' + (textOnly ? ' text-return' : '') + (repeat ? ' returned' : !ready ? ' wait' : '');
+          ep.dataset.pass = ep.dataset.nodrag = '';
+          ep.innerHTML = window.ORANGE_ICONS.orange;
+          ep.title = repeat ? '已回传 · 点击可再次回传' : !ready ? '等待生成完成后回传'
+            : textOnly ? '回传本批 ' + ready + ' 张 · ' + (first.textReturn === 'canvas' ? '贴回原画布' : '新建 PS 文档')
+            : tile || job ? '按原位置回传本批已生成的 ' + ready + ' 个结果'
+            : '提前贴回：把已生成好的 ' + ready + ' 张现在就打组贴回PS' + (runningN ? '；还在跑的 ' + runningN + ' 张完成后不再自动贴回，留在这里等你手点' : '');
+          ep.setAttribute('aria-label', ep.title);
+          ep.disabled = !ready && !repeat;
+          const send = async () => {
+            if (correcting.has(bid)) return cutMsg('本批正在处理，完成后会自动回传 PS',true);
+            if (sendingBatches.has(bid)) return;
+            sendingBatches.add(bid);
+            ep.classList.add('busy');
+            try {
+              const result = repeat || tile || job
+                ? await window.orange.imageOperationAction(first.id, repeat ? 'repeat-batch' : 'return-batch')
+                : textOnly ? await window.orange.returnTextBatch(bid) : await window.orange.earlyPlace(bid);
+              if (!result?.ok) throw new Error(result?.error || '回传失败，图片仍在进度卡');
+              cutMsg(result.message || '已回传到 PS', true);
+            } catch (err) { cutMsg(err.message, false); }
+            finally { sendingBatches.delete(bid); ep.classList.remove('busy'); }
+          };
+          ep.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (repeat) window.showCardMenu(ep, [{ label: '再次回传本批已回传的 ' + returned + ' 个结果', run: send }]);
+            else send();
+          });
+          it.appendChild(ep);
+        }
+
+        const twT = (rt || vd || job || textOnly || tile) ? null : batch.find((t) => t.file && t.inputFile && t.kind !== 'relight' && !t.noPlace && (t.status === 'done' || t.status === 'placed'));
+        if (twT) {
+          const tb = document.createElement('div');
+          tb.className = 'gtw ico-btn' + (hasEarly ? '' : ' solo');
+          tb.setAttribute('data-pass', '');
+          tb.innerHTML = window.ORANGE_ICONS.params;
+          tb.title = '调强度：在原图和 AI 结果之间滚轮调节，点图贴回（替换 PS 里那层）';
+          tb.addEventListener('click', () => {
+            try { window.orange.glassLog('[progress] 强度调节 ' + twT.id); } catch (_) {}
+            window.orange.tweenOpen(twT.id);
+          });
+          it.appendChild(tb);
+        }
+
+        const vdT = vd ? batch.find((t) => t.file && (t.status === 'done' || t.status === 'placed')) : null;
+        if (vd && (vdT || runningN)) {
+          const vb = document.createElement('div');
+          vb.className = 'gvid ico-btn' + (vdT ? '' : ' wait');
+          vb.setAttribute('data-pass', '');
+          vb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="13.5" height="14" rx="2.5"/><path d="M16 10.2l5.5-3.2v10l-5.5-3.2z"/></svg>';
+          vb.title = vdT ? '打开视频：拖进度条选一帧，点画面贴回 PS（自动对齐原图）；右上角可导出 mp4' : '视频生成中…';
+          if (vdT) vb.addEventListener('click', () => {
+            try { window.orange.glassLog('[progress] 打开视频 ' + vdT.id); } catch (_) {}
+            window.orange.videoOpen(vdT.id);
+          });
+          it.appendChild(vb);
+        }
+        bot.appendChild(left);
+        bot.appendChild(pr);
+        top.appendChild(bot);
+        it.appendChild(top);
+
+
+        const dots = document.createElement('div');
+        dots.className = 'gdots';
+        const withFile = batch.filter((t) => t.file || t.status === 'running' || t.status === 'error' || t.status === 'blocked');
+
+        dots.style.gridTemplateRows = 'repeat(' + Math.max(1, Math.min(rowsMax, withFile.length)) + ', ' + DOT + 'px)';
+        const cols = Math.max(1, Math.ceil(withFile.length / rowsMax));
+
+        bot.style.setProperty('--dotsw', rt ? '6px' : Math.max(cols * (DOT + DOT_GAP) + 6, (hasEarly || vd ? 40 : 0) + (twT ? 34 : 0)) + 'px');
+        withFile.forEach((t) => {
+          const dot = document.createElement('div');
+          if (t.status === 'running') {
+            dot.className = 'gdot run';
+            dot.title = (phaseNames[t.phase] || '生成中') + '…' + (t.transferNote ? '\n上传 ' + t.transferNote : '');
+          } else if (!t.file) {
+            dot.className = 'gdot fail';
+            dot.classList.add('goutph', 'fail');
+            dot.dataset.err = t.error || '';
+            dot.dataset.tid = t.id;
+            dot.title = (t.error || '生成失败').slice(0, 120);
+            dot.setAttribute('data-pass', '');
+            if (t.operationJob && t.status === 'error') {
+              dot.title += t.remoteId ? ' · 右键继续取回原任务' : ' · 右键可重新生成';
+              dot.addEventListener('click', () => cutMsg(t.error || '生成失败', false));
+              dot.addEventListener('contextmenu', (e) => showResultMenu(e, t));
+            }
+          } else {
+            dot.className = 'gdot ' + (t.status === 'placed' ? 'placed' : 'done') + ' gout';
+            dot.dataset.tid = t.id;
+            dot.dataset.thumb = t.kind === 'video' ? fileUrl(t.thumb || t.file) : thumbUrl(t.file, t.thumb, true);
+            if (t.kind !== 'video') { dot._orig = t.file; dot._base = fileUrl(t.thumb || t.file); }
+            dot.dataset.full = fileUrl(t.file);
+            dot.title = (t.status === 'placed' ? '已贴入 · ' : '') + '悬停看这张 · 左键贴入原选区' + (t.transferNote ? '\n上传 '+t.transferNote : '') + (t.originalHash ? '\n原始回图 '+t.outputWidth+'×'+t.outputHeight+' · SHA-256 '+t.originalHash.slice(0,12) : '') + (t.warnings?.length ? '\n' + t.warnings.join('\n') : '');
+            if (textOnly) dot.title = [t.status === 'placed' ? (t.textReturn === 'canvas' ? '已贴回原画布' : '已在 PS 打开') : '文生图',
+              t.outputWidth && (t.outputWidth + '×' + t.outputHeight), t.textReturn === 'canvas' && t.status === 'done' ? '左键贴回原画布' : '左键预览', '右键打开或保存原图'].filter(Boolean).join(' · ');
+            if(t.transferTimes?.local != null){
+              const {roundTrip,receive,local}=t.transferTimes;
+              dot.title += '\n渠道往返 '+(roundTrip/1000).toFixed(1)+' 秒'+(receive!=null?'（接收 '+(receive/1000).toFixed(1)+' 秒）':'')+' · 本地处理 '+(local/1000).toFixed(1)+' 秒';
+            }
+            if (t.originalFile && !textOnly) dot.title += '\n右键保存渠道原图' + (t.file!==t.originalFile?'或校准结果':'');
+            if (t.gifFile) dot.title += ' · 右键保存原始 GIF 动图';
+            if (t.operationJob) dot.title = (t.status === 'placed' ? '已贴入 · ' : '')
+              + (t.operationJob.docId && !t.operationJob.svg ? '悬停预览 · 左键贴回原文档' : '左键查看大图') + ' · 右键保存'
+              + (t.warnings?.length ? '\n' + t.warnings.join('\n') : '');
+
+            dot._showPeek = () => {
+              clearTimeout(leaveTimer);
+              clearHint();
+              if (peekDot === dot && it.classList.contains('peek')) return;
+              peekDot = dot;
+              window.orange.progressPeek?.(t.id);
+              const bg = it._bg;
+              if (!bg || !it._bgOn) return;
+              it._hoverOrig = dot._orig || null;
+              if (dot._orig) want(dot._orig);
+              setBgImage(bg, dot.dataset.thumb, false);
+              bg.classList.add('hover');
+              it.classList.add('peek');
+            };
+            dot.addEventListener('mouseenter', e => { rememberPeekPoint(e); dot._showPeek(); });
+            dot.addEventListener('mousemove', rememberPeekPoint);
+            dot.addEventListener('mouseleave', () => {
+              if (peekDot === dot) leaveTimer = setTimeout(clearResultPeek, 32);
+              const bg = it._bg;
+              it._hoverOrig = null;
+              if (!bg || !it._bgOn) return;
+              bg.classList.remove('hover');
+              it.classList.remove('peek');
+              if (it._bgSrc) setBgImage(bg, it._bgSrc, it._done);
+            });
+
+            if (t.kind === 'video') {
+              if (!t.thumb) dot.dataset.thumb = it._bgSrc || '';
+              dot.title = '视频 · 点击打开（拖进度条截帧贴回 / 导出）';
+              const ov = (e) => { e.preventDefault(); e.stopPropagation(); window.orange.videoOpen(t.id); };
+              dot.addEventListener('click', ov);
+              dot.addEventListener('contextmenu', ov);
+              dots.appendChild(dot);
+              return;
+            }
+            dot.addEventListener('click', async () => {
+              if (textOnly || t.operationJob) {
+                if ((textOnly && t.textReturn === 'canvas' && t.status === 'done') || (t.operationJob?.docId && !t.operationJob.svg)) await runResultAction(t, 'place');
+                else {
+                  const reply = await window.orange.viewerOpen(t.id).catch(() => null);
+                  if (!reply?.ok) cutMsg('无法打开结果预览', false);
+                }
+                return;
+              }
+              if (correcting.has(bid)) return cutMsg('本批正在处理，完成后会自动回传 PS',true);
+              if (sendingBatches.has(bid)) return;
+              sendingBatches.add(bid);
+              if (t.corrPending || corrWant.has(bid)) cutMsg('正在处理图片，完成后贴回', true);
+              let r = null;
+              try {
+                r = await window.orange.placeInPS(t.file, { taskId:t.id, docId: t.docId, selection: t.selection, antiMode: t.antiMode || 0 });
+              } catch (e) {
+                r = { ok: false, error: (e && e.message) || String(e) };
+              } finally { sendingBatches.delete(bid); }
+              if (r?.ok) window.orange.taskAction(t.id, 'placed');
+              else {
+                cutMsg(r?.error || '贴回失败，图片已保留', false);
+                try {
+                  window.orange.ologWrite && window.orange.ologWrite('⬇ 贴回失败：' + ((r && (r.error || r.msg)) || '贴回时出错') + '（图还在进度卡里，可以再点一次）', 'err');
+                } catch (e2) {}
+              }
+            });
+            dot.addEventListener('contextmenu', (e) => {
+              if (textOnly || t.operationJob || t.gifFile || t.originalFile) showResultMenu(e, t);
+              else { e.preventDefault(); e.stopPropagation(); }
+            });
+          }
+          dots.appendChild(dot);
+        });
+
+        if (dots.children.length && !rt) it.appendChild(dots);
+      }
+
+      const corrEl=it.querySelector('.corr'),top=it.querySelector('.gtop');
+      if(corrEl&&top)top.insertBefore(corrEl,top.querySelector('.gspace'));
+      return it;
   }
-  window.orange.onGenTasks((t) => { checkNewDone(t, false); gtasks = t; renderTasks(); });
-  window.orange.getGenTasks().then((t) => { checkNewDone(t, true); gtasks = t; renderTasks(); });
+
+  const fmtDur = (ms) => {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = String(s % 60).padStart(2, '0');
+    return h ? h + ':' + String(m).padStart(2, '0') + ':' + ss : m + ':' + ss;
+  };
+  function batchTimer(batch) {
+    const starts = batch.map((t) => Number(t.ts)).filter((v) => v > 0);
+    if (!starts.length) return null;
+    const start = Math.min(...starts);
+    const el = document.createElement('div');
+    el.className = 'gtime';
+    if (batch.some((t) => t.status === 'running')) {
+      el.classList.add('run');
+      el.dataset.start = String(start);
+      el.textContent = fmtDur(Date.now() - start);
+      ensureTick();
+      return el;
+    }
+    const ends = batch.map((t) => Number(t.endTs)).filter((v) => v > 0);
+    if (!ends.length) return null;
+    el.textContent = fmtDur(Math.max(...ends) - start);
+    return el;
+  }
+  let tickTimer = null;
+  function ensureTick() {
+    if (tickTimer) return;
+    tickTimer = setInterval(() => {
+      const els = document.querySelectorAll('.gtime.run');
+      if (!els.length) { clearInterval(tickTimer); tickTimer = null; return; }
+      const now = Date.now();
+      els.forEach((el) => { el.textContent = fmtDur(now - Number(el.dataset.start)); });
+    }, 1000);
+  }
+
+
+  const errTip = $('errTip');
+  let errTipTid = null;
+  function showErrTip(tile) {
+    const hint = tile._hint;
+    const msg = hint?.msg || (tile.dataset.err || '').trim() || '没有拿到具体原因（可去生图日志卡看完整记录）';
+    errTip.classList.toggle('correction', !!hint);
+    errTip.querySelector('.et-h').textContent = hint?.title || '生成失败';
+    errTip.querySelector('.et-action').textContent = hint?.action || '';
+    if (hint) errTip.style.setProperty('--hint', tile.matches('.ok,.partial,.bad') ? getComputedStyle(tile).color : 'var(--text)');
+    errTip.querySelector('.et-m').textContent = msg;
+    errTip.style.left = '0px';
+    errTip.style.top = '0px';
+    errTip.classList.add('show');
+    errTipTid = hint ? null : tile.dataset.tid || null;
+    const card = $('card').getBoundingClientRect();
+    const r = tile.getBoundingClientRect();
+    const tw = errTip.offsetWidth, th = errTip.offsetHeight;
+    const pad = 8, gap = 6;
+    let top = r.bottom - card.top + gap;
+    if (top + th > card.height - pad) top = r.top - card.top - gap - th;
+    top = Math.max(pad, Math.min(top, card.height - th - pad));
+    let left = hint ? Math.min(r.left-card.left,card.width-tw-pad) : r.left - card.left - tw - gap;
+    if (left < pad) left = Math.max(pad, Math.min(r.right - card.left + gap, card.width - tw - pad));
+    errTip.style.top = top + 'px';
+    errTip.style.left = left + 'px';
+  }
+  function hideErrTip() { errTip.classList.remove('show','correction'); errTipTid = null; }
+  function errTipAfterRender() {
+    if (errTip.classList.contains('correction')) {
+      const icon = list.querySelector('.cico:hover');
+      if (icon) showErrTip(icon);
+      else hideErrTip();
+      return;
+    }
+    if (!errTipTid) return;
+    const el = list.querySelector('.goutph.fail[data-tid="' + CSS.escape(errTipTid) + '"]');
+    if (el && el.matches(':hover')) showErrTip(el);
+    else hideErrTip();
+  }
+  list.addEventListener('mouseover', (e) => {
+    const tile = e.target.closest?.('.goutph.fail, .cico');
+    if (tile && !tile.contains(e.relatedTarget)) showErrTip(tile);
+  });
+  list.addEventListener('mouseout', (e) => {
+    const tile = e.target.closest?.('.goutph.fail, .cico');
+    if (tile && !(e.relatedTarget && tile.contains(e.relatedTarget))) hideErrTip();
+  });
+  list.addEventListener('scroll', hideErrTip, { passive: true });
+  list.addEventListener('scroll', window.closeCardMenu, { passive: true });
+  document.documentElement.addEventListener('mouseleave', hideErrTip);
+  window.addEventListener('blur', hideErrTip);
+
+  let rzT = 0;
+  function scheduleLayout() {
+    hideErrTip();
+    clearTimeout(rzT);
+    rzT = setTimeout(() => {
+      const firstIdx = page * per;
+      if (syncPer()) { page = Math.floor(firstIdx / per); renderTasks(); }
+      else { refreshThumbs(); goPage(page, false); }
+    }, 100);
+  }
+  window.addEventListener('resize', scheduleLayout);
+  let receivedTasks = false;
+  window.orange.onOriginalCapture?.(value=>{
+    $('grabInfo').textContent=value;
+    $('grabInfo').hidden=!value;
+    $('pgInfo').hidden=!!value;
+  });
+  function applyTasks(t, silent=false) {
+    if (corrWant.size) for (const task of t) {
+      if (!task.corrPending && task.warnings?.some(w => /切换失败|无法切换/.test(w)))
+        corrWant.delete(String(task.batchId || task.id));
+    }
+    checkNewDone(t, silent);
+    gtasks = t;
+    renderTasks();
+  }
+  const changes = [];
+  function patchTasks(delta) {
+    if (!receivedTasks) {changes.push(delta);return;}
+    const rows = new Map(gtasks.map(t=>[t.id,t]));
+    for (const task of delta.changed) rows.set(task.id,task);
+    const next = delta.order ? delta.order.map(id=>rows.get(id)) : Array.from(rows.values());
+    applyTasks(next);
+  }
+  window.orange.onProgressChanged?.(patchTasks);
+  window.orange.onGenTasks(t=>{changes.length=0;receivedTasks=true;applyTasks(t);});
+  const initial=window.orange.getProgressTasks?.() || window.orange.getGenTasks();
+  initial.catch(()=>window.orange.getGenTasks()).then(t=>{
+    if (receivedTasks) return;
+    receivedTasks=true;
+    applyTasks(t,true);
+    for(const delta of changes.splice(0))patchTasks(delta);
+  });
+
+
+  $('twGear').innerHTML = window.ORANGE_ICONS.settings;
+
+  const gsetFrame = document.getElementById('gsetFrame');
+
+
+
+
+  function syncGsetHeight() {
+    try {
+      const d = gsetFrame.contentDocument;
+      if (!d || !d.body) return;
+      const s = d.getElementById('settings');
+
+
+      const h = Math.ceil((s ? s.getBoundingClientRect().height : d.body.scrollHeight) || 0);
+      if (h > 0) {
+        const cur = parseInt(gsetFrame.style.height, 10) || 0;
+        if (Math.abs(cur - (h + 2)) > 1) gsetFrame.style.height = (h + 2) + 'px';
+      }
+    } catch (e) {}
+  }
+  function fitGset() {
+    try {
+      const d = gsetFrame.contentDocument;
+      if (!d) return;
+      d.body.classList.add('setmode');
+      if (!d.getElementById('gset-fit')) {
+        const st = d.createElement('style');
+        st.id = 'gset-fit';
+
+
+        st.textContent = '#head,#pills,#status,#modelMenu,#body > :not(#settings){display:none!important}'
+          + '#card{position:static!important;inset:auto!important;width:100%;height:auto!important;min-height:0!important;overflow:visible!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}'
+          + '#card::before,#card::after{display:none!important}'
+          + '#body{padding:0!important;overflow:visible!important;background:transparent!important;display:block!important}'
+          + '#settings{display:flex!important;gap:10px!important;padding:2px 0!important;border:0!important;background:transparent!important;'
+          + 'flex:none!important;min-height:0!important;max-height:none!important;overflow:visible!important}'
+          + '#btnSaveApi{display:none!important}';
+        d.head.appendChild(st);
+      }
+
+
+      if (!d.getElementById('gset-wheel')) {
+        const m2 = d.createElement('span');
+        m2.id = 'gset-wheel';
+        m2.style.display = 'none';
+        d.body.appendChild(m2);
+        d.addEventListener('wheel', (e) => {
+          const box = document.getElementById('twSet');
+          if (!box) return;
+          box.scrollTop += e.deltaY;
+          e.preventDefault();
+        }, { passive: false });
+      }
+
+      if (!d.getElementById('gset-ro')) {
+        try {
+          const RO = d.defaultView.ResizeObserver;
+          if (RO) {
+            const mark = d.createElement('span');
+            mark.id = 'gset-ro';
+            mark.style.display = 'none';
+            d.body.appendChild(mark);
+            const s = d.getElementById('settings');
+            if (s) new RO(() => syncGsetHeight()).observe(s);
+          }
+        } catch (e2) {}
+      }
+      syncGsetHeight();
+    } catch (e) {}
+  }
+  if (gsetFrame) { gsetFrame.addEventListener('load', fitGset); }
+
+  if (gsetFrame && window.ResizeObserver) new ResizeObserver(syncGsetHeight).observe(gsetFrame);
+  let gsetResizeFrame = 0;
+  window.addEventListener('resize', () => { cancelAnimationFrame(gsetResizeFrame); gsetResizeFrame = requestAnimationFrame(syncGsetHeight); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncGsetHeight(); });
+
+  if (gsetFrame) { gsetFrame.addEventListener('load', () => { setTimeout(syncGsetHeight, 260); setTimeout(syncGsetHeight, 900); }); }
+
+  const gsetSave = document.getElementById('gsetSave');
+  if (gsetSave) {
+
+    gsetSave.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>';
+    gsetSave.addEventListener('click', () => {
+      try {
+        const w = gsetFrame.contentWindow;
+        if (w && typeof w.__saveSettings === 'function') w.__saveSettings();
+        else if (w && w.document) { const b = w.document.getElementById('btnSaveApi'); if (b) b.click(); }
+      } catch (e) {}
+      gsetSave.classList.add('done');
+      setTimeout(() => gsetSave.classList.remove('done'), 1100);
+    });
+  }
+
+  const autoSw = document.getElementById('autoRetSw');
+  if (autoSw) {
+    autoSw.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+    const paintAuto = (c) => autoSw.classList.toggle('on', !(c && c.gen && c.gen.autoReturn === false));
+    window.orange.getConfig().then(paintAuto).catch(() => {});
+    autoSw.addEventListener('click', async () => {
+      const on = !autoSw.classList.contains('on');
+      autoSw.classList.toggle('on', on);
+      try { await window.orange.setConfig({ gen: { autoReturn: on } }); } catch (e) {}
+      try { cutMsg(on ? '自动回传已开启' : '自动回传已关闭（点图手动贴回）', true); } catch (e) {}
+    });
+  }
+  const swAlign = $('swAlign'), swCal = $('swCal');
+  let countSaving=0;
+  function layoutCount(v) {
+    const n=Number(v)>0?countValue(v):0;
+    if(n===customCount) { countUI(); return; }
+    const first=page*per;
+    customCount=n;
+    syncPer();page=Math.floor(first/per);
+    renderTasks();
+  }
+  async function saveCount(n) {
+    const serial=++countSaving;
+    layoutCount(n);
+    $('taskCount').value=per;
+    try {
+      await window.orange.setConfig({gen:{progressCount:customCount}});
+      window.orange.glassLog?.('[progress] 同屏任务 '+(customCount||'自动'));
+    } catch {
+      cutMsg('同屏任务数保存失败',false);
+    } finally { if(serial===countSaving)countSaving=0; }
+  }
+  $('taskRange').addEventListener('input',e=>{ $('taskCount').value=e.target.value;layoutCount(e.target.value); });
+  $('taskRange').addEventListener('change',e=>saveCount(countValue(e.target.value)));
+  $('taskCount').addEventListener('input',e=>{
+    if(e.target.value && e.target.validity.valid) layoutCount(e.target.value);
+  });
+  $('taskCount').addEventListener('change',e=>saveCount(countValue(e.target.value||per)));
+  $('taskCount').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}});
+  $('taskAuto').addEventListener('click',()=>saveCount(0));
+  function paintGenSw(g) {
+    if(!countSaving && document.activeElement!==$('taskCount') && !$('taskRange').matches(':active') && g && 'progressCount' in g) layoutCount(g.progressCount);
+    if (swAlign) swAlign.classList.toggle('on', !(g && g.autoAlignOn === false));
+    if (swCal) swCal.classList.toggle('on', !(g && g.autoCalOn === false));
+  }
+  if (swAlign || swCal) {
+    window.orange.getConfig().then((c) => paintGenSw(c && c.gen)).catch(() => {});
+    if (window.orange.onGenVars) window.orange.onGenVars((g) => { if (g) paintGenSw(g); });
+  }
+  if (swAlign) swAlign.addEventListener('click', async () => {
+    const on = !swAlign.classList.contains('on');
+    swAlign.classList.toggle('on', on);
+    try { await window.orange.setConfig({ gen: { autoAlignOn: on } }); } catch (e) {}
+    try { cutMsg(on ? '自动对齐已开启' : '自动对齐已关闭', true); } catch (e) {}
+  });
+  if (swCal) swCal.addEventListener('click', async () => {
+    const on = !swCal.classList.contains('on');
+    swCal.classList.toggle('on', on);
+    try { await window.orange.setConfig({ gen: { autoCalOn: on } }); } catch (e) {}
+    try { cutMsg(on ? '自动校色已开启' : '自动校色已关闭', true); } catch (e) {}
+  });
+  const twSet = $('twSet');
+
+  const flowSet = $('flowSet');
+  function twMark(c) {
+    const tw = (c && c.tween) || {};
+    const tta = true;
+    flowSet.querySelectorAll('[data-k]').forEach((seg) => {
+      const k = seg.dataset.k;
+      const cur = k === 'preview' ? String(tw.preview === 1024 ? 1024 : 768)
+        : (tw.quality === 'fine' && tta ? 'fine' : 'std');
+      seg.querySelectorAll('[data-v]').forEach((b) => {
+        b.classList.toggle('on', b.dataset.v === cur);
+        if (k === 'quality' && b.dataset.v === 'fine') b.classList.toggle('dis', !tta);
+      });
+    });
+  }
+
+
+  let setView = false, flipping = false;
+  function flipSet(on, after) {
+    if (on === setView || flipping) { if (after) setTimeout(after, flipping ? 340 : 0); return; }
+    flipping = true;
+    const w = $('flipWrap');
+    w.style.transition = 'transform 0.13s ease-in';
+    w.style.transform = 'scaleX(0.02)';
+    setTimeout(() => {
+      setView = on;
+      document.body.classList.toggle('setview', on);
+      twSet.classList.toggle('show', on);
+      $('twGear').classList.toggle('open', on);
+      if (on) { twSet.scrollTop = 0; fitGset(); window.orange.getConfig().then(twMark).catch(() => {}); syncThumbUi(); }
+      w.style.transition = 'transform 0.16s cubic-bezier(0.34, 1.4, 0.64, 1)';
+      w.style.transform = 'scaleX(1)';
+      setTimeout(() => { flipping = false; w.style.transition = ''; w.style.transform = ''; if (after) after(); }, 180);
+    }, 135);
+  }
+  $('twGear').addEventListener('click', () => flipSet(!setView));
+  window.orange.onShowImageSettings(() => {
+    if (flipping) setTimeout(() => flipSet(true), 350);
+    else flipSet(true);
+  });
+
+
+
+
+
+
+  const AUTO_POS = () => thumbs.min - thumbs.step;
+  const bmMB = w => w * Math.round(w * thumbs.aspect) * 4 * 2 / 1048576;
+  function memMB(w) { return per * bmMB(w) + bmMB(thumbs.min); }
+  const sliderW = () => +$('twThumb').value <= AUTO_POS() ? 0 : +$('twThumb').value;
+  function twMem() {
+    const el = $('twThumbMem');
+    if (!el) return;
+    const mb = memMB(thumbs.eff);
+    const amount = mb < 10 ? mb.toFixed(1) : String(Math.round(mb));
+    el.textContent = '同屏 ' + per + ' 个任务，预览约占 ' + amount + ' MB 内存';
+    el.classList.toggle('warn', mb >= 40 && mb < 80);
+    el.classList.toggle('bad', mb >= 80);
+  }
+  function syncThumbUi() {
+    const sl = $('twThumb'), label = $('twThumbV');
+    const auto = !thumbs.w;
+    sl.min = AUTO_POS(); sl.max = thumbs.max; sl.step = thumbs.step;
+    sl.value = auto ? AUTO_POS() : thumbs.w;
+    const text = (auto ? '自动 ' : '手动 ') + thumbs.eff + 'px';
+    label.textContent = text;
+    label.classList.toggle('on', auto);
+    label.setAttribute('aria-pressed', String(auto));
+    label.title = auto ? '切换到上次手动宽度 ' + thumbs.manualW + 'px' : '恢复自动，跟随同屏数量、卡片大小和屏幕缩放';
+    sl.setAttribute('aria-valuetext', text);
+    twMem();
+  }
+  let thumbEdit = 0;
+  function chooseThumb(w) {
+    thumbEdit++;
+    thumbs.w = w;
+    if (w) thumbs.manualW = w;
+    refreshThumbs();
+  }
+  async function saveThumb(w) {
+    chooseThumb(w);
+    const revision = thumbEdit;
+    try {
+      const r = await window.orange.thumbs('set', { w });
+      if (revision !== thumbEdit) return;
+      if (!r?.ok) throw Error('save');
+      thumbs.w = r.w;
+      if (r.manualW) thumbs.manualW = r.manualW;
+      refreshThumbs();
+    } catch {
+      if (revision === thumbEdit) cutMsg('缩略图设置保存失败',false);
+    }
+  }
+  $('twThumb').addEventListener('input', () => chooseThumb(sliderW()));
+  $('twThumb').addEventListener('change', () => saveThumb(sliderW()));
+  $('twThumbV').addEventListener('click', () => saveThumb(thumbs.w ? 0 : thumbs.manualW));
+
+
+
+  let resolutionWatch;
+  function watchResolution() {
+    resolutionWatch?.removeEventListener('change', watchResolution);
+    resolutionWatch = window.matchMedia('(resolution: ' + window.devicePixelRatio + 'dppx)');
+    resolutionWatch.addEventListener('change', watchResolution);
+    refreshThumbs();
+  }
+  if (typeof window.matchMedia === 'function') watchResolution();
+  if (window.ResizeObserver) new ResizeObserver(scheduleLayout).observe(list);
+  if (typeof window.orange.thumbs === 'function') {
+    window.orange.thumbs('get').then(r => {
+      if (!r?.ok || thumbEdit) return;
+      Object.assign(thumbs, {w:r.w, manualW:r.manualW || r.w || 384, min:r.min, max:r.max, step:r.step});
+      refreshThumbs();
+    }).catch(() => {});
+  } else {
+    $('twThumb').closest('.tws-row').hidden = true;
+    $('twThumbMem').hidden = true;
+  }
+  flowSet.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-v]');
+    if (!b || b.classList.contains('dis')) return;
+    const k = b.parentElement.dataset.k, v = b.dataset.v;
+    const patch = k === 'preview' ? { preview: Number(v) } : { quality: v };
+    window.orange.setConfig({ tween: patch }).then(twMark).catch(() => {});
+    try { window.orange.glassLog('[progress] 强度设置 ' + k + '=' + v); } catch (_) {}
+  });
+
+
+  let cutMsgT = 0;
+  function cutMsg(text, info) {
+    const m = $('cutMsg');
+    if (!m) return;
+    clearTimeout(cutMsgT);
+    m.textContent = text;
+    m.classList.toggle('info', !!info);
+    m.classList.add('show');
+    cutMsgT = setTimeout(() => m.classList.remove('show'), info ? 6000 : 4000);
+  }
+
+
+
+
+
 </script>
 <script src="glass.js"></script>
 </body>

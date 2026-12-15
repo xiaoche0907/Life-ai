@@ -1,0 +1,52 @@
+#panel #sleeveHome, #ball.sleeve-home {
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent-text) 2%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--accent-text) 36%, transparent) !important;
+  box-shadow: inset 0 0 10px color-mix(in srgb, var(--accent-text) 2.5%, transparent) !important;
+}
+#panel #sleeveHome:hover, #ball.sleeve-home:hover {
+  background: color-mix(in srgb, var(--accent-text) 9%, transparent) !important;
+  border-color: var(--accent-border) !important;
+}
+#sleeveHomeIco { width: calc((var(--tile) - 2px) * .546); height: calc((var(--tile) - 2px) * .546); display: grid; place-items: center; pointer-events: none; }
+#panel #sleeveHomeIco svg { width: 100%; height: 100%; }
+#sleeveHomeIco .genprog { font-size: calc(var(--tile) * .23); font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000c; }
+#sleeveHomeIco.swapout { animation: sleeveIcoOut .16s ease-in forwards; }
+#sleeveHomeIco.swapin { animation: sleeveIcoIn .26s cubic-bezier(.34,1.56,.64,1); }
+#sleeveHomeIco .genprog.tick { animation: sleeveCountTick .32s ease-out; }
+@keyframes sleeveIcoOut { to { transform: scale(.35) rotate(-24deg); opacity: 0; } }
+@keyframes sleeveIcoIn { from { transform: scale(.35) rotate(18deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sleeveCountTick { 40% { transform: scale(1.25); } }
+#sleeveProgress { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .35s; }
+#sleeveProgress.on { opacity: 1; }
+#panel #sleeveProgress svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+#sleeveProgress circle { fill: none; stroke-linecap: round; }
+#sleeveProgress .track { stroke: #ffffff24; stroke-width: 2.5; }
+#sleeveProgress .prog { stroke: var(--accent); stroke-width: 2.5; transition: stroke-dashoffset .25s; }
+#sleeveProgress .glow { stroke: var(--accent); stroke-width: 6; opacity: .28; transition: stroke-dashoffset .25s; }
+#sleeveGenGlow { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; opacity: 0; box-shadow: inset 0 0 8px var(--accent); }
+#sleeveGenGlow.on { animation: sleeveGenBreath 1.5s ease-in-out infinite; }
+#sleeveGenGlow.burst { animation: sleeveGenBurst .55s ease-out forwards; }
+@keyframes sleeveGenBreath { 0%,100% { opacity: .22; } 50% { opacity: .85; } }
+@keyframes sleeveGenBurst { from { opacity: 1; } to { opacity: 0; } }
+.reference-paused #sleeveGenGlow.on { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { #sleeveHomeIco, #sleeveHomeIco .genprog, #sleeveGenGlow { animation: none !important; } }
+#ball.sleeve-home #ballIco { width: var(--home-icon-scale, 68.25%); height: var(--home-icon-scale, 68.25%); }
+#ball.sleeve-home #ballIco svg { width: 100%; height: 100%; }
+#ball.sleeve-home { z-index: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  #panel #sleeveHomeIco { transition: scale 110ms ease-out; }
+  #panel #sleeveHome:active #sleeveHomeIco { scale: .88; transition-duration: 45ms; }
+  #ball.sleeve-home:active { transition-duration: 45ms; }
+}
+#ball.sleeve-home.inhale, #ball.sleeve-home.exhale { animation: none; }
+body:has(#ball.sleeve-home) #ripple { display: none; }
+#ball.sleeve-home::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: -1;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent-text) 8%, transparent), transparent), var(--lg-base);
+  pointer-events: none;
+}

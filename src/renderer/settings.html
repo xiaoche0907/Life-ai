@@ -16,62 +16,105 @@
   }
   #head {
     display: flex; align-items: center; gap: 8px;
-    padding: 14px 16px 10px;
+    padding: 14px 16px 8px;
     cursor: grab;
   }
   #head:active { cursor: grabbing; }
-  #head .title { font-size: 15px; font-weight: 600; color: #fff; }
+  #head .title { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; color: #fff; }
+  #head .title svg { width: 17px; height: 17px; color: var(--accent-text); }
   #head .sp { flex: 1; }
-  .hbtn {
-    -webkit-app-region: no-drag;
-    width: 26px; height: 26px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 13px; cursor: pointer;
-    background: var(--btn-bg);
-  }
-  .hbtn:hover { background: var(--btn-bg-hover); }
 
-  #body { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 14px 16px; display: flex; flex-direction: column; gap: 16px; }
-  /* 苹果开关（布尔设置项通用，0905用户裁定） */
-  .aswitch {
-    position: relative; flex: none;
-    width: 44px; height: 24px; border-radius: 12px;
-    background: rgba(255, 255, 255, 0.16);
-    cursor: pointer;
-    transition: background 0.22s;
-  }
-  .aswitch::after {
-    content: '';
-    position: absolute; top: 2px; left: 2px;
-    width: 20px; height: 20px; border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
-    transition: left 0.22s cubic-bezier(0.34, 1.3, 0.64, 1);
-  }
-  .aswitch.on { background: var(--accent); }
-  .aswitch.on::after { left: 22px; }
-  /* 滚动条必须可见（0905修）：宽度0=用户不知道下面还有内容，"新加的开关看不到" */
+
+
+
+
+  #body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+
   #body::-webkit-scrollbar { width: 5px; }
   #body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); border-radius: 3px; }
 
-  .label { font-size: 11px; color: #fff; opacity: 0.82; letter-spacing: 1px; margin-bottom: 8px; }
-  .row { display: flex; align-items: center; gap: 10px; }
+  .grp { display: flex; flex-direction: column; gap: 6px; }
+  .gt { display: flex; align-items: center; gap: 7px; padding: 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 1.5px; color: var(--text-dim); }
+  .gt::before { content: ''; width: 3px; height: 11px; border-radius: 2px; background: var(--accent); opacity: 0.85; }
+  .panel { border-radius: 14px; background: rgba(255,255,255,0.045); padding: 4px 12px; }
+  .item { padding: 10px 0; }
+  .item + .item { border-top: 1px solid rgba(255,255,255,0.06); }
+  .line { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 24px; }
+  .lab { flex: 1; min-width: 0; font-size: 12.5px; color: var(--text); }
+  .val { flex: none; font-size: 12px; color: var(--accent-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .modeDesc { font-size: 10.5px; color: var(--text-dim); line-height: 1.6; margin-top: 5px; }
+  .sub { margin-top: 8px; }
 
-  input[type="range"] { flex: 1; accent-color: var(--accent); height: 22px; cursor: pointer; }
-  .val {
-    min-width: 46px; text-align: right;
-    font-size: 12px; color: var(--accent-text);
-    font-variant-numeric: tabular-nums;
+  input[type="range"] { width: 100%; height: 22px; display: block; }
+
+  #cardScaleWrap { position: relative; margin-top: 6px; }
+  #cardScaleTick { position: relative; height: 14px; }
+  #cardScaleTick::before { content: ''; position: absolute; left: 50%; top: 0; width: 1px; height: 4px; background: rgba(255,255,255,0.35); }
+  #cardScaleMid { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); font-style: normal; font-size: 10px; line-height: 10px; color: var(--text-dim); white-space: nowrap; pointer-events: none; }
+  #cardScaleWrap.near #cardScaleMid { color: var(--accent-text); }
+
+
+  .seg { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 11px; background: rgba(0,0,0,0.22); margin-top: 8px; }
+  .mbtn {
+    flex: 1 1 0; min-width: 0; height: 28px; padding: 0 8px;
+    border: none; border-radius: 8px; color: var(--text-dim);
+    font-size: 11.5px; cursor: pointer; white-space: nowrap;
+    transition: background 0.15s, color 0.15s;
   }
+  .mbtn:hover { color: var(--text); }
+  .mbtn.on { background: var(--accent-soft) !important; color: var(--accent-text); }
 
-  /* ---------- 调色盘 ---------- */
+  .act { flex: none; height: 26px; padding: 0 10px; border: none; border-radius: 8px; color: var(--accent-text); font-size: 11.5px; cursor: pointer; }
+  .act:disabled { color: var(--text-dim); cursor: default; }
+
+
+  .mPan { margin-top: 9px; padding: 10px 11px; border-radius: 10px; background: var(--btn-bg, rgba(255,255,255,0.06)); }
+  .mStep { font-size: 11px; color: var(--text-dim); line-height: 1.75; }
+  .mStep b { color: var(--text); font-weight: 600; }
+  .mPath { font-family: Consolas, "SF Mono", monospace; font-size: 10.5px; color: var(--accent-text);
+    background: rgba(0,0,0,0.28); padding: 5px 7px; border-radius: 6px; word-break: break-all; line-height: 1.5; }
+  .mCmd { width: 100%; box-sizing: border-box; margin-top: 8px; min-height: 74px; resize: vertical;
+    font-family: Consolas, "SF Mono", monospace; font-size: 10px; line-height: 1.5; color: var(--text);
+    background: rgba(0,0,0,0.34); border: 1px solid var(--inset-border, rgba(255,255,255,0.1));
+    border-radius: 8px; padding: 7px 8px; }
+  .mRow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .mRow .act { background: rgba(255,255,255,0.06); }
+  .mRow .act:hover:not(:disabled) { background: rgba(255,255,255,0.12); }
+
+
+  .sw {
+    position: relative; flex: none;
+    width: 40px; height: 23px; border-radius: 12px;
+    background: rgba(255,255,255,0.16);
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .sw::after {
+    content: '';
+    position: absolute; top: 2px; left: 2px;
+    width: 19px; height: 19px; border-radius: 50%;
+    background: #fff;
+    transition: left 0.2s cubic-bezier(0.34, 1.3, 0.64, 1);
+  }
+  .sw.on { background: var(--accent); }
+  .sw.on::after { left: 19px; }
+
+
+  #popupKeep { width: 64px; height: 26px; padding: 0 8px; border-radius: 8px; text-align: right;
+    border: none; background: rgba(0,0,0,0.25); color: var(--text);
+    font-size: 12px; font-variant-numeric: tabular-nums; outline: none; user-select: text; }
+  #popupKeep:focus { box-shadow: 0 0 0 1px var(--accent-border); }
+  #popupKeepUnit { font-size: 12px; color: var(--text-dim); }
+
+
+
   #sv {
     position: relative;
-    width: 100%; height: 150px;
-    border-radius: 14px;
+    width: 100%; height: 120px;
+    border-radius: 12px;
     cursor: crosshair;
-    border: 1px solid var(--inset-border);
-    /* 背景由JS按色相实时设置 */
+    margin-top: 8px;
+
   }
   #svThumb {
     position: absolute;
@@ -82,227 +125,241 @@
     transform: translate(-8px, -8px);
     pointer-events: none;
   }
+
   #hue {
-    -webkit-appearance: none;
-    width: 100%; height: 14px;
-    border-radius: 7px;
-    background: linear-gradient(to right,
+    --trk: linear-gradient(to right,
       #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%);
-    cursor: pointer;
-    accent-color: transparent;
+    height: 16px; margin-top: 10px;
   }
-  #hue::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 18px; height: 18px;
-    border-radius: 50%;
-    background: #fff;
-    border: 2px solid rgba(0,0,0,0.35);
-    cursor: pointer;
-  }
-  #colorRow { display: flex; align-items: center; gap: 10px; }
-  #preview {
-    width: 30px; height: 30px; border-radius: 50%;
-    border: 2px solid rgba(255,255,255,0.6);
-    background: var(--accent);
-  }
-  #hex { font-size: 13px; color: var(--text); letter-spacing: 1px; font-family: Consolas, monospace; }
+  #colorRow { display: flex; align-items: center; gap: 8px; }
+  #preview { width: 16px; height: 16px; border-radius: 50%; background: var(--accent); flex: none; }
+  #hex { font-size: 12px; color: var(--accent-text); letter-spacing: 1px; font-family: Consolas, monospace; }
 
   #btnReset {
-    height: 36px; border: none; border-radius: 12px;
-    background: var(--btn-bg);
-    color: var(--text); font-size: 12.5px; cursor: pointer;
-    transition: background 0.2s;
+    height: 34px; border: none; border-radius: 12px;
+    color: var(--text-dim); font-size: 12px; cursor: pointer;
+    transition: background 0.2s, color 0.2s;
   }
-  #btnReset:hover { background: var(--btn-bg-hover); }
+  #btnReset:hover { color: var(--text); }
 
-  /* ---------- 修图模式：新手(带文字) / 盲人(纯玻璃极简) ---------- */
-  #modeRow { display: flex; gap: 8px; }
-  .mbtn {
-    flex: 1; height: 34px;
-    border: 1px solid var(--inset-border); border-radius: 11px;
-    background: var(--inset-bg); color: var(--text);
-    font-size: 12px; cursor: pointer;
-    transition: background 0.15s, border-color 0.15s, color 0.15s;
-  }
-  .mbtn:hover { background: var(--btn-bg-hover); }
-  .mbtn.on {
-    background: var(--accent-soft);
-    border-color: var(--accent-border);
-    color: var(--accent-text);
-  }
-  .modeDesc { font-size: 10px; color: var(--text-dim); line-height: 1.6; margin-top: 6px; }
 
-  /* ---------- 苹果式开关 ---------- */
-  .swrow { display: flex; align-items: center; gap: 10px; padding: 2px 2px; }
-  .swlab { flex: 1; font-size: 12px; color: var(--text); }
-  .sw {
-    position: relative; flex: none;
-    width: 42px; height: 24px; border-radius: 12px;
-    background: rgba(255,255,255,0.16);
-    cursor: pointer;
-    transition: background 0.2s;
-  }
-  .sw::after {
-    content: '';
-    position: absolute; top: 2px; left: 2px;
-    width: 20px; height: 20px; border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.4);
-    transition: left 0.2s cubic-bezier(0.34, 1.3, 0.64, 1);
-  }
-  .sw.on { background: var(--accent); }
-  .sw.on::after { left: 20px; }
-
-  /* ---------- 预设主题：材质预览小卡（一眼看出底板差异；一横排4个，0907用户裁定） ---------- */
-  #themeRow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 5px; justify-items: center; padding: 2px 0; }
+  #themeRow{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px 7px;padding:9px 2px 2px}
+  #themeRow .tsw{grid-column:span 3}
+  #themeRow .scenic{grid-column:span 4}
+  #themeRow .n{font-size:clamp(10px,calc(10px * var(--fz,1)),13px);line-height:1.35;overflow-wrap:anywhere}
+  #themeRow .c{max-width:100%}
+  #themeRow .sceneName{font-size:clamp(11px,calc(11px * var(--fz,1)),16px);padding-bottom:5px}
   .tsw { display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; min-width: 0; }
   .tsw .c {
     position: relative;
-    width: 54px; height: 40px;
-    border: 1.5px solid rgba(255,255,255,0.30);
+    width: 54px; height: 38px;
+    border: 1.5px solid rgba(255,255,255,0.22);
     transition: transform 0.15s, border-color 0.15s;
   }
-  .tsw:hover .c { transform: scale(1.12); border-color: #fff; }
+  .tsw:hover .c { transform: scale(1.08); border-color: #fff; }
+  .tsw.cur .c { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .tsw.cur .n { color: var(--accent-text); }
   .tsw .c .d {
     position: absolute; right: 5px; bottom: 5px;
-    width: 11px; height: 11px; border-radius: 50%;
+    width: 10px; height: 10px; border-radius: 50%;
     border: 1px solid rgba(255,255,255,0.5);
   }
   .tsw .n { font-size: 10px; color: var(--text-dim); }
+  #settingsFoot{flex:none;padding:0 12px 8px;display:flex;justify-content:flex-start}
 
+  #card #btnStatement{border:0;background:transparent;color:var(--text-dim);opacity:.42;font-size:11px;line-height:1.4;padding:2px 4px;border-radius:6px;cursor:pointer;transition:opacity .15s,color .15s}
+  #card #btnStatement:hover,#card #btnStatement:focus-visible{opacity:.95;color:var(--text)}
+  #card #statementClose{border:1px solid var(--accent-border);border-radius:8px;background:var(--btn-bg);color:var(--text);padding:5px 12px;cursor:pointer}
+  #card .act.danger{color:#ff7b70;border-color:rgba(255,123,112,.42)}
+  #card .act.danger:hover{color:#fff;background:rgba(255,90,80,.22);border-color:rgba(255,123,112,.75)}
+  #uninDlg{position:absolute;inset:8px;z-index:1100;border-radius:16px;background:var(--option-bg,#20242b);border:1px solid var(--accent-border);padding:16px;display:flex;flex-direction:column;gap:12px}
+  #uninDlg[hidden]{display:none}
+  #uninHead{display:flex;justify-content:space-between;align-items:center;flex:none;font-size:14px}
+  #uninText{overflow:auto;min-height:0;font-size:12.5px;line-height:1.85;color:var(--text)}
+  #uninText .warn{color:#ff9a90}
+  #uninText .path{display:block;margin-top:6px;font-size:11.5px;color:var(--text-dim);word-break:break-all;user-select:text}
+  #uninFoot{display:flex;gap:8px;justify-content:flex-end;flex:none;flex-wrap:wrap}
+  #uninFoot button{border:1px solid var(--accent-border);border-radius:8px;background:var(--btn-bg);color:var(--text);padding:6px 14px;cursor:pointer;font-size:12.5px}
+  #uninFoot button.primary{border-color:var(--accent);background:var(--accent);color:#12100c;font-weight:600}
+  #uninFoot button.danger{border-color:#ff5b50;background:#c8352b;color:#fff;font-weight:600}
+  #uninFoot button:disabled{opacity:.5;cursor:default}
+  #statementPanel{position:absolute;inset:8px;z-index:1100;border-radius:16px;background:var(--option-bg,#20242b);border:1px solid var(--accent-border);padding:14px;display:flex;flex-direction:column;gap:10px}
+  #statementPanel[hidden]{display:none}#statementHeading{display:flex;justify-content:space-between;align-items:center;flex:none}
+  #statementText{overflow:auto;min-height:0;font-size:12px;line-height:1.9;user-select:text}#statementText p+p{margin-top:10px}#statementText .hl{color:var(--accent-text);font-weight:600}#statementText #contact{margin-top:10px}#statementText #contact p{margin:0;line-height:1.45}
+  #body .tsw,#body .textSwitch{font:inherit;appearance:none;padding:0;border:0;background:transparent!important;color:var(--text);cursor:pointer}
+  #body .tsw.scenic{position:relative;isolation:isolate;overflow:hidden;border-radius:14px;width:100%;aspect-ratio:1.28;min-height:54px;background-color:#17202d!important;transition:transform .25s ease}
+  #body .tsw.scenic::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff3d,inset 0 1px 1px #fff4;pointer-events:none}
+  #body .tsw.scenic.cur{outline:1.6px solid var(--tone);outline-offset:2px;box-shadow:0 2px 12px color-mix(in srgb,var(--tone) 25%,transparent)!important}
+  .sceneName{position:absolute;bottom:0;left:0;right:0;padding:20px 0 8px 2px;font-size:12px;letter-spacing:2px;font-weight:600;color:#fff;background:linear-gradient(transparent,#090b17ce);text-shadow:0 1px 4px #050617}
+  #body .tsw[data-style="shark"]{container-type:inline-size}
+  #themeRow [data-style="shark"].tsw .sceneName{padding:15px 0 6px;letter-spacing:.25px;white-space:nowrap;font-size:min(12px,17cqw)}
+  .sceneCheck{position:absolute;right:6px;top:6px;width:16px;height:16px;background:var(--tone);border-radius:50%;box-shadow:0 1px 4px #0004;opacity:0;transform:scale(.6);transition:opacity .18s,transform .26s cubic-bezier(.2,1.4,.32,1)}
+  .sceneCheck::after{content:"";position:absolute;left:4px;top:4px;width:7px;height:4px;transform:rotate(-45deg);border:solid #12202d;border-width:0 0 2px 2px}
+  .cur .sceneCheck{opacity:1;transform:scale(1)}
+  #textControls{padding:2px 6px;border:1px solid #ffffff12}
+  #body .textSwitch{display:flex;width:100%;align-items:center;gap:10px;text-align:left;padding:9px 7px;font-size:12.5px;border-radius:9px;position:relative}
+  #body .textSwitch+.textSwitch::before{content:"";position:absolute;top:0;left:34px;right:7px;height:1px;background:#ffffff14}
+  #body .textSwitch:hover{background-color:var(--chip-bg)!important}
+  #textControls svg{width:17px;height:17px;fill:none;stroke:var(--accent-text);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+  #textControls .textSwitch span{flex:1}
+  #fontRow{display:grid;grid-template-columns:auto minmax(40px,1fr) auto;align-items:center;gap:10px;margin:0 7px;padding:10px 0;border-top:1px solid #ffffff1a;font-size:12.5px}
+  #fontRow input{min-width:0;width:100%}
+  #fontScaleVal{font-size:clamp(11px,calc(11px * var(--fz,1)),17px);min-width:3.4em;text-align:right}
+  @media(max-width:310px){#fontRow{grid-template-columns:1fr auto}#fontScale{grid-column:1/-1;grid-row:2}}
+  #textControls .sw.on{box-shadow:0 0 12px var(--accent-soft)}
+  #body :is(.tsw,.textSwitch):focus-visible{outline:2px solid var(--text);outline-offset:2px}
+  @media(prefers-reduced-motion:no-preference){
+    .scenic .landscape{transition:transform .5s cubic-bezier(.23,.75,.3,1)}
+    .scenic:hover .landscape{transform:scale(1.09)}
+    .scenic:active{transform:scale(.97)}
+  }
+  @media(prefers-reduced-motion:reduce){.sceneCheck,#textControls .sw::after{transition:none}}
 </style>
 </head>
 <body>
+<script src="icons.js"></script>
 <div id="card" class="lg">
   <div id="head">
-    <span class="title">⚙️ 界面设置</span>
+    <span class="title"><span id="ico"></span>外观设置</span>
     <div class="sp"></div>
   </div>
 
   <div id="body">
-    <div>
-      <div class="label">修图模式</div>
-      <div id="modeRow">
-        <button class="mbtn" data-mode="novice">新手修图模式</button>
-        <button class="mbtn" data-mode="blind">盲人修图模式</button>
+    <div class="grp" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px"><img width="24" height="24" src="../assets/life-logo.png" alt="来福">Life-ai 6.0.47 <img width="24" height="24" src="../assets/orange-original.png" alt="橙AIper">橙AIper 1.0.26 · 原作者 橙子是oranG</div>
+    
+    <div class="grp">
+      <div class="gt">文字显示</div>
+      <div id="textControls" class="panel">
+        <button type="button" class="textSwitch" data-ui-key="sideLabels" role="switch" aria-checked="true" data-pass>
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 3v18M13 9h4m-4 5h3"/></svg>
+          <span>侧边栏文字</span><i class="sw on"></i>
+        </button>
+        <button type="button" class="textSwitch" data-ui-key="cardTitles" role="switch" aria-checked="true" data-pass>
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M7 7h5"/></svg>
+          <span>卡牌标题文字</span><i class="sw on"></i>
+        </button>
+        <button type="button" class="textSwitch" data-ui-key="featureNotes" role="switch" aria-checked="true" data-pass>
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg>
+          <span>功能注释</span><i class="sw on"></i>
+        </button>
+        <div id="fontRow" title="同步调整侧边栏和卡牌文字">
+          <label for="fontScale">文字大小</label>
+          <input type="range" id="fontScale" min="80" max="225" step="5" />
+          <span class="val" id="fontScaleVal"></span>
+        </div>
       </div>
-      <div class="modeDesc">盲人模式：去掉全部文字标注和悬停提示，气泡变纯玻璃方块，只留logo——给闭着眼都知道按钮在哪的老手</div>
     </div>
-
-    <div>
-      <div class="label">小球中键（短按）</div>
-      <div id="ballRow" style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="mbtn" data-act="layout">快速切换布局</button>
-        <button class="mbtn" data-act="gather">卡牌收纳/释放</button>
-        <button class="mbtn" data-act="hub">开关控制台</button>
-        <button class="mbtn" data-act="pass">锁定开关</button>
-      </div>
-      <div class="modeDesc">左键=收纳/释放卡牌 · 右键=快捷菜单 · 中键=此处自定义。切换布局：每点一次换到下一个布局（默认→自定义…循环）；收纳/释放：点一次全收进球，再点飞回</div>
-    </div>
-
-    <div>
-      <div class="label">性能</div>
-      <div class="swrow">
-        <span class="swlab">流畅优先（低配电脑）</span>
-        <div class="sw" id="swPerf" data-pass></div>
-      </div>
-      <div class="modeDesc">给内存小、核显的老电脑用。开启后：①点气泡收起的卡从 5 分钟缩短到 45 秒就真释放（每张卡是一个独立进程，实测单个吃 78-160MB）②光标跟随轮询降频省 CPU ③停掉主题扫光/漂移等装饰动画省 GPU ④锁定穿透的热区上报降频。功能一个不少，只是响应稍微钝一点。内存 8GB 以下建议开</div>
-    </div>
-
-    <div>
-      <div class="label">生成行为</div>
-      <div class="swrow">
-        <span class="swlab">PS无选区时默认跑全图</span>
-        <div class="sw" id="swNoSel" data-pass></div>
-      </div>
-      <div class="modeDesc">默认开启：没框选区就按整幅画布跑图，比例一律跟原图（不受卡上比例选择影响，防拉伸变形）；全图img2img按同样单价扣费。关掉则无选区时不跑图只提示</div>
-    </div>
-
-    <div>
-      <div class="label">悬浮层级</div>
-      <div class="swrow">
-        <span class="swlab">卡牌只浮在PS之上</span>
-        <div class="sw" id="swPsTop" data-pass></div>
-      </div>
-      <div class="modeDesc">默认开启：只有 PS（或来福自己）在前台时卡牌才压在最上面，切到浏览器等其他程序卡牌自动沉下去，回到 PS 自动浮回；来福悬浮球和控制台永远置顶。要在别的程序前面用卡牌：右键来福悬浮球→「拉回最前」（或点任务栏右下角来福图标），卡牌会一直浮着，直到你点进别的程序</div>
-      <div class="swrow" style="margin-top:6px">
-        <span class="swlab">PS 弹窗 / 浮动面板压在卡牌上</span>
-        <div class="sw" id="swPsDlg" data-pass></div>
-      </div>
-      <div class="modeDesc">默认开启（需上面开关开着）：Camera Raw、滤镜库、液化、曲线这类弹窗和拖出来的浮动面板一打开，卡牌自动让到它们下面、仍浮在 PS 主界面上；关掉弹窗卡牌自动回到最上面。弹窗在前时「拉回最前」不生效</div>
-    </div>
-
-    <div>
-      <div class="label">更新</div>
-      <div class="modeDesc">软件更新与提示词库更新都搬进了控制台的<b>「更新」卡</b>（球右键 → 更新）。<br>那里有两个开关：<b>自动更新软件</b>、<b>提示词库自动更新</b>——默认都是关闭，你自己开；有新版时那张卡会闪。</div>
-    </div>
-
-    <div>
-      <div class="label">预设主题</div>
-      <div id="themeRow"></div>
-    </div>
-
-    <div>
-      <div class="label">主题色</div>
-      <div id="sv"><div id="svThumb"></div></div>
-      <div style="height:10px"></div>
-      <input type="range" id="hue" min="0" max="360" step="1" />
-      <div style="height:10px"></div>
-      <div id="colorRow">
-        <div id="preview"></div>
-        <span id="hex">#FF9F0A</span>
+    <div class="grp">
+      <div class="gt">预设主题</div>
+      <div class="panel">
+        <div class="item" style="padding-top:3px">
+          <div id="themeRow" role="group" aria-label="预设主题"></div>
+        </div>
+        <div class="item">
+          <div class="line"><span class="lab">主题色</span><div id="colorRow"><div id="preview"></div><span id="hex">#19b5bc</span></div></div>
+          <div id="sv"><div id="svThumb"></div></div>
+          <input type="range" id="hue" class="rng-color" min="0" max="360" step="1" />
+        </div>
+        <div class="item">
+          <div class="line"><span class="lab">玻璃底色浓度</span><span class="val" id="tintVal"></span></div>
+          <div class="sub"><input type="range" id="tint" min="0" max="100" step="1" /></div>
+          <div class="modeDesc" data-note>100% = 完全实心底板</div>
+        </div>
       </div>
     </div>
 
-    <div>
-      <div class="label" title="100% = 完全实心底板">背景不透明度<span style="opacity:0.5;letter-spacing:0;margin-left:6px">100% = 完全实心底板</span></div>
-      <div class="row">
-        <input type="range" id="tint" min="0" max="100" step="1" />
-        <span class="val" id="tintVal"></span>
+    
+    <div class="grp">
+      <div class="gt">显示</div>
+      <div class="panel">
+        <div class="item">
+          <div class="line"><span class="lab">卡牌大小</span><span class="val" id="cardScaleVal"></span></div>
+          <div id="cardScaleWrap"><input type="range" id="cardScale" min="50" max="150" step="5" /><div id="cardScaleTick"><i id="cardScaleMid">跟随系统</i></div></div>
+          <div class="modeDesc" data-note>全部卡牌和卡套一起等比放大缩小，拖动时实时变化；正中 100% = 跟随系统，双击滑杆回到 100%。屏幕小、面板挤不下时往左拉</div>
+        </div>
       </div>
     </div>
 
-    <div>
-      <div class="label">背景图片</div>
-      <div class="row">
-        <button class="mbtn" id="btnBgPick" style="flex:1;height:32px">选择图片 / 视频</button>
-        <button class="mbtn" id="btnBgClear" style="flex:none;height:32px;padding:0 12px">清除</button>
+    
+    <div class="grp">
+      <div class="gt">窗口与操作</div>
+      <div class="panel">
+        <div class="item">
+          <div class="line"><span class="lab">卡牌只浮在 PS 之上</span><div class="sw" id="swPsTop" data-pass></div></div>
+          <div class="modeDesc" data-note>只有 PS（或来福自己）在前台时卡牌才压在最上面，切到浏览器等其他程序自动沉下去；要在别的程序前面用卡牌：右键来福悬浮球 →「拉回最前」</div>
+        </div>
+        <div class="item">
+          <div class="line"><span class="lab">PS 弹窗 / 浮动面板压在卡牌上</span><div class="sw" id="swPsDlg" data-pass></div></div>
+          <div class="modeDesc" data-note>需上面开关开着：Camera Raw、滤镜库、液化这类弹窗打开时卡牌自动让到它们下面，关掉弹窗再回来</div>
+        </div>
+
+        <div class="item">
+          <div class="line"><span class="lab">弹窗关掉后保留</span><input type="number" id="popupKeep" min="0" max="3600" step="10" /><span id="popupKeepUnit">秒</span></div>
+          <div class="modeDesc" data-note>虚化、抠图点选、强度调节、视频窗关掉后，算好的内容再留这么久，期间重开不用重算；0 = 立刻释放</div>
+        </div>
       </div>
-      <div class="row" style="margin-top:8px">
-        <input type="range" id="bgOp" min="0" max="100" step="1" />
-        <span class="val" id="bgOpVal"></span>
-      </div>
-      <div class="modeDesc" id="bgStat">铺在全部卡牌的玻璃底上：jpg/png/webp/gif动图/mp4/webm视频都行；滑杆=背景图不透明度</div>
     </div>
 
-    <div>
-      <div class="label">文字大小</div>
-      <div class="row">
-        <input type="range" id="fontScale" min="80" max="225" step="5" />
-        <span class="val" id="fontScaleVal"></span>
+    
+    <div class="grp">
+      <div class="gt">生图</div>
+      <div class="panel">
+        <div class="item">
+          <div class="line"><span class="lab">PS 无选区时跑全图</span><div class="sw" id="swNoSel" data-pass></div></div>
+          <div class="modeDesc" data-note>没框选区就按整幅画布跑图，比例跟原图；关掉则无选区时只提示不跑图</div>
+        </div>
       </div>
-      <div class="modeDesc">全部卡牌文字实时缩放；4K高分屏会在此基础上自动再放大适配（嫌大就往左拉）</div>
     </div>
 
-    <div>
-      <div class="label">PS插件</div>
-      <div class="row">
-        <button class="mbtn" id="btnBridge" style="flex:1;height:32px">重新安装PS插件</button>
+    
+    <div class="grp">
+      <div class="gt">系统</div>
+      <div class="panel">
+        <div class="item">
+          <div class="line"><span class="lab">流畅优先（低配电脑）</span><div class="sw" id="swPerf" data-pass></div></div>
+          <div class="modeDesc" data-note>收起的卡 45 秒就释放内存、降低轮询频率、停掉装饰动画；功能不少，响应稍钝。内存 8GB 以下建议开</div>
+        </div>
+        <div class="item">
+          <div class="line"><span class="lab">打开 PS 时自动启动Life-ai</span><div class="sw" id="swPsAuto" data-pass></div></div>
+          
+          <div class="modeDesc" id="psAutoStat"></div>
+          <div class="modeDesc" data-note>用 PS 自带的「脚本事件管理器」，不弹窗、不常驻；PS 没开时等你下次打开 PS 自动补上</div>
+        </div>
+        <div class="item">
+          <div class="line"><span class="lab">PS 插件</span><button class="act" id="btnBridge">重新安装</button><button class="act" id="btnBridgeManual">手动安装</button></div>
+          <div class="modeDesc" id="bridgeStat">软件启动时会自动装进 PS（重启 PS 生效）；装了新版 PS 或连不上时点重新安装</div>
+        </div>
+        <div class="item">
+          <div class="line"><span class="lab">卸载软件</span><button class="act danger" id="btnUninstall" data-pass>卸载Life-ai</button></div>
+          <div class="modeDesc" data-note>卸载前会先确认一次，再让你选是只卸载软件本体，还是连已下载的本地模型一起删掉</div>
+        </div>
       </div>
-      <div class="modeDesc" id="bridgeStat">软件启动时会自动把桥接插件装进PS（重启PS生效）；连不上时点上面重装——会先彻底卸载再全新安装（弹管理员授权是正常的，选「是」）</div>
     </div>
 
-    <button id="btnReset" title="改动实时应用到所有窗口并自动保存；不透明度决定玻璃底色浓淡">恢复默认</button>
+    <button id="btnReset" title="主题样式、主题色、玻璃底色浓度恢复默认（其它设置不动）">恢复默认外观</button>
   </div>
+  <div id="settingsFoot"><button id="btnStatement" data-pass data-tool-tip title="声明" aria-expanded="false" aria-controls="statementPanel">声明</button></div>
+  <section id="uninDlg" hidden data-pass data-nodrag role="dialog" aria-modal="true" aria-labelledby="uninTitle"><div id="uninHead"><strong id="uninTitle">卸载Life-ai</strong><button id="uninX" data-pass aria-label="关闭">关闭</button></div><div id="uninText"></div><div id="uninFoot"></div></section>
+  <section id="statementPanel" hidden data-pass data-nodrag role="dialog" aria-modal="true" aria-labelledby="statementTitle"><div id="statementHeading"><strong id="statementTitle">声明</strong><button id="statementClose" data-pass aria-label="关闭声明">关闭</button></div><div id="statementText" tabindex="0">
+      <p>本插件名字为：<span class="hl">橙AIper</span> 由<span class="hl">橙子是oranG</span>使用vscode-claude-fable-5 AI撰写开发，完全是大文豪写插件模式，本插件<span class="hl">完全开源免费</span>，如遇到收费倒卖等行为请及时举报，</p>
+      <p id="modNote">关于二次修改与分发：本插件<span class="hl">仅支持在保留原始标识的前提下进行魔改</span>。任何基于本插件的修改版本，须<span class="hl">完整保留橙AIper的原有 logo 与名称</span>，不得替换、遮挡或涂抹，并须在显著位置标注原作者署名<span class="hl">橙子是oranG</span>。未保留 logo 与署名的分发版本，不属于本插件的受支持版本，原作者不予认可，亦不承担任何技术支持与责任。</p>
+      <p>最终致谢感谢claude感谢党感谢人民感谢爱慕老师感谢夏三七老师感谢妈妈感谢爸爸感谢盆感谢红果短剧感谢合成天下（200元大果）感谢美团感谢人民大会堂细支香烟感谢R9-9950x和5090显卡（不带d不带V2d的满血5090显卡）和192G内存（6000频率28时序）感谢感谢非常感谢！</p>
+      <div id="contact">
+        <p>橙子QQ：<span class="hl">1120703462</span></p>
+        <p>交流群1：<span class="hl">967314202</span></p>
+        <p>交流群2：<span class="hl">1085031993</span></p>
+        <p>交流群3：<span class="hl">1106115858</span> 欢迎进群交流喵！</p>
+      </div></div></section>
 </div>
 
 <script>
   const $ = (id) => document.getElementById(id);
-  const DEFAULTS = { tint: 0.32, accent: '#ff9f0a', style: 'classic', bgFile: '', bgOpacity: 0.6 };
+  const DEFAULTS = { tint: 0.32, accent: '#19b5bc', style: 'classic' };
+  try { $('ico').innerHTML = (window.ORANGE_ICONS && window.ORANGE_ICONS.settings) || ''; } catch (e) {}
 
   function save(patch) { window.orange.setConfig({ ui: patch }); }
 
-  // ---------- 颜色工具 ----------
+
   function hsvToHex(h, s, v) {
     const f = (n) => {
       const k = (n + h / 60) % 6;
@@ -326,7 +383,7 @@
     return { h, s: max ? d / max : 0, v: max };
   }
 
-  // ---------- 调色盘状态 ----------
+
   const sv = $('sv'), thumb = $('svThumb'), hue = $('hue');
   let H = 36, S = 0.96, V = 1;
 
@@ -342,13 +399,13 @@
     const hex = hsvToHex(H, S, V);
     $('hex').textContent = hex.toUpperCase();
     $('preview').style.background = hex;
-    if (!pending) {                       // rAF节流，拖动丝滑且不刷爆IPC
+    if (!pending) {
       pending = true;
       requestAnimationFrame(() => { pending = false; save({ accent: hsvToHex(H, S, V) }); });
     }
   }
 
-  // SV方块拖拽取色
+
   function pickSV(e) {
     const r = sv.getBoundingClientRect();
     S = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
@@ -364,10 +421,10 @@
     sv.addEventListener('pointerup', up);
   });
 
-  // 色相条
+
   hue.addEventListener('input', () => { H = Number(hue.value); renderSV(); commit(); });
 
-  // ---------- 不透明度（滑块+滚轮） ----------
+
   function syncTint(a) { $('tint').value = Math.round(a * 100); $('tintVal').textContent = Math.round(a * 100) + '%'; }
   $('tint').addEventListener('input', () => { const a = Number($('tint').value) / 100; syncTint(a); save({ tint: a }); });
   $('tint').addEventListener('wheel', (e) => {
@@ -376,7 +433,52 @@
     syncTint(v / 100); save({ tint: v / 100 });
   });
 
-  // ---------- 文字大小（0905用户裁定：众口难调=给滑杆；高分屏另有自动适配系数） ----------
+
+  function syncPopupKeep(v) { $('popupKeep').value = String(v); }
+  function commitPopupKeep() {
+    let v = Math.round(Number($('popupKeep').value));
+    if (!Number.isFinite(v)) v = 120;
+    v = Math.max(0, Math.min(3600, v));
+    syncPopupKeep(v);
+    save({ popupKeep: v });
+  }
+  $('popupKeep').addEventListener('change', commitPopupKeep);
+  $('popupKeep').addEventListener('blur', commitPopupKeep);
+  $('popupKeep').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitPopupKeep(); $('popupKeep').blur(); } });
+
+
+
+  function syncCardScale(v) {
+    $('cardScale').value = v;
+    $('cardScaleVal').textContent = v === 100 ? '100% · 跟随系统' : v + '%';
+    $('cardScaleWrap').classList.toggle('near', v === 100);
+  }
+
+  let csBusy = false, csNext = null, csSaveT = 0;
+  async function pushScale(v, hold) {
+    if (!window.orange.cardScaleLive) { save({ cardScale: v }); return; }
+    if (csBusy) { csNext = { v, hold: !!hold }; return; }
+    csBusy = true;
+    try { await window.orange.cardScaleLive(v, !!hold); } catch (e) {}
+    csBusy = false;
+
+    if (csNext) { const n = csNext; csNext = null; if (n.v !== v || !n.hold) pushScale(n.v, n.hold); }
+  }
+  function commitScale(v, delay) {
+    clearTimeout(csSaveT);
+    csSaveT = setTimeout(() => save({ cardScale: v }), delay || 0);
+  }
+  $('cardScale').addEventListener('input', () => { const v = Number($('cardScale').value); syncCardScale(v); pushScale(v, true); });
+  $('cardScale').addEventListener('change', () => { const v = Number($('cardScale').value); syncCardScale(v); pushScale(v, false); commitScale(v, 300); });
+  $('cardScale').addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const v = Math.max(50, Math.min(150, Number($('cardScale').value) + (e.deltaY > 0 ? -5 : 5)));
+    syncCardScale(v); pushScale(v); commitScale(v, 500);
+  });
+
+  $('cardScale').addEventListener('dblclick', () => { syncCardScale(100); pushScale(100); commitScale(100, 300); });
+
+
   function syncFont(v) { $('fontScale').value = v; $('fontScaleVal').textContent = v + '%'; }
   $('fontScale').addEventListener('input', () => { const v = Number($('fontScale').value); syncFont(v); save({ fontScale: v }); });
   $('fontScale').addEventListener('wheel', (e) => {
@@ -384,14 +486,14 @@
     const v = Math.max(80, Math.min(225, Number($('fontScale').value) + (e.deltaY > 0 ? -5 : 5)));
     syncFont(v); save({ fontScale: v });
   });
-  // 色相条滚轮微调
+
   hue.addEventListener('wheel', (e) => {
     e.preventDefault();
     H = ((Number(hue.value) + (e.deltaY > 0 ? -3 : 3)) % 360 + 360) % 360;
     hue.value = H; renderSV(); commit();
   });
 
-  // ---------- 恢复默认 ----------
+
   $('btnReset').addEventListener('click', () => {
     const hsv = hexToHsv(DEFAULTS.accent);
     H = hsv.h; S = hsv.s; V = hsv.v;
@@ -400,46 +502,31 @@
     syncTint(DEFAULTS.tint);
     $('hex').textContent = DEFAULTS.accent.toUpperCase();
     $('preview').style.background = DEFAULTS.accent;
-    bgFile = ''; syncBg(); syncBgOp(DEFAULTS.bgOpacity);
+    markTheme(DEFAULTS.style);
     save(DEFAULTS);
   });
 
-  // ---------- 背景图片/视频：铺在全部卡牌玻璃底上（glass.js按ui.bgFile挂.bgMedia层，路径直引不复制） ----------
-  const btnBgPick = $('btnBgPick'), btnBgClear = $('btnBgClear');
-  let bgFile = '';
-  function syncBg() {
-    $('bgStat').textContent = bgFile
-      ? '当前：' + bgFile.split(/[\\/]/).pop()
-      : '铺在全部卡牌的玻璃底上：jpg/png/webp/gif动图/mp4/webm视频都行；滑杆=背景图不透明度';
-  }
-  function syncBgOp(a) { $('bgOp').value = Math.round(a * 100); $('bgOpVal').textContent = Math.round(a * 100) + '%'; }
-  btnBgPick.setAttribute('data-pass', '');
-  btnBgClear.setAttribute('data-pass', '');
-  btnBgPick.addEventListener('click', async () => {
-    const r = await window.orange.bgPick();
-    if (!r || !r.ok) return;
-    bgFile = r.file; syncBg(); save({ bgFile });
-  });
-  btnBgClear.addEventListener('click', () => { bgFile = ''; syncBg(); save({ bgFile: '' }); });
-  $('bgOp').addEventListener('input', () => { const a = Number($('bgOp').value) / 100; syncBgOp(a); save({ bgOpacity: a }); });
-  $('bgOp').addEventListener('wheel', (e) => {
-    e.preventDefault();
-    const v = Math.max(0, Math.min(100, Number($('bgOp').value) + (e.deltaY > 0 ? -2 : 2)));
-    syncBgOp(v / 100); save({ bgOpacity: v / 100 });
-  });
 
-  // ---------- 预设主题：颜色+底板材质整套换装（styles见theme.css的data-style段） ----------
-  // 一横排4个（0907）：第一行=基础四款；第二行=硬边四兄弟(硬边黑/琥珀断层/冷钢刻线/石墨极光)整行；之后动效系
+
   const THEMES = [
-    { name: '经典橙', accent: '#ff9f0a', tint: 0.32, style: 'classic',
+    { name: '月海', accent: '#7cdcff', tint: .52, style: 'moonsea', motion: true },
+    { name: '绯樱', accent: '#ffa7be', tint: .53, style: 'sakura', motion: true },
+    { name: '金岚', accent: '#f4c67b', tint: .53, style: 'goldpeak', motion: true },
+    { name: '脆脆shark', accent: '#98d5ff', tint: .54, style: 'shark', motion: true },
+    { name: '丹鹤', accent: '#ffac84', tint: .54, style: 'crane', motion: true },
+    { name: '星汐', accent: '#c5a5ff', tint: .53, style: 'tides', motion: true },
+    { name: '青弦', accent: '#5cebd8', tint: .59, style: 'filament', motion: true },
+    { name: '棱光', accent: '#afa0ff', tint: .60, style: 'prism', motion: true },
+    { name: '焰弧', accent: '#ff996d', tint: .59, style: 'ember', motion: true },
+    { name: '来福青', accent: '#19b5bc', tint: 0.32, style: 'classic',
       prev: 'border-radius:11px;background:linear-gradient(165deg, rgba(74,74,88,0.95), rgba(18,18,26,0.98))' },
     { name: '磨砂灰', accent: '#0a84ff', tint: 0.40, style: 'frost',
       prev: 'border-radius:11px;background:linear-gradient(170deg, #565a68, #3a3d4a)' },
     { name: '幻彩渐变', accent: '#bf5af2', tint: 0.36, style: 'gradient',
       prev: 'border-radius:11px;background:linear-gradient(155deg, #8b3fd9, #2a1f3d 52%, #5b2a86)' },
     { name: '跟随PS', accent: '#0a84ff', tint: 0.38, style: 'pssync',
-      prev: 'border-radius:11px;background:linear-gradient(135deg, #1b1c20 25%, #33353a 25% 50%, #54575e 50% 75%, #6e7178 75%)' },
-    // ---- 硬边三兄弟（同一硬边规范：直角+扁平底+压角控件；后两款带描边光效，Fable 5.1 v2） ----
+      prev: 'border-radius:0;background:linear-gradient(135deg,#323232 25%,#535353 25% 50%,#b8b8b8 50% 75%,#f0f0f0 75%)' },
+
     { name: '硬边黑', accent: '#30d158', tint: 0.34, style: 'sharp',
       prev: 'border-radius:3px;background:linear-gradient(180deg, #15161a, #0a0b0e)' },
     { name: '琥珀断层', accent: '#ffb648', tint: 0.36, style: 'amber',
@@ -450,7 +537,7 @@
       prev: 'border-radius:3px;background:radial-gradient(70% 55% at 22% 18%, rgba(220,226,236,0.42), rgba(0,0,0,0) 65%), radial-gradient(65% 55% at 82% 82%, rgba(150,152,160,0.36), rgba(0,0,0,0) 65%), linear-gradient(165deg, #141519, #090a0d);box-shadow:inset 0 0 0 1px rgba(190,196,208,0.4)' },
     { name: '赛博霓虹', accent: '#00e5ff', tint: 0.30, style: 'neon',
       prev: 'border-radius:11px;background:radial-gradient(120% 90% at 15% 0%, rgba(0,229,255,0.35), rgba(0,0,0,0) 45%), radial-gradient(130% 100% at 100% 100%, rgba(255,45,180,0.30), rgba(0,0,0,0) 50%), linear-gradient(160deg, #0d1020, #05070e);box-shadow:inset 0 0 0 1px rgba(0,229,255,0.55)' },
-    // ---- 动效系 ----
+
     { name: '鎏金流光', accent: '#ffd60a', tint: 0.32, style: 'goldflow',
       prev: 'border-radius:11px;background:linear-gradient(105deg, rgba(0,0,0,0) 38%, rgba(255,216,120,0.5) 50%, rgba(0,0,0,0) 62%), linear-gradient(160deg, #1e1a12, #0c0a06);box-shadow:inset 0 0 0 1px rgba(255,214,90,0.4)' },
     { name: '极光漫游', accent: '#4be3b0', tint: 0.34, style: 'aurora',
@@ -467,15 +554,34 @@
       prev: 'border-radius:11px;background:linear-gradient(100deg, rgba(0,0,0,0) 38%, rgba(255,230,120,0.65) 50%, rgba(0,0,0,0) 62%), radial-gradient(120% 70% at 50% 110%, rgba(255,80,0,0.75), rgba(0,0,0,0) 65%), linear-gradient(170deg, #30140a, #140604);box-shadow:inset 0 0 0 2px #ffd700, inset 0 0 10px rgba(255,120,0,0.6)' },
   ];
   const themeRow = $('themeRow');
+
+  function syncPsSwatch(ui) {
+    const swatch=themeRow.querySelector('.tsw[data-style="pssync"]');
+    const name=({darkest:'深灰',dark:'中灰',light:'浅灰',lightest:'亮灰'})[ui.psTone];
+    swatch.title = name ? '跟随 PS · '+name+' · '+ui.psBase : '跟随 PS · 自动读取界面配色';
+    if (name) swatch.querySelector('.c').style.background = ui.psBase;
+  }
+  function markTheme(style) {
+    document.querySelectorAll('.tsw[data-style]').forEach(e=>{
+      const active=e.dataset.style===style;
+      e.classList.toggle('cur',active);e.setAttribute('aria-pressed',String(active));
+    });
+  }
   THEMES.forEach((t) => {
-    const sw = document.createElement('div');
-    sw.className = 'tsw';
+    const sw = document.createElement('button');
+    sw.type='button';sw.className=t.motion?'tsw scenic':'tsw';
+    sw.setAttribute('aria-label',t.name);
+    sw.dataset.style = t.style;
     sw.setAttribute('data-pass', '');
     sw.title = t.name + ' · ' + t.accent.toUpperCase();
-    sw.innerHTML = '<div class="c" style="' + t.prev + '"><div class="d" style="background:' + t.accent + '"></div></div>'
+    if(t.motion){
+      sw.dataset.landscape=t.style;
+      sw.style.setProperty('--tone',t.accent);
+      sw.innerHTML='<span class="landscape" aria-hidden="true"><i></i><i></i><i></i></span><span class="sceneName">'+t.name+'</span><span class="sceneCheck" aria-hidden="true"></span>';
+    }else sw.innerHTML = '<div class="c" style="' + t.prev + '"><div class="d" style="background:' + t.accent + '"></div></div>'
       + '<div class="n">' + t.name + '</div>';
     sw.addEventListener('click', () => {
-      // 套用=颜色+浓度+底板风格一起落库，同步调色盘状态；后续仍可手调微调
+
       const hsv = hexToHsv(t.accent);
       H = hsv.h; S = hsv.s; V = hsv.v;
       hue.value = H;
@@ -484,41 +590,34 @@
       $('preview').style.background = t.accent;
       syncTint(t.tint);
       save({ accent: t.accent, tint: t.tint, style: t.style });
-      // 跟随PS：套用瞬间就去读一次PS界面明暗（此后每次桥接连上自动同步）
+      markTheme(t.style);
+
       if (t.style === 'pssync' && window.orange.psUiRefresh) window.orange.psUiRefresh();
     });
     themeRow.appendChild(sw);
   });
 
-  // ---------- 修图模式：新手(现状) / 盲人(极简) ----------
-  // 行为选择器一律用data-属性（止血规范）：.mbtn只是外观，靠它绑事件=新加一颗功能按钮就误伤别的功能
-  const modeBtns = document.querySelectorAll('[data-mode]');
-  function syncModeBtns(mode) {
-    modeBtns.forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+
+
+  const textSwitches=document.querySelectorAll('[data-ui-key]');
+  function setChecked(el,on){
+    el.setAttribute('aria-checked',String(on));
+    el.querySelector('.sw').classList.toggle('on',on);
   }
-  modeBtns.forEach((b) => {
-    b.setAttribute('data-pass', '');   // 穿透模式放行
-    b.addEventListener('click', () => {
-      syncModeBtns(b.dataset.mode);
-      save({ uiMode: b.dataset.mode });   // ui-vars广播，全部窗口实时换装
+  function syncTextSwitches(ui){
+    for(const el of textSwitches)setChecked(el,ui[el.dataset.uiKey]!==false);
+  }
+  for(const el of textSwitches){
+    el.addEventListener('click',()=>{
+      const on=el.getAttribute('aria-checked')!=='true';
+      setChecked(el,on);
+      save({[el.dataset.uiKey]:on});
     });
+  }
+  window.orange.onUIVars(ui=>{
+    syncTextSwitches(ui);markTheme(ui.style);syncPsSwatch(ui);
   });
 
-  // ---------- 小球中键动作（原左键自定义挪到中键；左键固定收纳/释放） ----------
-  const BALL_ACTS = ['layout', 'gather', 'hub', 'pass'];
-  const ballBtns = document.querySelectorAll('#ballRow [data-act]');
-  function syncBallBtns(act) {
-    ballBtns.forEach((b) => b.classList.toggle('on', b.dataset.act === act));
-  }
-  ballBtns.forEach((b) => {
-    b.setAttribute('data-pass', '');
-    b.addEventListener('click', () => {
-      syncBallBtns(b.dataset.act);
-      save({ ballMiddle: b.dataset.act });   // ui-vars广播，球端实时生效
-    });
-  });
-
-  // ---------- 流畅优先（低配电脑，1011）：主进程按 config.perf.lite 调轮询/回收，渲染端按它停动画 ----------
   const swPerf = $('swPerf');
   let perfLite = false;
   function syncPerf() { swPerf.classList.toggle('on', perfLite); }
@@ -528,7 +627,29 @@
     window.orange.setConfig({ perf: { lite: perfLite } });
   });
 
-  // ---------- 无选区默认跑全图（苹果式开关） ----------
+
+  const swPsAuto = $('swPsAuto'), psAutoStat = $('psAutoStat');
+  let psAutoBusy = false;
+  function showPsAuto(s) {
+    if (!s) return;
+    swPsAuto.classList.toggle('on', !!s.on);
+    psAutoStat.textContent = s.note || '';
+    psAutoStat.style.color = s.state === 'err' ? '#ff9a9a' : s.state === 'ok' ? 'var(--accent-text)' : '';
+  }
+  swPsAuto.addEventListener('click', async () => {
+    if (psAutoBusy) return;
+    psAutoBusy = true;
+    const want = !swPsAuto.classList.contains('on');
+    swPsAuto.classList.toggle('on', want);
+    psAutoStat.textContent = want ? '正在 PS 里设置…' : '';
+    try { showPsAuto(await window.orange.psAutoStart('set', { on: want })); }
+    catch (e) { psAutoStat.textContent = '没设置上：' + (e.message || e); psAutoStat.style.color = '#ff9a9a'; }
+    finally { psAutoBusy = false; }
+  });
+  if (window.orange.onPsAutoStart) window.orange.onPsAutoStart(showPsAuto);
+  window.orange.psAutoStart('get').then(showPsAuto).catch(() => {});
+
+
   const swNoSel = $('swNoSel');
   let noSelFull = false;
   function syncNoSel() { swNoSel.classList.toggle('on', noSelFull); }
@@ -538,7 +659,7 @@
     window.orange.setConfig({ gen: { noSelFull } });
   });
 
-  // ---------- 卡牌只浮在PS之上（0909，苹果式开关；主进程 fgwatch 据 ui.psOnlyTop 起停前台助手） ----------
+
   const swPsTop = $('swPsTop');
   let psOnlyTop = false;
   function syncPsTop() { swPsTop.classList.toggle('on', psOnlyTop); }
@@ -547,7 +668,7 @@
     syncPsTop();
     save({ psOnlyTop });
   });
-  // PS 弹窗/浮动面板压在卡牌上（0910 子开关，默认开）
+
   const swPsDlg = $('swPsDlg');
   let psDialogTop = true;
   function syncPsDlg() { swPsDlg.classList.toggle('on', psDialogTop); }
@@ -557,34 +678,101 @@
     save({ psDialogTop });
   });
 
-  // ---------- PS插件重装 ----------
+
+
+
   const btnBridge = $('btnBridge');
   btnBridge.setAttribute('data-pass', '');
   btnBridge.addEventListener('click', async () => {
     btnBridge.disabled = true;
     btnBridge.textContent = '安装中…';
-    const r = await window.orange.bridgeReinstall();
-    $('bridgeStat').textContent = r.ok
+    let r = null;
+
+
+    try { r = await window.orange.bridgeReinstall(); }
+    catch (e) { r = { ok: false, detail: (e && e.message) || String(e) }; }
+    $('bridgeStat').textContent = r && r.ok
       ? '✓ ' + r.detail + '（重启PS后生效）'
-      : '✗ ' + (r.detail || r.error || '安装失败');
+      : '✗ ' + ((r && (r.detail || r.error)) || '安装失败');
     btnBridge.disabled = false;
-    btnBridge.textContent = '重新安装PS插件';
+    btnBridge.textContent = '重新安装';
   });
 
-  // ---------- 提示词更新（1012）的界面已搬到控制台「更新」卡（1013 用户裁定）----------
-  // 这里只留一句指路文案（见 HTML 的「更新」块）。**通道一个没删**：
-  //   plibUpdateCheck / plibUpdateStatus / onPlibUpdateVars / plibUpdatePreview / plibUpdateApply
-  //   全部还在，提示词卡的同步页照常用 plibUpdatePreview/Apply。
 
-  // ---------- 初始化 ----------
+
+
+  const btnBridgeManual = $('btnBridgeManual');
+  if (btnBridgeManual) {
+    btnBridgeManual.setAttribute('data-pass', '');
+    let mPanel = null;
+    btnBridgeManual.addEventListener('click', async () => {
+      if (mPanel) { mPanel.remove(); mPanel = null; btnBridgeManual.textContent = '手动安装'; return; }
+      btnBridgeManual.disabled = true;
+      btnBridgeManual.textContent = '读取中…';
+      const info = await window.orange.bridgeManualInfo();
+      btnBridgeManual.disabled = false;
+      btnBridgeManual.textContent = '收起';
+      mPanel = document.createElement('div');
+      mPanel.className = 'mPan';
+      mPanel.setAttribute('data-pass', '');
+      if (!info || !info.ok) {
+        mPanel.innerHTML = '<div class="mTxt">✗ 读不到插件信息：' + esc((info && info.error) || '未知') + '</div>';
+      } else {
+        const steps = (info.steps || []).map((s) => '<div class="mStep">' + esc(s) + '</div>').join('');
+        mPanel.innerHTML =
+          '<div class="mStep" style="margin-bottom:6px">插件版本 <b>' + esc(info.version || '?') + '</b>　装到：</div>' +
+          '<div class="mPath">' + esc(info.userDir) + '</div>' +
+          '<div class="mStep" style="margin-top:8px">' + steps + '</div>' +
+          '<textarea class="mCmd" readonly data-pass data-nodrag>' + esc(info.command) + '</textarea>' +
+          '<div class="mRow"><button class="act" id="mCopy">复制命令</button>' +
+          '<button class="act" id="mCcx">导出 .ccx 到桌面</button>' +
+          '<button class="act" id="mOpen">打开插件目录</button></div>' +
+          '<div class="modeDesc" id="mMsg"></div>';
+      }
+      btnBridgeManual.closest('.item').appendChild(mPanel);
+      const msg = $('mMsg');
+      const copyBtn = $('mCopy'), ccxBtn = $('mCcx'), openBtn = $('mOpen');
+      if (copyBtn) copyBtn.addEventListener('click', async () => {
+        try {
+          const ta = mPanel.querySelector('.mCmd');
+          ta.select(); document.execCommand('copy');
+          msg.textContent = '✓ 已复制，粘到「终端」里回车即可';
+        } catch (e) { msg.textContent = '复制失败，请手动全选上面的命令'; }
+      });
+      if (ccxBtn) ccxBtn.addEventListener('click', async () => {
+        ccxBtn.disabled = true; ccxBtn.textContent = '导出中…';
+        const r = await window.orange.bridgeExportCcx();
+        ccxBtn.disabled = false; ccxBtn.textContent = '导出 .ccx 到桌面';
+        msg.textContent = r.ok ? '✓ 已导出：' + r.path : '✗ ' + (r.error || '导出失败');
+      });
+      if (openBtn) openBtn.addEventListener('click', async () => {
+        try { await window.orange.bridgeOpenFolder(); } catch (e) {}
+      });
+    });
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
+
+
+
+
+
+
+
+
   (async () => {
-    const cfg = await window.orange.getConfig();
+    let cfg = null;
+
+
+    try { cfg = await window.orange.getConfig(); } catch (e) {
+      try { window.orange.ologWrite && window.orange.ologWrite('设置卡：读配置失败（' + ((e && e.message) || e) + '）——先别在这里改设置，收起再打开一次', 'err'); } catch (e2) {}
+      return;
+    }
     const ui = Object.assign({}, DEFAULTS, cfg.ui || {});
-    syncModeBtns(ui.uiMode === 'blind' ? 'blind' : 'novice');
-    syncBallBtns(BALL_ACTS.includes(ui.ballMiddle) ? ui.ballMiddle : 'layout');
-    bgFile = typeof ui.bgFile === 'string' ? ui.bgFile : '';
-    syncBg();
-    syncBgOp(ui.bgOpacity != null ? Number(ui.bgOpacity) : DEFAULTS.bgOpacity);
+    syncTextSwitches(ui);
+    markTheme(ui.style || 'classic');
+    syncPsSwatch(ui);
     noSelFull = !!(cfg.gen && cfg.gen.noSelFull);
     syncNoSel();
     perfLite = !!(cfg.perf && cfg.perf.lite);
@@ -601,8 +789,135 @@
     $('preview').style.background = ui.accent;
     syncTint(ui.tint);
     syncFont(Number(ui.fontScale) || 100);
+    syncCardScale(Math.max(50, Math.min(150, Math.round(Number(ui.cardScale) || 100))));
+    syncPopupKeep(Number.isFinite(Number(ui.popupKeep)) ? Math.max(0, Math.min(3600, Math.round(Number(ui.popupKeep)))) : 120);
   })();
 </script>
 <script src="glass.js"></script>
+<script>
+(()=>{const button=document.getElementById('btnStatement'),panel=document.getElementById('statementPanel'),close=document.getElementById('statementClose'),body=document.getElementById('body'),head=document.getElementById('head');
+function toggle(on){panel.hidden=!on;button.setAttribute('aria-expanded',String(on));body.inert=on;head.inert=on;(on?close:button).focus();}
+button.onclick=()=>toggle(true);close.onclick=()=>toggle(false);document.addEventListener('keydown',e=>{if(!panel.hidden&&e.key==='Escape'){e.preventDefault();toggle(false);}});
+})();
+</script><script>
+(() => {
+  const dlg = document.getElementById('uninDlg');
+  const title = document.getElementById('uninTitle');
+  const text = document.getElementById('uninText');
+  const foot = document.getElementById('uninFoot');
+  const closeBtn = document.getElementById('uninX');
+  const body = document.getElementById('body');
+  const head = document.getElementById('head');
+  const trigger = document.getElementById('btnUninstall');
+  let info = null, running = false;
+
+  const mk = (tag, cls, txt) => { const d = document.createElement(tag); if (cls) d.className = cls; if (txt != null) d.textContent = txt; return d; };
+  const clear = (el) => { while (el.firstChild) el.removeChild(el.firstChild); };
+  const fmt = (n) => {
+    n = Number(n) || 0;
+    if (n >= 1024 ** 3) return (n / 1024 ** 3).toFixed(n >= 10 * 1024 ** 3 ? 0 : 1) + ' GB';
+    if (n >= 1024 ** 2) return Math.round(n / 1024 ** 2) + ' MB';
+    if (n > 0) return Math.max(1, Math.round(n / 1024)) + ' KB';
+    return '0';
+  };
+  function put(label, cls, fn, disabled) {
+    const b = mk('button', cls || '', label);
+    b.setAttribute('data-pass', '');
+    if (disabled) b.disabled = true; else b.onclick = fn;
+    foot.appendChild(b);
+    return b;
+  }
+  function openDialog() { dlg.hidden = false; body.inert = true; head.inert = true; }
+  function closeDialog() {
+    if (running) return;
+    dlg.hidden = true; body.inert = false; head.inert = false;
+    try { trigger.focus(); } catch (e) {}
+  }
+
+  function stepAsk() {
+    title.textContent = '确定要卸载Life-ai 吗？';
+    clear(text); clear(foot);
+    text.appendChild(mk('p', '', '卸载会删掉软件本体，以及桌面快捷方式和装进 PS 的插件。'));
+    text.appendChild(mk('p', '', '设置和已下载的本地模型可以保留，以后重装不用重新下载。'));
+    if (info && info.version) text.appendChild(mk('p', '', '当前版本：v' + info.version));
+    put('取消', '', closeDialog);
+    put('确定卸载', 'danger', stepChoose);
+  }
+
+  function stepChoose() {
+    title.textContent = '模型要一起删掉吗？';
+    clear(text); clear(foot);
+    const hasModels = !!(info && info.modelsExists);
+    if (info && info.modelsCustom) {
+      text.appendChild(mk('p', '', '你的模型文件夹是自己选的，卸载不会去动它，里面的模型都还在。'));
+      text.appendChild(mk('p', 'path', info.modelsPath));
+      put('取消', '', closeDialog);
+      put('只卸载软件', 'danger', () => run(false));
+      return;
+    }
+    if (!hasModels) {
+      text.appendChild(mk('p', '', '这台电脑上还没有下载过本地模型，直接卸载软件本体就行。'));
+      put('取消', '', closeDialog);
+      put('卸载软件', 'danger', () => run(false));
+      return;
+    }
+    const sizeTxt = info.modelsSize ? '（约 ' + fmt(info.modelsSize) + '）' : '';
+    text.appendChild(mk('p', '', '只卸载软件本体：模型文件留着' + sizeTxt + '，以后重装不用重新下载。'));
+    text.appendChild(mk('p', 'warn', '连模型一起卸载：模型文件会全部删掉，释放空间，但重装后要重新下载。'));
+    text.appendChild(mk('p', 'path', '模型位置：' + info.modelsPath));
+    put('取消', '', closeDialog);
+    put('只卸载软件', '', () => run(false));
+    put('连模型一起删', 'danger', () => run(true));
+  }
+
+  function stepDev(msg) {
+    title.textContent = '这个版本没有卸载程序';
+    clear(text); clear(foot);
+    text.appendChild(mk('p', '', msg || '这是开发版（源码直接运行），没有安装包也就没有卸载程序。这里不会删任何文件。'));
+    put('知道了', '', closeDialog);
+  }
+
+  async function run(withModels) {
+    running = true;
+    title.textContent = '正在卸载…';
+    clear(text); clear(foot);
+    closeBtn.disabled = true;
+    const st = mk('p', '', withModels && !info.modelsCustom ? '正在删除本地模型…' : '正在启动卸载程序…');
+    text.appendChild(st);
+    let r;
+    try { r = await window.orange.uninstallRun({ models: !!withModels }); } catch (e) { r = { ok: false, error: (e && e.message) || String(e) }; }
+    if (r && r.ok) {
+      st.textContent = '卸载程序已启动，Life-ai 马上会自己关掉。';
+      return;
+    }
+    running = false;
+    closeBtn.disabled = false;
+    title.textContent = '没能启动卸载';
+    clear(text); clear(foot);
+    text.appendChild(mk('p', 'warn', (r && r.error) || '未知错误'));
+    put('知道了', '', closeDialog);
+  }
+
+  window.orange.onUninstallProgress((p) => {
+    if (!running || !p) return;
+    const line = text.firstElementChild;
+    if (!line) return;
+    if (p.stage === 'models') line.textContent = '正在删除本地模型，模型大的话要等一会儿…';
+    else if (p.stage === 'launch') line.textContent = '正在启动卸载程序，Life-ai 马上会自己关掉…';
+  });
+
+  trigger.addEventListener('click', async () => {
+    trigger.disabled = true;
+    try { info = await window.orange.uninstallInfo(); } catch (e) { info = null; }
+    trigger.disabled = false;
+    openDialog();
+    if (!info || !info.packaged) stepDev(info ? '' : '读取安装信息失败，没有找到卸载程序。');
+    else if (!info.hasUninstaller) stepDev('安装目录里没找到「Uninstall Life-ai.exe」。可以到 Windows「设置 → 应用 → 已安装的应用」里卸载。');
+    else stepAsk();
+  });
+  closeBtn.addEventListener('click', closeDialog);
+  document.addEventListener('keydown', (e) => { if (!dlg.hidden && e.key === 'Escape') { e.preventDefault(); closeDialog(); } });
+})();
+</script><script src="sleeve-tooltip.js"></script>
 </body>
 </html>

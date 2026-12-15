@@ -64,8 +64,8 @@
       </div>
       <div id="actions" data-nodrag>
         <button class="abtn" id="btnCap" data-pass title="扫描PS文档与蒙版组">读取PS文档</button>
-        <button class="abtn" id="btnPreview" data-pass disabled title="预览净化效果（不写回）">预览净化</button>
-        <button class="abtn acc" id="btnApply" data-pass disabled title="净化结果写回PS">应用到PS</button>
+        <button class="abtn" id="btnPreview" data-pass disabled title="预览处理效果（不写回）">预览处理</button>
+        <button class="abtn acc" id="btnApply" data-pass disabled title="处理结果写回PS">应用到PS</button>
       </div>
     </div>
     <div id="ctrl" data-nodrag>
@@ -102,10 +102,11 @@
   const params = { strength: 100, keepShadow: true };
   $('pStrength').addEventListener('input', () => { params.strength = Number($('pStrength').value); $('pStrengthN').value = params.strength; schedulePreview(); });
   $('pStrengthN').addEventListener('change', () => { params.strength = Math.max(0, Math.min(100, Number($('pStrengthN').value) || 0)); $('pStrength').value = params.strength; schedulePreview(); });
-  $('pShadow').addEventListener('change', () => { params.keepShadow = $('pShadow').checked; schedulePreview(); });
+
 
   let previewTimer = null;
   function schedulePreview() {
+    $('btnApply').disabled = true; st.lastResult = null;
     if (!st.srcPix) return;
     clearTimeout(previewTimer);
     previewTimer = setTimeout(doPreview, 250);
@@ -133,6 +134,7 @@
   $('btnCap').addEventListener('click', capture);
   $('targetGroup').addEventListener('change', async () => {
     if (st.busy || !st.cap) return;
+    st.lastResult = st.srcPix = null; $('btnPreview').disabled = $('btnApply').disabled = true;
     const layerId = Number($('targetGroup').value);
     if (!layerId) return;
     st.busy = true; $('targetGroup').disabled = true; stat('读取商品合成像素…');
@@ -146,7 +148,7 @@
       $('hint').classList.add('off');
       $('tag').textContent = '商品组：' + mk.layerName;
       $('btnPreview').disabled = false;
-      stat('已读取「' + mk.layerName + '」，可预览净化', 'ok');
+      stat('已读取「' + mk.layerName + '」，可预览处理', 'ok');
     } catch (e) { stat('读取失败：' + e.message, 'err'); }
     finally { st.busy = false; $('targetGroup').disabled = false; }
   });
@@ -158,7 +160,7 @@
       st.lastResult = r;
       const cv = $('cv'); cv.width = r.width; cv.height = r.height;
       cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.data), r.width, r.height), 0, 0);
-      $('quality').textContent = '背景占比 ' + Math.round(r.coverage * 100) + '% · 净化' + r.touched + 'px · 背景均值 ' + r.uniformity.mean + '（标准差 ' + r.uniformity.std + '，越小越均匀）';
+      $('quality').textContent = r.width + ' × ' + r.height + ' 像素 · 强度 ' + params.strength + '%';
       $('btnApply').disabled = false;
       stat('预览完成，可调整参数实时刷新或直接应用', 'ok');
     } catch (e) { stat('预览失败: ' + (e.message || e), 'err'); glog('preview 异常 ' + (e.stack || e)); }
@@ -169,21 +171,21 @@
     if (st.busy || !st.lastResult || !st.cap) return;
     st.busy = true; $('btnApply').classList.add('busy');
     try {
-      if (!params.strength) throw Error('净化强度为0，无需应用');
+      if (!params.strength) throw Error('处理强度为0，无需应用');
       // RGBA → base64（分块，防栈溢出）
       const d = st.lastResult.data;
       let bin = '';
       const CH = 0x8000;
       for (let i = 0; i < d.length; i += CH) bin += String.fromCharCode.apply(null, d.subarray ? d.subarray(i, i + CH) : d.slice(i, i + CH));
       const rgbaB64 = btoa(bin);
-      stat('写回PS（创建净化图层，原组保留）…');
+      stat('写回PS（创建处理图层，原组保留）…');
       const r = await window.orange.materialPlace({
         docId: st.cap.docId, layerId: st.cap.layerId,
         name: '材质增强 · 强度' + params.strength,
         rgbaB64, width: st.lastResult.width, height: st.lastResult.height,
       });
       if (!r.ok) throw Error(r.error || 'PS写回失败');
-      stat('✓ 已创建净化图层「' + r.layerName + '」（置顶显示，原组保留），可在PS关闭该层对比', 'ok');
+      stat('✓ 已创建处理图层「' + r.layerName + '」（置顶显示，原组保留），可在PS关闭该层对比', 'ok');
     } catch (e) { stat('应用失败: ' + (e.message || e), 'err'); glog('apply 异常 ' + (e.stack || e)); }
     finally { st.busy = false; $('btnApply').classList.remove('busy'); }
   });

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<style>
+
+
+
+
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; cursor: default; }
+  :root { --cut-accent: #ff9f0a; --cut-accent-dim: color-mix(in srgb, var(--cut-accent) 45%, transparent); }
+  body.blindmode [data-note] { display: none !important; }
+  #panel {
+    position: absolute; inset: 12px;
+    border-radius: 14px; overflow: hidden;
+    background: rgba(16, 16, 18, 0.96);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  body.busy #cv { cursor: progress; }
+  #frame { position: absolute; pointer-events: none; border-radius: 14px; }
+  #frame.waiting { animation: cutWait 900ms ease-in-out infinite; }
+
+  #box { position: absolute; display: none; pointer-events: none; border: 1.5px dashed var(--cut-accent); background: color-mix(in srgb, var(--cut-accent) 12%, transparent); border-radius: 2px; }
+  @keyframes cutWait {
+    0%, 100% { box-shadow: inset 0 0 0 2px var(--cut-accent-dim); }
+    50% { box-shadow: inset 0 0 0 3px var(--cut-accent), inset 0 0 24px 4px var(--cut-accent-dim); }
+  }
+  .chip {
+    position: absolute; padding: 3px 8px; border-radius: 6px;
+    background: rgba(0, 0, 0, 0.55); color: rgba(255,255,255,.92); font-size: 11px;
+    pointer-events: none; white-space: nowrap; transition: opacity 200ms;
+  }
+  #state { top: 10px; left: 10px; }
+  #state.err { color: #ff8a80; }
+  #state.hide { opacity: 0; }
+  #hint { top: 35px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 80px); overflow: hidden; text-overflow: ellipsis; opacity: .85; }
+  #tip { bottom: 14px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 120px); overflow: hidden; text-overflow: ellipsis; opacity: 0; }
+  #tip.show { opacity: 1; }
+  #tip.err { color: #ff8a80; }
+  #cnt { bottom: 14px; left: 12px; }
+  #cnt.hide { opacity: 0; }
+  #x {
+    position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.5); color: rgba(255,255,255,.88); cursor: pointer;
+    opacity: 0; transition: opacity 150ms;
+  }
+  #x svg { width: 12px; height: 12px; }
+  #panel:hover #x { opacity: 1; }
+  #x:hover { background: rgba(0, 0, 0, 0.8); color: #fff; }
+
+  #ok {
+    position: absolute; right: 10px; bottom: 10px; height: 30px; padding: 0 12px 0 10px; border-radius: 15px;
+    display: flex; flex-direction: row; align-items: center; gap: 5px;
+    background: rgba(0, 0, 0, 0.62); color: var(--cut-accent); font-size: 12px; font-weight: 600; cursor: pointer;
+    box-shadow: 0 0 0 1px var(--cut-accent-dim);
+    transition: opacity 150ms, background 150ms;
+  }
+  body.blindmode #ok { padding: 0 9px; }
+  #ok svg { width: 16px; height: 16px; }
+  #ok:hover { background: rgba(0, 0, 0, 0.85); }
+  #ok.off { opacity: .35; pointer-events: none; }
+  body.busy #ok { pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <canvas id="cv"></canvas>
+  <div id="frame"></div>
+  <div id="box"></div>
+  <div class="chip" id="state">准备中…</div>
+  <div class="chip" id="hint" data-note>点选或拖框 · Shift 追加 · 确定</div>
+  <div class="chip hide" id="cnt" data-note></div>
+  <div class="chip" id="tip"></div>
+  <div id="ok" class="off"><span id="okIco"></span><span data-note>确定</span></div>
+  <div id="x"></div>
+</div>
+<script src="icons.js"></script>
+<script src="popup-resz.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), g = cv.getContext('2d');
+  const log = (m) => { try { window.orange.glassLog('[cutout] ' + m); } catch (e) {} };
+  $('okIco').innerHTML = window.ORANGE_ICONS['qp-check'];
+  $('x').innerHTML = window.ORANGE_ICONS['qp-x'];
+  let img = null, drawRect = null, busy = false, blind = false, accent = '#ff9f0a', tipTimer = null;
+  let objs = [];
+
+  function setTitles() {
+    const t = (el, s) => { if (blind) el.removeAttribute('title'); else el.title = s; };
+    t(cv, '点一下选中那一件 · 按住拖框=框里的物件一次全选 · Shift 追加 · 点已选的取消 · 右键关闭');
+    t($('ok'), '把选中的物件做成 PS 选区（收缩 2 像素、羽化 2 像素）');
+    t($('x'), '关闭');
+  }
+  function setBusy(on) { busy = on; document.body.classList.toggle('busy', on); }
+  function setState(text, err) {
+    const s = $('state');
+    s.textContent = text;
+    s.classList.toggle('err', !!err);
+    s.classList.toggle('hide', !text);
+  }
+  function tip(text, kind, ms) {
+    const t = $('tip');
+    clearTimeout(tipTimer);
+    t.textContent = text;
+    t.className = 'chip show' + (kind ? ' ' + kind : '');
+    if (ms) tipTimer = setTimeout(() => { t.className = 'chip'; }, ms);
+  }
+  function syncCount() {
+    $('ok').classList.toggle('off', !objs.length);
+    $('cnt').textContent = objs.length ? '已选 ' + objs.length + ' 件' : '';
+    $('cnt').classList.toggle('hide', !objs.length);
+  }
+
+
+  function tintOf(png) {
+    return new Promise((res) => {
+      const im = new Image();
+      im.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = im.naturalWidth; c.height = im.naturalHeight;
+        const x = c.getContext('2d');
+        x.drawImage(im, 0, 0);
+        x.globalCompositeOperation = 'source-in';
+        x.fillStyle = accent;
+        x.fillRect(0, 0, c.width, c.height);
+        res(c);
+      };
+      im.onerror = () => res(null);
+      im.src = png;
+    });
+  }
+
+
+  function draw() {
+    if (!img) return;
+    const r = $('panel').getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const s = Math.min(W / img.naturalWidth, H / img.naturalHeight);
+    const w = img.naturalWidth * s, h = img.naturalHeight * s, x = (W - w) / 2, y = (H - h) / 2;
+    g.clearRect(0, 0, W, H);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(img, x, y, w, h);
+    g.globalAlpha = 0.5;
+    for (const o of objs) if (o.tint) g.drawImage(o.tint, x, y, w, h);
+    g.globalAlpha = 1;
+    drawRect = { x: x / dpr, y: y / dpr, w: w / dpr, h: h / dpr };
+    const f = $('frame');
+    f.style.left = drawRect.x + 'px'; f.style.top = drawRect.y + 'px'; f.style.width = drawRect.w + 'px'; f.style.height = drawRect.h + 'px';
+  }
+
+
+
+
+  let down = null;
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const relOf = (cx, cy) => { const r = cv.getBoundingClientRect(); return { x: (cx - r.left - drawRect.x) / drawRect.w, y: (cy - r.top - drawRect.y) / drawRect.h }; };
+  function drawBox() {
+    const b = $('box');
+    if (!down || !down.box) { b.style.display = 'none'; return; }
+    const r = cv.getBoundingClientRect();
+    const lim = (v, a, s) => Math.max(a, Math.min(a + s, v));
+    const x0 = lim(down.cx - r.left, drawRect.x, drawRect.w), x1 = lim(down.lx - r.left, drawRect.x, drawRect.w);
+    const y0 = lim(down.cy - r.top, drawRect.y, drawRect.h), y1 = lim(down.ly - r.top, drawRect.y, drawRect.h);
+    b.style.left = Math.min(x0, x1) + 'px'; b.style.top = Math.min(y0, y1) + 'px';
+    b.style.width = Math.abs(x1 - x0) + 'px'; b.style.height = Math.abs(y1 - y0) + 'px';
+    b.style.display = 'block';
+  }
+  cv.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || busy || !img || !drawRect) return;
+    e.preventDefault();
+    down = { cx: e.clientX, cy: e.clientY, lx: e.clientX, ly: e.clientY, shift: !!(e.shiftKey || e.ctrlKey || e.metaKey), box: false };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!down) return;
+    if (!(e.buttons & 1)) { finish(down.lx, down.ly, false); return; }
+    down.lx = e.clientX; down.ly = e.clientY;
+    if (!down.box && Math.hypot(e.clientX - down.cx, e.clientY - down.cy) > 6) down.box = true;
+    drawBox();
+  });
+  window.addEventListener('pointerup', (e) => { if (down && e.button === 0) finish(e.clientX, e.clientY, !!(e.shiftKey || e.ctrlKey || e.metaKey)); });
+  function finish(cx, cy, shiftUp) {
+    const d = down; down = null; drawBox();
+    if (!d) return;
+    const add = d.shift || shiftUp;
+    if (d.box) boxSelect(relOf(d.cx, d.cy), relOf(cx, cy), add);
+    else clickSelect(relOf(d.cx, d.cy), add);
+  }
+  async function clickSelect(p, add) {
+    if (p.x < 0 || p.y < 0 || p.x > 1 || p.y > 1) return;
+    setBusy(true);
+    let res = null;
+    try { res = await window.orange.cutoutPickClick(p.x, p.y, add); } catch (err) { res = { ok: false, error: err && err.message }; }
+    if (res && res.ok) {
+      if (res.removed != null) objs = objs.filter((o) => o.id !== res.removed);
+      else {
+        if (res.cleared || !add) objs = [];
+        objs.push({ id: res.id, tint: await tintOf(res.png) });
+      }
+      syncCount();
+      draw();
+    } else tip('没选上：' + ((res && res.error) || '未知错误'), 'err', 3000);
+    setBusy(false);
+  }
+  async function boxSelect(a, b, add) {
+    const box = { x0: clamp01(a.x), y0: clamp01(a.y), x1: clamp01(b.x), y1: clamp01(b.y) };
+    setBusy(true);
+    setState('框选识别中…');
+    log('框选 ' + JSON.stringify(box) + (add ? ' 追加' : ''));
+    let res = null;
+    try { res = await window.orange.cutoutPickBox(box, add); } catch (err) { res = { ok: false, error: err && err.message }; }
+    setState('');
+    if (res && res.ok) {
+      if (res.cleared) objs = [];
+      for (const it of res.added || []) objs.push({ id: it.id, tint: await tintOf(it.png) });
+      syncCount();
+      draw();
+      if (!(res.added || []).length) tip('框里没找到完整的物件', '', 2500);
+    } else tip('框选失败：' + ((res && res.error) || '未知错误'), 'err', 3000);
+    setBusy(false);
+  }
+
+
+  $('ok').addEventListener('click', async () => {
+    if (busy || !objs.length) return;
+    setBusy(true);
+    $('frame').classList.add('waiting');
+    tip('做选区中…');
+    log('确定 ' + objs.length + ' 件');
+    let r = null;
+    try { r = await window.orange.cutoutPickApply(); } catch (err) { r = { ok: false, error: err && err.message }; }
+
+    $('frame').classList.remove('waiting');
+    setBusy(false);
+    if (!(r && r.ok)) tip('做选区失败：' + ((r && r.error) || '未知错误'), 'err', 4000);
+  });
+
+  document.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.orange.cutoutPickClose(); });
+  $('x').addEventListener('click', () => window.orange.cutoutPickClose());
+  window.addEventListener('resize', draw);
+
+
+  window.orange.onCutData((d) => {
+    accent = d.accent || accent;
+    try { document.documentElement.style.setProperty('--cut-accent', accent); } catch (e) {}
+    blind = !!d.blind;
+    document.body.classList.toggle('blindmode', blind);
+    setTitles();
+    objs = []; syncCount();
+    setState('准备中…');
+    const im = new Image();
+    im.onload = () => { img = im; draw(); };
+    im.onerror = () => setState('图层预览读不出来', true);
+    im.src = d.preview;
+    log('打开「' + (d.layer || '') + '」' + d.w + 'x' + d.h);
+  });
+  window.orange.onCutState((s) => {
+    if (s.state === 'ready') setState('');
+    else if (s.state === 'error') setState(s.msg || '准备失败', true);
+  });
+
+  if (window.attachResz) window.attachResz(() => false);
+</script>
+</body>
+</html>

@@ -32,6 +32,7 @@ function load(saved) {
   const context = {
     require: (name) => {
       if (name === 'electron') return { app: { getPath: () => '/virtual-documents', on() {} }, ipcMain: { handle: (id, handler) => { handlers[id] = handler; } }, dialog: {} };
+      if (name === './plib-refs') return {};
       if (name === 'fs') return fileSystem;
       if (name === './ctx') return { SRC: src };
       return require(name);
@@ -57,3 +58,4 @@ second.trash = [deleted];
 const third = load(second);
 assert(!third.prompts.some((p) => p.id === deleted.id));
 console.log('通过：9个词条真实加载、6服饰/3场照、稳定ID、重复加载去重、回收站删除保护');
+

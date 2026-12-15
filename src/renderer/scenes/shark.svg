@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="58 72 522 505" fill="none">
+ <defs>
+  <linearGradient id="back" x1=".15" x2=".6" y2="1">
+   <stop stop-color="#d5e8fa"/><stop offset=".38" stop-color="#9ebad5"/><stop offset="1" stop-color="#668cb9"/>
+  </linearGradient>
+  <linearGradient id="belly" x1="0" y1=".2" x2=".8" y2=".8">
+   <stop stop-color="#fff"/><stop offset=".6" stop-color="#eef8ff"/><stop offset="1" stop-color="#c0deff"/>
+  </linearGradient>
+  <linearGradient id="fin" x2="1" y2=".7">
+   <stop stop-color="#789fcb"/><stop offset="1" stop-color="#476a96"/>
+  </linearGradient>
+  <linearGradient id="case" x1=".2" x2=".6" y2="1">
+   <stop stop-color="#394459"/><stop offset=".48" stop-color="#182335"/><stop offset="1" stop-color="#091322"/>
+  </linearGradient>
+  <linearGradient id="metal" x2=".7" y2="1">
+   <stop stop-color="white"/><stop offset=".46" stop-color="#c0d9ed"/><stop offset=".68" stop-color="#fff"/><stop offset="1" stop-color="#8caac8"/>
+  </linearGradient>
+  <radialGradient id="glass" cx=".72" cy=".84" r=".9">
+   <stop stop-color="#4fd9ff"/><stop offset=".4" stop-color="#29579c"/><stop offset=".75" stop-color="#24264e"/><stop offset="1" stop-color="#0a172e"/>
+  </radialGradient>
+  <path id="shape" d="M353 399Q388 402 409 383Q438 353 414 295C302 358 29 306 87 233Q176 128 353 143Q397 100 458 94Q473 92 465 107Q447 142 454 164C551 196 583 304 528 376C484 431 409 431 355 439"/>
+ </defs>
+ <style>
+   #tail:target ~ g, svg:has(#body:target) > g:not(#body), svg:has(#camera:target) > g:not(#camera) {display:none}
+ </style>
+ <g id="tail">
+  <path d="M382 401C312 411 252 360 152 416Q139 423 151 427Q179 439 254 442C299 447 285 488 282 547Q280 561 291 553C348 511 329 447 354 440L386 434" fill="#789cc4" stroke="#ebfaff" stroke-width="5" stroke-linejoin="round"/>
+ <path fill="#476b9d" opacity=".46" d="M356 436Q294 425 289 486C290 456 280 441 254 440Q187 437 152 424Q201 420 252 425Q269 427 283 432Q316 422 356 436Z"/>
+ </g>
+ <g id="body">
+ <use href="#shape" fill="url(#back)" stroke="#ebfaff" stroke-width="5" stroke-linejoin="round"/>
+ <path fill="#e0f6ff" opacity=".8" d="M110 215Q194 134 351 146Q242 147 168 183ZM358 146Q401 103 462 97Q401 115 373 153Z"/>
+ <path fill="url(#belly)" d="M111 281C178 225 257 185 378 202C467 208 542 245 519 335Q505 390 416 412Q456 354 410 287C360 332 192 340 111 281Z"/>
+ <path fill="url(#fin)" d="M370 188Q422 180 448 245C471 303 462 311 433 286Q400 256 370 188Z"/>
+ <path d="M299 174Q317 200 304 235M331 176Q346 203 336 231M362 184Q375 207 367 226" stroke="#456688" stroke-width="10" stroke-linecap="round"/>
+ <path d="M144 291C184 282 209 235 250 244Q210 254 194 305Q186 314 165 303Z" fill="#ff4657"/>
+ <path d="M147 291C184 286 218 235 251 245" stroke="#ff4756" stroke-width="6" stroke-linecap="round"/>
+ <path fill="#fff" d="M160 285L171 295 175 277 187 286 191 266 202 274 207 255 215 261 222 247 201 250ZM178 310L183 298 191 306 197 289 205 294 211 278 219 284 220 270 236 280 198 318Z"/>
+ <circle cx="205" cy="213" r="19" fill="#10233a"/>
+ <circle cx="200" cy="207" r="5" fill="white"/>
+ <ellipse cx="234" cy="231" rx="13" ry="6" fill="#ff9184" opacity=".67" transform="rotate(-16 234 231)"/>
+ </g>
+ <g id="camera" transform="translate(362 337) rotate(-18)">
+  <rect x="-81" y="-62" width="33" height="16" rx="7" fill="#fb5a65" stroke="#202438" stroke-width="5"/>
+  <path d="M-82-52H-40L-32-67Q-29-74-20-74H17Q27-74 31-65L38-52H77Q94-52 94-36V36Q94 52 78 52H-80Q-96 52-96 36V-36Q-96-52-82-52Z" fill="url(#case)" stroke="#0a1527" stroke-width="6" stroke-linejoin="round"/>
+  <rect x="-22" y="-66" width="44" height="13" rx="4" fill="#e7f5ff"/>
+  <path d="M-88-28H-56V42H-78Q-88 42-88 32Z" fill="#2f4056"/>
+  <path d="M-85-43H-49M48-43H80" stroke="#8397af" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="69" cy="-24" r="6" fill="#ff5962"/>
+  <circle r="48" fill="#0a1526"/>
+  <circle r="43" fill="url(#metal)"/>
+  <circle r="34" fill="#091423"/>
+  <circle r="26" fill="url(#glass)"/>
+  <circle r="14" fill="#0d1d39"/>
+  <ellipse cx="-10" cy="-12" rx="9" ry="6" fill="#c7f6ff" transform="rotate(-20 -10 -12)"/>
+  <circle cx="11" cy="9" r="4" fill="#77e7ff"/>
+ </g>
+</svg>

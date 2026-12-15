@@ -14,7 +14,7 @@
     overflow: hidden;
     color: var(--text);
   }
-  /* 标题栏平时隐藏（0908第24轮：与抗截断/校色同款留白）；堆牌被压时露出作为切牌条 */
+
   #head {
     display: none; align-items: center; gap: 8px;
     padding: 0; height: 38px;
@@ -24,25 +24,28 @@
   #head:active { cursor: grabbing; }
   #head .sp { flex: 1; }
 
-  /* 对齐按钮铺满内容区（flex:1）。留白/logo 屏幕像素下限公式与生成卡同款（0909：右键拖拽要有地方抓；见 gen.html 注释） */
-  #card { --pad: max(10px, calc(8px * var(--zi, 1))); --logo: max(34px, calc(26px * var(--zi, 1))); }
-  #body { flex: 1; min-height: 0; display: flex; padding: var(--pad); }
+
+
+
+  #card { --pad: max(10px, calc(8px * var(--zi, 1))); --logo: max(34px, calc(26px * var(--zi, 1))); --bsz: 100px; }
+  #body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: var(--pad); container-type: size; }
   .bubble {
-    flex: 1; min-width: 0; min-height: 0;
+    flex: none;
+    width: min(var(--bsz), 100cqw, 100cqh); height: min(var(--bsz), 100cqw, 100cqh);
     border-radius: 18px;
     background: var(--btn-bg); border: 1px solid var(--glass-border);
-    color: var(--accent-text);
+    color: var(--text-dim);
     display: flex; flex-direction: column;
     align-items: center; justify-content: center;
     cursor: pointer;
     position: relative;
     transition: background 0.2s, transform 0.15s cubic-bezier(0.34,1.56,0.64,1);
   }
-  .bubble:hover { background: var(--accent-soft); }
   .bubble:active { transform: scale(0.97); }
-  .bubble .ico { display: flex; width: var(--logo); height: var(--logo); color: var(--accent-text); }
+
+  .bubble .ico { display: flex; width: var(--logo); height: var(--logo); color: var(--text-dim); transition: color 0.2s; }
+  .bubble:hover .ico, .bubble.on .ico { color: var(--accent-text); }
   .bubble .ico svg { width: var(--logo) !important; height: var(--logo) !important; }
-  .bubble.busy { opacity: 0.4; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -50,7 +53,7 @@
 <div id="card" class="lg">
   <div id="head"><div class="sp"></div></div>
   <div id="body">
-    <div class="bubble" id="btnGo" data-pass title="一键对齐：选中返图图层→按一下：变形对齐到其下方参考图层">
+    <div class="bubble" id="btnGo" data-pass title="自动对齐（开关）：开启后每张AI图贴回PS前，先对照你框选的原图把AI图整体挪正（平移、缩放、轻微旋转）再贴。只挪新贴上去的那张AI图，PS里原图和下面所有图层一个像素都不碰。AI新加的物体、故意改过的地方不参与计算；挪动幅度太大（比如AI重新构图做海报）或者对不上就不挪、按原样贴。边缘缺口采用平滑过渡并限制局部形变。缺口大时，优先保持主体和画面结构，边缘可能仍有偏差。结果写在生图日志里。管生图通道（生图卡/半合成/特效/批处理）和 Forge。">
       <span class="ico" id="bico"></span>
     </div>
   </div>
@@ -60,24 +63,26 @@
   const $ = (id) => document.getElementById(id);
   $('bico').innerHTML = window.ORANGE_ICONS.align;
 
-  let running = false;
 
-  $('btnGo').addEventListener('click', async () => {
-    if (running) return;
-    running = true;
-    $('btnGo').classList.add('busy');
-    // 结果全走生图日志（主进程通道自带开始/成功/失败人话播报），卡上只给完成脉冲
-    const r = await window.orange.alignLayers();
-    running = false;
-    $('btnGo').classList.remove('busy');
-    if (r.ok) {
-      const lg = document.querySelector('.lg');
-      const ring = document.createElement('div');
-      ring.className = 'glowring once';
-      lg.appendChild(ring);
-      setTimeout(() => ring.remove(), 950);
-    }
+
+  let on = false;
+  let touched = false;
+  const sync = () => $('btnGo').classList.toggle('on', on);
+  window.orange.onGenVars(g => { on = !!g.autoAlignOn; sync(); });
+  $('btnGo').addEventListener('click', () => {
+    touched = true;
+    on = !on;
+    sync();
+    window.orange.setConfig({ gen: { autoAlignOn: on } });
   });
+  (async () => {
+    let cfg = null;
+    try { cfg = await window.orange.getConfig(); } catch (e) { return; }
+
+    if (touched) return;
+    on = !!(cfg && cfg.gen && cfg.gen.autoAlignOn);
+    sync();
+  })();
 </script>
 <script src="glass.js"></script>
 </body>

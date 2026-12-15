@@ -1,19 +1,19 @@
-// 出厂布局按当前工作区折算（纯函数：state.js 运行时 + tools/layout-scale-test.js 单测共用，不碰 electron）
-//
-// 出厂布局（default-layout.json / layout-modded.json / factory-layouts.json）是在开发机 2560×1392@100% 上摆的，
-// 其他屏幕按 S=min(工作区宽/ref宽, 工作区高/ref高) 等比折算坐标/尺寸/缩放。
-// 1012 用户实报「默认布局乱」（2560×1600@150% → 工作区 1707×1019，S=0.667）旧算法两处下限不跟着缩：
-//   ① zoom 夹到 0.45 时尺寸改按模块出厂基准重算——作者拉成扁条的抗截断/校色 260×100 变成 171×149（高一倍多），压住下面的卡；
-//   ② 折算出的宽比窗口最小宽（windows.js applyMinSize：max(136, 基准宽×0.45)）还窄，开窗时被系统撑宽。
-//   位置缩了、卡没缩够 → 150% 下 6 对卡互相压住，175% 下 12 对。
-// 新算法：①按 z/z0 等比放大作者摆的那个尺寸（保住长宽比）②宽不低于最小宽 ③折算后新产生的重叠按作者摆放的方位顺延错开。
-// 在 ref 工作区（S=1）上输出与输入逐项一致——开发机上一像素都不动。
 
-const MIN_Z = 0.45;           // 与 windows.js bindScale 的 minZ 一致
-const GLASS_INSET = 12;       // 与 windows.js GLASS_INSET 一致：可见玻璃 = 窗口四周去掉 12×zoom
-const DEFAULT_REF = { w: 2560, h: 1330 };   // 老文件没写 ref 时的录制工作区
 
-// 卡片窗口最小宽：唯一出处（windows.js applyMinSize 直接引用这里）
+
+
+
+
+
+
+
+
+
+const MIN_Z = 0.45;
+const GLASS_INSET = 12;
+const DEFAULT_REF = { w: 2560, h: 1330 };
+
+
 function cardMinW(baseW, minZ) {
   return Math.max(136, Math.round((baseW || 0) * (minZ || MIN_Z)));
 }
@@ -34,7 +34,7 @@ function scaleHub(fl, wa, S) {
   };
 }
 
-// 旧算法（≤6.0.12）原样保留：只给 MIGRATIONS v20 判断「存着的布局是不是旧算法原样算出来的（用户没动过）」用
+
 function scaleFactoryV1(fl, wa, modules) {
   const S = factorOf(fl, wa);
   const cards = {};
@@ -50,7 +50,7 @@ function scaleFactoryV1(fl, wa, modules) {
   return { hub: scaleHub(fl, wa, S), cards };
 }
 
-// 可见玻璃矩形
+
 function visRect(c) {
   const i = GLASS_INSET * (c.zoom || 1);
   return { l: c.x + i, t: c.y + i, r: c.x + c.w - i, b: c.y + c.h - i };
@@ -59,10 +59,10 @@ function overlapArea(a, b) {
   const w = Math.min(a.r, b.r) - Math.max(a.l, b.l), h = Math.min(a.b, b.b) - Math.max(a.t, b.t);
   return (w > 0 && h > 0) ? w * h : 0;
 }
-// 4px² 以内算贴边（取整噪声），不当重叠
+
 const OVERLAP_EPS = 4;
 
-// 折算后新产生的重叠：按作者摆放的相对方位，把后面那张往右/往下顺延（作者本来就叠着的不管）
+
 function resolveOverlaps(cards, authored, wa) {
   const ids = Object.keys(cards).filter((id) => cards[id].open && authored[id]);
   const aRect = {};
@@ -76,21 +76,21 @@ function resolveOverlaps(cards, authored, wa) {
       if (p >= q) continue;
       const vp = visRect(cards[p]), vq = visRect(cards[q]);
       if (overlapArea(vp, vq) <= OVERLAP_EPS || wasOverlap(p, q)) continue;
-      // 作者摆放里谁在左/谁在上：后面那张（右边或下边的）让路
+
       const ap = aRect[p], aq = aRect[q];
       let first = p, second = q, dir = null;
       if (ap.r <= aq.l + 2) dir = 'right';
       else if (aq.r <= ap.l + 2) { first = q; second = p; dir = 'right'; }
       else if (ap.b <= aq.t + 2) dir = 'down';
       else if (aq.b <= ap.t + 2) { first = q; second = p; dir = 'down'; }
-      else continue;   // 作者摆放里既不在左右也不在上下=本来就交叠，不管
+      else continue;
       const vf = visRect(cards[first]), vs = visRect(cards[second]);
       const af = aRect[first], as = aRect[second];
       const c = cards[second];
       if (dir === 'right') {
         const gap = Math.max(2, Math.round((as.l - af.r) * S));
         const nx = Math.round(c.x + (vf.r + gap - vs.l));
-        // 往右推出屏了就改往下推（宁可换行也不出屏）
+
         if (wa && nx + c.w > wa.x + wa.width) {
           const gapV = 6;
           c.y = Math.round(c.y + (vf.b + gapV - vs.t));
@@ -98,7 +98,7 @@ function resolveOverlaps(cards, authored, wa) {
       } else {
         const gap = Math.max(2, Math.round((as.t - af.b) * S));
         const ny = Math.round(c.y + (vf.b + gap - vs.t));
-        // 往下推出屏了就改往右推（小屏一整列塞不下时换到旁边去），右边也放不下才认了往下（最后夹回）
+
         const nx = Math.round(c.x + (vf.r + 6 - vs.l));
         if (wa && ny + c.h > wa.y + wa.height && nx + c.w <= wa.x + wa.width) c.x = nx;
         else c.y = ny;
@@ -107,7 +107,7 @@ function resolveOverlaps(cards, authored, wa) {
     }
     if (!changed) break;
   }
-  // 兜底：推完仍出屏的夹回工作区（宁可留一点交叠也不跑出屏幕外）
+
   if (wa) {
     for (const id of ids) {
       const c = cards[id];
@@ -125,7 +125,7 @@ function scaleFactory(fl, wa, modules) {
   for (const [id, c] of Object.entries(src)) {
     const z0 = (c.zoom || 1) * S;
     const z = Math.max(MIN_Z, z0);
-    const k = z / z0;   // 撞下限时内容比等比折算的大 k 倍，作者摆的尺寸同步放大 k 倍（长宽比不变）
+    const k = z / z0;
     let w = c.w * S * k;
     const h = c.h * S * k;
     const d = (modules || []).find((m) => m.id === id);
@@ -136,9 +136,75 @@ function scaleFactory(fl, wa, modules) {
   return { hub: scaleHub(fl, wa, S), cards };
 }
 
-// 两份折算结果是否一致（迁移判「用户没动过」用）：坐标尺寸±1、zoom±1e-6、open 相同、卡集合相同
-function sameLayout(a, b) {
-  if (!a || !b || !a.cards || !b.cards) return false;
+
+
+
+
+
+
+
+function scaleSnapshot(data, k, wa) {
+  const src = JSON.parse(JSON.stringify(data || {}));
+  k = Number(k) > 0 ? Number(k) : 1;
+  const cards = src.cards || {};
+  const ids = Object.keys(cards).filter((id) => cards[id] && Number.isFinite(cards[id].x) && Number.isFinite(cards[id].y));
+  if (!ids.length && !src.hub) return { data: src, k };
+  const { cx, cy } = centreOf(src);
+  const mx = (x) => Math.round(cx + (x - cx) * k), my = (y) => Math.round(cy + (y - cy) * k);
+  const rect = (c) => { const x = mx(c.x), y = my(c.y); c.w = Math.max(1, mx(c.x + (c.w || 0)) - x); c.h = Math.max(1, my(c.y + (c.h || 0)) - y); c.x = x; c.y = y; };
+  for (const id of ids) {
+    const c = cards[id];
+    rect(c);
+    if (Number(c.zoom) > 0) c.zoom = Number(c.zoom) * k;
+    if (Number.isFinite(c.dg)) c.dg = Math.round(c.dg * k);
+    if (c.miniBack && Number(c.miniBack.w) > 0) { rect(c.miniBack); if (Number(c.miniBack.zoom) > 0) c.miniBack.zoom = Number(c.miniBack.zoom) * k; }
+  }
+  if (src.hub && Number.isFinite(src.hub.x)) { rect(src.hub); if (Number(src.hub.zoom) > 0) src.hub.zoom = Number(src.hub.zoom) * k; }
+  if (src.sleeveVersion && src.sleeve) {
+    const s = src.sleeve, b = s.expanded;
+    if (b) { const c = { x:b.x,y:b.y,w:b.width,h:b.height }; rect(c); s.expanded = { x:c.x,y:c.y,width:c.w,height:c.h }; }
+    if (s.foldOffset) s.foldOffset = { x:Math.round(s.foldOffset.x*k), y:Math.round(s.foldOffset.y*k) };
+    if (s.dock) s.dock.offset = Math.round(s.dock.offset*k);
+  }
+  for (const sv of (Array.isArray(src.stacks) ? src.stacks : [])) {
+    if (Number.isFinite(sv.visW) && sv.visW > 0) sv.visW = Math.round(sv.visW * k);
+    if (Number.isFinite(sv.zoom) && sv.zoom > 0) sv.zoom = sv.zoom * k;
+    if (Number.isFinite(sv.gap) && sv.gap > 0) sv.gap = Math.round(sv.gap * k);
+    if (sv.anchor && Number.isFinite(sv.anchor.vx)) { sv.anchor.vx = cx + (sv.anchor.vx - cx) * k; sv.anchor.vy = cy + (sv.anchor.vy - cy) * k; }
+  }
+  if (wa) {
+    let a = Infinity, b = Infinity, c2 = -Infinity, d2 = -Infinity;
+    const grow = (c) => { a = Math.min(a, c.x); b = Math.min(b, c.y); c2 = Math.max(c2, c.x + c.w); d2 = Math.max(d2, c.y + c.h); };
+    for (const id of ids) if (cards[id].open !== false) grow(cards[id]);
+    if (src.hub && src.hub.open !== false && Number.isFinite(src.hub.x)) grow(src.hub);
+    if (a < Infinity) {
+      let dx = 0, dy = 0;
+      if (c2 - a <= wa.width) { if (c2 > wa.x + wa.width) dx = wa.x + wa.width - c2; if (a + dx < wa.x) dx = wa.x - a; }
+      if (d2 - b <= wa.height) { if (d2 > wa.y + wa.height) dy = wa.y + wa.height - d2; if (b + dy < wa.y) dy = wa.y - b; }
+      if (dx || dy) {
+        for (const id of ids) { cards[id].x += dx; cards[id].y += dy; if (cards[id].miniBack) { cards[id].miniBack.x += dx; cards[id].miniBack.y += dy; } }
+        if (src.hub && Number.isFinite(src.hub.x)) { src.hub.x += dx; src.hub.y += dy; }
+        if (src.sleeveVersion && src.sleeve?.expanded) { src.sleeve.expanded.x += dx; src.sleeve.expanded.y += dy; }
+        for (const sv of (Array.isArray(src.stacks) ? src.stacks : [])) if (sv.anchor && Number.isFinite(sv.anchor.vx)) { sv.anchor.vx += dx; sv.anchor.vy += dy; }
+      }
+    }
+  }
+  return { data: src, k };
+}
+
+
+function centreOf(data) {
+  const cards = (data && data.cards) || {};
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (c, w, h) => { if (!c || !Number.isFinite(c.x) || !Number.isFinite(c.y)) return; if (c.x < x0) x0 = c.x; if (c.y < y0) y0 = c.y; if (c.x + w > x1) x1 = c.x + w; if (c.y + h > y1) y1 = c.y + h; };
+  for (const id of Object.keys(cards)) if (cards[id] && cards[id].open !== false) add(cards[id], cards[id].w || 0, cards[id].h || 0);
+  if (data && data.hub && data.hub.open !== false) add(data.hub, data.hub.w || 0, data.hub.h || 0);
+  if (!(x0 < Infinity)) return { cx: 0, cy: 0 };
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+}
+
+
+function sameLayout(a, b) {  if (!a || !b || !a.cards || !b.cards) return false;
   const ka = Object.keys(a.cards).sort(), kb = Object.keys(b.cards).sort();
   if (ka.join('|') !== kb.join('|')) return false;
   const near = (p, q) => Math.abs((p || 0) - (q || 0)) <= 1;
@@ -150,4 +216,4 @@ function sameLayout(a, b) {
   return true;
 }
 
-module.exports = { scaleFactory, scaleFactoryV1, resolveOverlaps, sameLayout, cardMinW, visRect, overlapArea, MIN_Z, OVERLAP_EPS };
+module.exports = { scaleFactory, scaleFactoryV1, scaleSnapshot, centreOf, resolveOverlaps, sameLayout, cardMinW, visRect, overlapArea, MIN_Z, OVERLAP_EPS };

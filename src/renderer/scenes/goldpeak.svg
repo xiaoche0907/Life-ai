@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 280">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#091f2c"/><stop offset=".32" stop-color="#485651"/><stop offset=".6" stop-color="#ffc876"/><stop offset="1" stop-color="#212318"/></linearGradient>
+ <radialGradient id="rays"><stop stop-color="#ffe392"/><stop offset="1" stop-color="#ff9934" stop-opacity="0"/></radialGradient>
+ <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fff7ce"/><stop offset=".65" stop-color="#ffcc66"/><stop offset="1" stop-color="#ff932a"/></linearGradient>
+ <linearGradient id="rock" x2="0" y2="1"><stop stop-color="#0a2729"/><stop offset="1" stop-color="#426263"/></linearGradient>
+ <linearGradient id="line"><stop stop-color="#b27539"/><stop offset=".5" stop-color="#ffe8a0"/><stop offset="1" stop-color="#e59938"/></linearGradient>
+ <path id="wing" d="M-12-5Q-4-5 0 0Q4-7 14-5Q4-4 0 4Q-4-2-12-5"/>
+</defs>
+<path fill="url(#sky)" d="M0 0h320v280H0z"/><circle cx="138" cy="103" r="134" fill="url(#rays)"/><circle cx="138" cy="103" r="54" fill="url(#sun)"/>
+<g fill="none" stroke="#ffdf89" opacity=".65"><circle cx="138" cy="103" r="62"/><path d="M0 77q42-9 81-5t144-9M0 120q40 7 91 0t178-9 51 3"/></g>
+<g fill="#101d23"><use href="#wing" x="162" y="85"/><use href="#wing" transform="translate(184 72) scale(.65)"/><use href="#wing" transform="translate(207 65) scale(.44)"/></g>
+<g stroke="url(#line)" stroke-width="1.8">
+ <path fill="#8f794f" d="M-6 105l59 26 32-24 33 23 20-8 34 29 93-73 60 37v190H-6Z"/>
+ <path fill="url(#rock)" d="M-6 79Q18 84 49 120T150 175L270 119 339 54V300H-6Z"/>
+ <path fill="url(#rock)" d="M-4 186Q98 184 122 169Q155 147 183 152Q207 156 248 106L271 83 308 116 329 95V300H-4Z"/>
+ <path fill="#0b262b" d="M-4 136Q29 144 60 175T136 194Q200 188 235 154T334 115V300H-4Z"/>
+ <path fill="#071920" d="M-2 213Q83 169 144 207T322 172V284H-2Z"/>
+</g>
+<g stroke="url(#line)" fill="none" opacity=".56"><path transform="translate(0 0)" d="M110 194Q200 188 235 154T334 115M-45 123Q29 144 60 175T108 194"/><path transform="translate(5 6)" d="M110 194Q200 188 235 154T334 115M-45 123Q29 144 60 175T108 194"/><path transform="translate(10 12)" d="M110 194Q200 188 235 154T334 115M-45 123Q29 144 60 175T108 194"/><path transform="translate(15 18)" d="M110 194Q200 188 235 154T334 115M-45 123Q29 144 60 175T108 194"/><path transform="translate(20 24)" d="M110 194Q200 188 235 154T334 115M-45 123Q29 144 60 175T108 194"/><path transform="translate(25 30)" d="M110 194Q200 188 235 154T334 115M-45 123Q29 144 60 175T108 194"/></g>
+</svg>

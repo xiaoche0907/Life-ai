@@ -1,5 +1,5 @@
-// 生图尺寸换算（0909：GRS 自家接口 / AJI OpenAI 图片接口都要"像素尺寸"而不是 Gemini 的 imageSize+aspectRatio）
-// 纯函数、无 electron 依赖，smoke 直测。表=OpenAI gpt-image 系列官方档位（GRS 文档同表），按 1K/2K/4K 三档
+
+
 const SIZE_TABLE = {
   '1:1': ['1024x1024', '2048x2048', '2880x2880'],
   '16:9': ['1280x720', '2048x1152', '3840x2160'],
@@ -15,7 +15,10 @@ const SIZE_TABLE = {
   '2:1': ['1536x768', '3072x1536', '3840x1920'],
   '1:2': ['768x1536', '1536x3072', '1920x3840'],
 };
-// 软件里有、表里没有的比例 → 最接近的档（2.35:1≈2.33=21:9）
+
+
+
+
 const RATIO_ALIAS = { '2.35:1': '21:9', '1:2.35': '9:21' };
 
 function normRatio(ratio) {
@@ -23,7 +26,7 @@ function normRatio(ratio) {
   if (r === 'Auto') return 'auto';
   return RATIO_ALIAS[r] || r;
 }
-// 比例+档位 → "WxH"；Auto → 'auto'（两家接口都认）；认不出的比例也 'auto'（让网关自定，别硬猜）
+
 function pixelSize(ratio, tier) {
   const r = normRatio(ratio);
   if (r === 'auto') return 'auto';

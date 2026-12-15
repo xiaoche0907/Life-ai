@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<link rel="stylesheet" href="theme.css" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
+
+  #card {
+    position: absolute; inset: 12px;
+    border-radius: 20px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    color: var(--text);
+  }
+  #head {
+    display: flex; align-items: center; gap: 7px;
+    padding: 10px 13px 4px;
+    cursor: grab;
+  }
+  #head:active { cursor: grabbing; }
+  #head .title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #fff; }
+  #head .title svg { width: 15px; height: 15px; color: var(--accent-text); }
+  #head .sp { flex: 1; }
+
+  #body {
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column; gap: 9px;
+    padding: 4px 13px 13px;
+  }
+
+  .tip { flex: none; font-size: 11.5px; line-height: 1.75; color: var(--text-dim); }
+
+  #btnGen {
+    flex: none; height: 40px; border: 0; border-radius: 12px;
+    background: var(--accent); color: #fff;
+    font-size: 13.5px; font-weight: 700; cursor: pointer;
+    transition: filter .18s, opacity .18s;
+  }
+  #btnGen:hover { filter: brightness(1.12); }
+  #btnGen:disabled { opacity: .55; cursor: default; }
+
+  #out { flex: 1; min-height: 0; overflow-y: auto; }
+  #out::-webkit-scrollbar { width: 0; }
+
+  .ok { font-size: 11.5px; line-height: 1.75; color: var(--text); }
+  .ok b { color: var(--accent-text); font-weight: 600; }
+  .path {
+    margin-top: 6px; padding: 8px 10px; border-radius: 9px;
+    background: var(--inset-bg); border: 1px solid var(--inset-border);
+    font-size: 10.5px; line-height: 1.55; color: var(--text-dim);
+    word-break: break-all; user-select: text;
+  }
+  .err { font-size: 11.5px; line-height: 1.7; color: var(--err, #ff6b60); }
+
+  #btnFolder {
+    flex: none; height: 31px;
+    border: 1px solid var(--inset-border); border-radius: 10px;
+    background: var(--btn-bg); color: var(--text);
+    font-size: 12px; cursor: pointer;
+    transition: background .18s;
+  }
+  #btnFolder:hover { background: var(--btn-bg-hover); }
+
+  .note { flex: none; font-size: 10.5px; line-height: 1.6; color: var(--text-dim); opacity: .8; }
+</style>
+</head>
+<body>
+<div id="card" class="lg">
+  <div id="head">
+    <span class="title"><span id="logoIco"></span>诊断反馈</span>
+    <div class="sp"></div>
+  </div>
+  <div id="body">
+    <div class="tip">软件出现卡顿、白屏、点了没反应的时候，生成一份诊断文件发给作者，能直接看到当时的运行状态，不用再猜。</div>
+    <button id="btnGen">生成诊断文件</button>
+    <div id="out"></div>
+    <button id="btnFolder">打开文件夹</button>
+    <div class="note">报告里不含账号、密码和 API Key。</div>
+  </div>
+</div>
+<script src="icons.js"></script>
+<script>
+
+
+  const $ = (id) => document.getElementById(id);
+  $('logoIco').innerHTML = (window.ORANGE_ICONS && window.ORANGE_ICONS.diagnose) || '';
+
+  const out = $('out');
+  const btnGen = $('btnGen');
+
+  function line(cls, txt) {
+    const d = document.createElement('div');
+    d.className = cls;
+    d.textContent = txt;
+    return d;
+  }
+
+
+
+
+  const WAIT_MS = 15000;
+
+  let busy = false;
+  btnGen.addEventListener('click', async () => {
+    if (busy) return;
+    busy = true;
+    btnGen.disabled = true;
+    btnGen.textContent = '正在收集…';
+    out.textContent = '';
+    let late = false;
+    const timer = setTimeout(() => {
+      late = true;
+      out.appendChild(line('err', '主进程这 15 秒没接活，软件这会儿正卡着。'));
+      out.appendChild(line('tip', '它缓过来之后会自己留一份诊断文件（卡超过 8 秒就留），在诊断输出目录 里，文件名带「自动」两个字。下面可以打开那个文件夹看看。'));
+      busy = false;
+      btnGen.disabled = false;
+      btnGen.textContent = '再试一次';
+    }, WAIT_MS);
+    try {
+      const r = await window.orange.diagRun({});
+      if (late) return;
+      if (r && r.ok) {
+        const kb = Math.max(0.1, Math.round((r.size / 1024) * 10) / 10);
+        const head = document.createElement('div');
+        head.className = 'ok';
+        head.innerHTML = '已生成 <b>' + kb + ' KB</b>，把下面这个文件发给作者就行。';
+        out.appendChild(head);
+        out.appendChild(line('path', r.path));
+      } else {
+        out.appendChild(line('err', (r && r.error) || '生成失败'));
+      }
+    } catch (e) {
+      if (!late) out.appendChild(line('err', (e && e.message) || '生成失败'));
+    } finally {
+      clearTimeout(timer);
+      if (!late) {
+        busy = false;
+        btnGen.disabled = false;
+        btnGen.textContent = '再生成一份';
+      }
+    }
+  });
+
+  $('btnFolder').addEventListener('click', async () => {
+    try {
+      const r = await window.orange.diagOpenFolder();
+      if (r && !r.ok && r.error) out.appendChild(line('err', '打不开文件夹：' + r.error));
+    } catch (e) {
+      out.appendChild(line('err', '打不开文件夹：' + ((e && e.message) || e)));
+    }
+  });
+</script>
+<script src="glass.js"></script>
+</body>
+</html>

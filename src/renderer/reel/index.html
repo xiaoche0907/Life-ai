@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' reel: blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+<title>Life-ai · 修图成片</title><link rel="stylesheet" href="style.css"></head>
+<body class="home">
+<header class="row">
+ <img src="../../assets/life-logo.png" width="30" height="30"><strong>修图成片</strong><span class="badge onlyHome">视频</span>
+ <button id="back" class="edit ghost" data-i="home">返回主页</button><button class="edit ghost" id="name"></button>
+ <small class="edit" id="status"></small><i></i>
+ <button class="onlyHome ghost" data-i="play" id="demo">试用示例</button>
+ <div class="row edit"><button class="ghost" id="undo" data-i="undo" title="撤销 · Ctrl Z"></button><button class="ghost" id="redo" data-i="redo" title="重做 · Ctrl Shift Z"></button>
+ <b class="divider"></b><button data-i="image" id="picture">导出图片</button><button data-i="download" class="primary" id="export">导出视频</button></div>
+ <b class="divider"></b><nav class="row"><button data-window="min" data-i="minus" title="收回卡套"></button><button data-window="max" data-i="max" title="最大化"></button><button data-window="close" data-i="x" title="关闭"></button></nav>
+</header>
+<section id="home" class="onlyHome">
+ <div class="row"><div><h1>最近任务</h1><p>自动保存在本机，点击任务继续剪辑</p></div><i></i><label class="row" id="search" data-i="search"><input type="search" placeholder="搜索任务或素材名" id="query"></label></div>
+ <div id="grid"><button id="create" data-i="plus"><strong>新建视频</strong><small>从 PS 抓取，或拖入图片与音乐</small></button></div>
+</section>
+<main class="edit">
+ <section class="work">
+  <div class="row toolbar"><button id="layers" data-i="layers">PS 图层</button><button id="capture" data-i="cam" title="将 PS 当前文档的可见合成画面追加为一帧">抓取当前画面</button><button data-i="plus" id="import" class="ghost">本地图片</button><i></i><small id="spec"></small><button id="compare" class="ghost" data-i="swap" title="按住查看本步之前，松开恢复">按住看上一步</button><button id="big" data-i="expand" class="ghost" title="大图预览 · Tab"></button></div>
+  <div id="stage"><canvas id="monitor" hidden></canvas><div id="empty"><div data-i="film"></div><h2>从修前开始记录</h2><p>选取 PS 图层自动生成关键帧，或在每次修图后抓取当前画面</p><div class="row"><button data-i="layers" id="psStart" class="primary">选取 PS 图层</button><button data-i="folder" id="fileStart">选择图片</button></div></div></div>
+  <div id="transport" class="row"><button id="prev" class="ghost" data-i="prev" title="上一帧"></button><button id="play" class="primary" data-i="play" title="播放 / 暂停 · 空格"></button><button id="next" class="ghost" data-i="next" title="下一帧"></button><span id="clock">00:00.0</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="进度"><small id="end"></small><button class="ghost" data-i="loop" id="loop" title="循环播放"></button></div>
+ </section>
+ <aside><div id="tabs" class="row"><button data-tab="style" class="on">成片设置</button><button data-tab="sound">音乐卡点</button><button data-tab="clip">关键帧</button></div>
+ <div class="settings" id="style">
+  <h3>一键风格</h3><div id="styles"></div>
+  <h3>输出画面</h3>
+  <div id="ratios"></div>
+  <div id="custom" class="row" hidden><input type="number" data-c="rw" min="1" max="9999">∶<input type="number" data-c="rh" min="1" max="9999"></div>
+  <label>适配<select data-c="fit"><option value="blur">完整显示 · 虚化补边</option><option value="black">完整显示 · 黑底</option><option value="white">完整显示 · 白底</option><option value="crop">铺满裁切</option></select></label>
+  <div class="row"><select data-c="edge" aria-label="分辨率"><option value="1280">HD · 1280</option><option value="1920">全高清 · 1920</option><option value="2560">2K · 2560</option><option value="3840">4K · 3840</option></select><select data-c="fps" aria-label="帧率"></select></div>
+  <label>画质<select data-c="quality"><option value="15">高画质 · 体积较大</option><option value="18">推荐 · 均衡</option><option value="23">轻量 · 便于分享</option></select></label>
+  <h3>播放节奏</h3>
+  <label>总时长<input type="range" min="3" max="120" step="1" data-c="duration"><input data-c="duration" min="3" max="120" type="number">秒</label>
+  <label>节奏<select data-c="pace"><option value="even">均匀切换</option><option value="fast">逐渐加快</option><option value="slow">逐渐放缓</option><option value="show">成片多停留</option></select></label>
+  <label>对照<select data-c="motion"></select></label>
+  <label>转场<select data-c="trans"></select></label>
+  <label>过渡<input type="range" data-c="blend" min=".08" max="1.6" step=".02"><output></output></label>
+  <label><input type="checkbox" data-c="hook">开场先闪现成片</label>
+  <label><input type="checkbox" data-c="labels">显示修前、步骤与修后标签</label>
+  <label>署名<input data-c="sign" type="text" maxlength="48" placeholder="可选 · 显示在右下角"></label>
+ </div>
+ <div class="settings" id="sound" hidden>
+  <h3>配乐</h3><div id="tracks"></div><button id="addMusic" data-i="music"><span>拖入音频，或点击选择文件<small>MP3 · WAV · FLAC · M4A · 视频提取配乐</small></span></button>
+  <p id="songNote"></p>
+  <label>音量<input type="range" data-c="volume" min="0" max="100"><output></output></label>
+  <label>淡出<input type="range" data-c="fade" min="0" max="4" step=".1"><output></output></label>
+  <label>音乐起点<input type="range" min="0" max="60" data-c="start" step=".05"><output></output></label>
+  <h3>节拍</h3>
+  <label><input type="checkbox" data-c="sync">自动对齐音乐节拍</label>
+  <label>手动定速<input type="number" data-c="bpm" min="0" max="240"> BPM</label>
+  <label>节拍偏移<input type="range" data-c="offset" min="-.5" max=".5" step=".01"><output></output></label>
+  <div id="beatReport"></div>
+  <button class="wide primary" id="resetBeat" data-i="play">自动卡点并试听</button>
+  <button class="wide" id="spaced" data-i="spark">放慢节奏 · 看清步骤</button>
+  <p>定速填 0 使用自动识别。切点对齐节拍，曲子不足时循环。导入音乐读取前 5 分钟，请使用有权使用的音乐。</p>
+ </div>
+ <div class="settings" id="clip" hidden><p id="clipEmpty">先添加一张照片，再选择下方关键帧。</p>
+  <div id="clipOptions">
+   <div class="row"><img id="thumb"><div class="info"><strong id="origin"></strong><small id="details"></small></div></div>
+   <label>标签<input data-f="label" type="text" maxlength="48"></label>
+   <label>本帧对照<select data-f="move"></select></label>
+   <label>进入转场<select data-f="transition"></select></label>
+   <label>放大<input type="range" data-f="z" min="1" max="3" step=".01"><output></output></label>
+   <div id="position"><img draggable="false"><span></span></div>
+   <p>点击小图指定放大位置。局部对照会让两张图使用同一位置。</p>
+   <div class="row"><button id="earlier" data-i="left">向前</button><button id="later" data-i="right">向后</button><button id="remove" class="danger" data-i="trash">移除</button></div>
+   <button class="wide" id="resetClip" data-i="reset">恢复本帧设置</button>
+  </div>
+ </div></aside>
+ <section class="timeline">
+  <div class="row"><strong>时间线</strong><small id="total"></small><button data-i="swap" id="reverse" class="ghost">倒序</button><button id="auto" class="ghost" data-i="spark">自动卡点</button><i></i><small id="tip">拖动卡片换序 · 拖动分隔线调时长</small><button data-i="minus" class="ghost" id="zoomOut"></button><button class="ghost" id="zoomIn" data-i="plus"></button></div>
+  <div id="beatInfo" hidden></div>
+  <div id="scroll"><div id="rail"><div id="ruler"></div><div id="shots"></div><div id="audioLane"><canvas id="wave"></canvas><span id="songName"></span></div><div id="needle"></div></div></div>
+ </section>
+</main>
+<div id="drop" hidden>松开以添加图片或音乐</div>
+<dialog id="modal"><div class="row"><h2 id="dialogTitle"></h2><i></i><button id="cancelX" class="ghost" data-i="x"></button></div><div id="inside"></div>
+<div class="row foot"><span id="hint"></span><i></i><button id="cancel">取消</button><button id="ok" class="primary"></button></div></dialog>
+<div id="progress" hidden><div><strong id="message"></strong><progress max="1"></progress><button id="stop">停止</button></div></div><div id="toast" hidden></div>
+<script src="icons.js"></script><script src="timing.js"></script><script src="render.js"></script><script src="regions.js"></script><script src="stack.js"></script><script src="media.js"></script><script src="app.js"></script><script src="timeline.js"></script><script src="controls.js"></script><script src="output.js"></script><script src="drop.js"></script></body></html>

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<style>
+
+
+  :root { --accent: #ff9a1f; }
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+
+
+
+
+  #sq { position: absolute; inset: var(--ins, 5px); border-radius: 22%; background: rgba(24,25,30,.94);
+    box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent), inset 0 0 0 1px rgba(255,255,255,.08);
+    display: flex; align-items: center; justify-content: center; color: color-mix(in srgb, var(--accent) 80%, #fff); cursor: pointer; }
+  #sq:hover { background: rgba(36,37,44,.96); }
+
+
+  #sq svg { width: var(--ico, 36%); height: var(--ico, 36%); max-width: 86%; max-height: 86%; }
+</style>
+</head>
+<body>
+<script src="icons.js"></script>
+<div id="sq" title="点一下：收起大界面（缩回这个方块）· 按住拖：挪位置"></div>
+<script>
+  const sq = document.getElementById('sq');
+  const id = new URLSearchParams(location.search).get('id') || '';
+  const I = window.ORANGE_ICONS || {};
+  sq.innerHTML = I[id] || I['qp-' + id] || '';
+
+
+
+  const ICO_SEED = { portrait: 19.5, glow: 23.6, chat: 19.5 };
+  if (ICO_SEED[id]) document.documentElement.style.setProperty('--ico', ICO_SEED[id] + 'px');
+  window.orange.onMiniLaunchInit((d) => {
+    if (d && d.accent) document.documentElement.style.setProperty('--accent', d.accent);
+    if (d && d.zoom) document.documentElement.style.setProperty('--ins', Math.max(3, Math.round(12 * d.zoom)) + 'px');
+
+    if (d && d.icoCss > 0) document.documentElement.style.setProperty('--ico', (+d.icoCss).toFixed(1) + 'px');
+  });
+
+  let down = null, dragging = false;
+  sq.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; down = { x: e.screenX, y: e.screenY }; dragging = false; });
+  window.addEventListener('pointermove', (e) => {
+    if (!down || dragging) return;
+    if (!(e.buttons & 1)) { down = null; return; }
+    if (Math.abs(e.screenX - down.x) + Math.abs(e.screenY - down.y) > 4) { dragging = true; window.orange.miniLaunchDrag(); }
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (e.button !== 0 || !down) return;
+    const wasDrag = dragging; down = null; dragging = false;
+    if (!wasDrag) window.orange.miniLaunchClick();
+  });
+  window.addEventListener('contextmenu', (e) => e.preventDefault());
+</script>
+</body>
+</html>

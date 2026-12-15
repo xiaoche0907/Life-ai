@@ -1,0 +1,76 @@
+(function(request,out){
+ if(!app.documents.length)return "ERR:empty";
+ var active=app.activeDocument,source=null,lines=[],path=null,mode=request.mode;
+ function add(rec){lines.push(rec.join("\t"))}
+ for(var i=0;i<app.documents.length;i++){
+  var doc=app.documents[i];
+  if(mode==="docs")add([doc.id,encodeURIComponent(doc.name),Math.round(doc.width.as("px")),Math.round(doc.height.as("px")),doc.id===active.id?1:0]);
+  if(doc.id===request.doc)source=doc;
+ }
+ if(mode==="docs")return lines.join("\n");
+ if(!source)return "ERR:changed";
+ var parent=source,copy=null;
+ function layers(parent,route,vis){
+  var ls=parent.layers;
+  for(var j=0;j<ls.length;j++){
+   var l=ls[j],address=route.concat([j]),group=l.typename==="LayerSet",show=vis&&l.visible;
+   if(mode==="layers"){
+    add([l.id,encodeURIComponent(l.name),route.length,group?1:0,show?1:0,l.id===source.activeLayer.id?1:0]);
+   }else if(l.id===request.layer){path=address;return}
+   if(group)layers(l,address,show);
+   if(path)return;
+  }
+ }
+ if(mode!=="merged"){
+  layers(source,[],true);
+  if(mode==="layers")return lines.join("\n");
+  if(!path)return "ERR:changed";
+ }
+ var dialogs=app.displayDialogs;
+ try{
+  app.displayDialogs=DialogModes.NO;
+  if(app.activeDocument.id!==source.id)app.activeDocument=source;
+  copy=source.duplicate("Layout-copy-"+new Date().getTime(),mode==="merged");
+  if(path){
+   parent=copy;
+   for(var d=0;d<path.length;d++){
+    var siblings=parent.layers,target=path[d];
+    for(var j=0;j<siblings.length;j++){
+     if(j===target){if(!siblings[j].visible)siblings[j].visible=true;}
+     else if((mode==="isolated"||j<target)&&siblings[j].visible)siblings[j].visible=false;
+    }
+    parent=siblings[target];
+   }
+   if(mode==="isolated"&&request.trim)try{copy.trim(TrimType.TRANSPARENT,true,true,true,true)}catch(ignore){}
+  }
+  if(request.keepNative){
+   try{
+    if(path&&mode==="isolated"){
+     var owner=copy;
+     for(var level=0;level<path.length;level++){
+      var set=owner.layers,chosen=set[path[level]];
+      for(var ix=set.length-1;ix>=0;ix--)if(ix!==path[level])set[ix].remove();
+      owner=chosen;
+     }
+    }
+    var opt=new PhotoshopSaveOptions();opt.layers=mode==="isolated";opt.embedColorProfile=true;opt.maximizeCompatibility=true;
+    if(mode==="through"){var visible=copy.duplicate("Layout-merged",true);try{visible.saveAs(new File(out+".psd"),opt,true,Extension.LOWERCASE)}finally{visible.close(SaveOptions.DONOTSAVECHANGES)}}
+    else copy.saveAs(new File(out+".psd"),opt,true,Extension.LOWERCASE);
+   }catch(skipNative){}
+  }
+  if(copy.mode!==DocumentMode.RGB)copy.changeMode(ChangeMode.RGB);
+  try{copy.convertProfile("sRGB IEC61966-2.1",Intent.RELATIVECOLORIMETRIC,true,false)}catch(ignore){}
+  if(copy.bitsPerChannel!==BitsPerChannelType.EIGHT)copy.bitsPerChannel=BitsPerChannelType.EIGHT;
+  var options=new PNGSaveOptions();
+  options.compression=2;
+  copy.saveAs(new File(out),options,true,Extension.LOWERCASE);
+  return "OK";
+ }catch(err){return "ERR:capture"}
+ finally{
+  try{if(copy)copy.close(SaveOptions.DONOTSAVECHANGES)}
+  finally{
+   app.displayDialogs=dialogs;
+   if(app.documents.length&&app.activeDocument.id!==active.id)app.activeDocument=active;
+  }
+ }
+})(__INPUT__,__PNG__)

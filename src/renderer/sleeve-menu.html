@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<link rel="stylesheet" href="theme.css" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  #menu { position: absolute; inset: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .mi {
+    flex: 1; min-height: 0;
+    display: flex; align-items: center; gap: 10px;
+    padding: 0 14px; border-radius: 13px;
+    background:
+      linear-gradient(0deg, var(--lg-tile-bg), var(--lg-tile-bg)),
+      linear-gradient(165deg, rgba(20, 20, 26, calc(var(--mirror-tint, 0.32) * 0.8 + 0.2)) 0%, rgba(8, 8, 12, calc(var(--mirror-tint, 0.32) * 0.8 + 0.2)) 100%);
+    color: var(--text, #fff); font-size: 12.5px; cursor: pointer;
+    transition: background 0.15s, transform 0.12s;
+  }
+  .mi:hover {
+    background:
+      linear-gradient(0deg, var(--lg-tile-hover), var(--lg-tile-hover)),
+      linear-gradient(165deg, rgba(20, 20, 26, calc(var(--mirror-tint, 0.32) * 0.8 + 0.2)) 0%, rgba(8, 8, 12, calc(var(--mirror-tint, 0.32) * 0.8 + 0.2)) 100%);
+    transform: translateX(2px);
+  }
+  .mi:active { transform: scale(0.97); }
+  .mi svg { width: 16px; height: 16px; color: var(--accent-text); flex: none; }
+  .mi .lbl { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mi .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--btn-bg); transition: background 0.2s, box-shadow 0.2s; }
+  .mi.on .dot { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .mi.on .lbl { color: var(--accent-text); }
+  .mi.quit svg { color: color-mix(in srgb, var(--err) 65%, #fff); }
+  .mi.quit:hover { background: color-mix(in srgb, var(--err) 24%, transparent); }
+  .mi.quit.confirm { background: color-mix(in srgb, var(--err) 32%, transparent); color: color-mix(in srgb, var(--err) 65%, #fff); }
+</style>
+</head>
+<body>
+  <div id="menu"></div>
+  <script src="icons.js"></script>
+  <script>
+  (function () {
+    const menu = document.getElementById('menu');
+    let items = [], quitTimer = null;
+
+    function draw() {
+      menu.replaceChildren();
+      for (const it of items) {
+        const el = document.createElement('div');
+        el.className = 'mi' + (it.quit ? ' quit' : '') + (it.toggle && it.on ? ' on' : '');
+        el.dataset.mid = it.id;
+        el.innerHTML = (window.ORANGE_ICONS[it.ico] || '') + '<span class="lbl"></span>' + (it.toggle ? '<span class="dot"></span>' : '');
+        el.querySelector('.lbl').textContent = it.label;
+        el.addEventListener('click', () => {
+          if (it.quit) {
+            if (el.classList.contains('confirm')) {
+              clearTimeout(quitTimer);
+              window.orange.sleeveMenuAct(it.id);
+              return;
+            }
+            el.classList.add('confirm');
+            el.querySelector('.lbl').textContent = '确认退出?';
+            quitTimer = setTimeout(() => { el.classList.remove('confirm'); el.querySelector('.lbl').textContent = it.label; }, 3000);
+            return;
+          }
+          window.orange.sleeveMenuAct(it.id);
+          if (!it.toggle) window.orange.sleeveMenu(false);
+        });
+        menu.appendChild(el);
+      }
+    }
+
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+    if (window.orange.onSleeveMenuData) {
+      window.orange.onSleeveMenuData((d) => {
+        if (!d || !Array.isArray(d.items)) return;
+        items = d.items;
+        if (Number.isFinite(d.width) && d.width > 0) {
+          document.documentElement.style.setProperty('--menu-w', d.width + 'px');
+        }
+        draw();
+      });
+    }
+    window.orange.getConfig().then((c) => {
+      const t = c && c.ui && c.ui.mirrorTint;
+      if (Number.isFinite(t)) document.documentElement.style.setProperty('--mirror-tint', String(t));
+    }).catch(() => {});
+  })();
+  </script>
+  <script src="glass.js"></script>
+</body>
+</html>

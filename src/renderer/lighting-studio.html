@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<script>if (window.parent !== window && !window.orange) window.orange = window.parent.orange;</script>
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="lighting-studio.css"></head>
+<body><main id="card" class="lg">
+  <header id="head"><strong id="title">人像打光</strong><div id="headRight"></div></header>
+  <div class="tools route" data-pass><select id="provider" aria-label="生成渠道"><option value="aji">AJI</option><option value="google">Google 官方</option><option value="evolink">EvoLink</option><option value="grs">GRS</option><option value="momo">墨墨</option></select><select id="model" aria-label="生成模型"></select><select id="mapSize" aria-label="辅助图输出分辨率"><option>1K</option><option selected>2K</option><option>4K</option><option>8K</option></select></div>
+  <div class="tools" data-pass><button id="fromPS">读取 PS</button><button id="fromFile" title="打开图片或已保存的打光场景">打开文件</button><button id="pick" disabled>点选抠图</button><button id="inspectCut" hidden>查看抠图</button><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.orange-light" hidden>
+    <span id="draftInfo" hidden><span id="draftState"></span><button id="clearDraft">清空草稿</button></span>
+  </div>
+  <dialog id="clearDialog" data-pass data-nodrag aria-labelledby="clearTitle">
+    <strong id="clearTitle">清空本卡的创作草稿？</strong>
+    <p>当前画面和本地自动保存的内容会被清除。已保存的光位、场景文件和 PS 文档会保留。</p>
+    <div class="tools"><button id="keepDraft" autofocus>取消</button><button id="confirmClear">清空草稿</button></div>
+  </dialog>
+  <div id="preview" data-pass data-nodrag>
+    <section id="stage" aria-label="打光预览"><div id="frame"><canvas id="original"></canvas><canvas id="render"></canvas><div id="labels"></div><div id="handles"></div><canvas id="cutPreview" hidden></canvas></div><span id="empty">拖入图片，或读取 PS 画面</span></section>
+    <aside id="lampMap" hidden aria-label="右前方 45° 斜俯视灯位图">
+      <div class="mapHead"><strong>灯位图</strong><span>斜俯视 45°</span></div>
+      <div id="mapScene" title="拖编号左右旋转、上下升降，斜拖可同时调整。滚轮向上拉近，向下推远。也可拖地面摆放灯光">
+        <canvas id="mapFloor"></canvas><canvas id="mapDoll"></canvas>
+        <svg id="lampHeight" role="slider" tabindex="0" aria-label="灯光高度弧线" aria-orientation="vertical" aria-valuemin="-2" aria-valuemax="2" aria-valuenow="0">
+          <title>沿弧线向顶点拖动升高，向地面拖动降低，方向键微调</title>
+          <path id="heightGuide"/><path id="heightArc"/><path id="heightActive"/>
+          <path id="heightHit"/>
+        </svg>
+        <div id="mapLights"></div>
+      </div>
+      <div class="mapFoot"><strong id="mapReading"></strong><span>左右旋转 · 上下升降 · 滚轮调远近</span></div>
+    </aside>
+  </div>
+  <div id="dragControls" class="tools" data-pass hidden><label for="tool">拖动画面</label><select id="tool" aria-label="画面拖动工具"><option value="camera">转动视角</option><option value="pan">平移机位</option><option value="lamp">移动灯光</option><option value="subject">移动前景</option></select><select id="cameraMotion" aria-label="机位运动"><option value="turn" title="相机在原地转向，透视镜头保持直线">原地转镜头</option><option value="shift" title="侧移相机，保持每个图层的形状">侧移机位</option><option value="orbit" title="相机绕景转动，每个图层保持平面透视">环绕机位</option></select><button id="cameraReset">回原机位</button></div>
+  <div id="pickActions" class="tools" data-pass hidden><button id="confirmPick" hidden>确认主体</button><button id="saveCut" hidden>存透明 PNG</button><button id="resetPick" hidden>恢复自动识别</button><button id="cancelPick">返回</button></div>
+  <div id="progressRow" role="status" aria-live="polite"><span id="status"></span><progress id="progress" max="100" hidden></progress></div>
+  <label data-pass class="repair-option" title="每次只补 1 张。关闭后每次补跑前弹窗确认，开启后前 3 次自动补跑，之后逐次确认"><input id="autoRepair" type="checkbox" checked> 缺图自动补跑（最多 3 次，可能计费）</label>
+  <dialog id="repairDialog" data-pass data-nodrag aria-labelledby="repairTitle" aria-describedby="repairInfo">
+    <strong id="repairTitle">辅助图还没补齐</strong>
+    <p id="repairInfo"></p><p id="repairReason"></p>
+    <div class="tools"><button id="stopRepair" autofocus>停止并保留回图</button><button id="continueRepair" class="accent">继续补跑 1 次</button></div>
+  </dialog>
+  <div id="settings" data-pass data-nodrag>
+    <section id="mapReview" hidden><strong>核对回图类型</strong><div id="reviewImages"></div><div class="tools"><button id="confirmMaps">确认类型</button><button id="cancelMaps">停止</button></div></section>
+    <fieldset id="edit" disabled><details open><summary>灯光</summary>
+      <div class="tools"><select id="lamp" aria-label="当前灯光"></select><button id="add">加灯</button><button id="rim">加轮廓光</button><button id="remove">移除</button></div>
+      <div class="tools"><label><input type="checkbox" id="enabled" checked>开启灯光</label><label><input type="checkbox" id="markers" checked>显示灯体</label>
+        <label id="mapOption" hidden><input type="checkbox" id="showMap" checked>灯位图</label>
+        <div id="lampDepth" role="group" aria-label="灯光相对人物的位置" hidden>
+          <button data-depth="front">身前</button><button data-depth="side">体侧</button><button data-depth="back">身后</button>
+        </div>
+      </div>
+      <div class="tools" id="projection">
+        <label>光效 <select id="gobo" aria-label="当前灯的特殊光源"></select></label>
+        <button id="goboReset" title="只还原投影大小、位置和角度等光效参数" hidden>重置光效</button>
+      </div>
+      <div id="goboSliders" class="sliders" hidden></div>
+      <div id="lightSliders" class="sliders"></div>
+    </details>
+    <details id="cameraSettings"><summary>视角与镜头</summary>
+      <div class="tools"><select id="lens" aria-label="镜头"><option value="fish">鱼眼 12 mm</option><option value="20">广角 20 mm</option><option value="35">35 mm</option><option value="50" selected>标准 50 mm</option><option value="85">人像 85 mm</option><option value="135">长焦 135 mm</option><option value="custom" hidden>自定义</option></select><label>露底色 <input id="fill" type="color" value="#26272a"></label></div>
+      <div id="cameraSliders" class="sliders"></div>
+      <div class="tools"><button id="rememberCamera">记住机位</button><select id="shots" aria-label="切换已保存机位"><option value="">已存机位</option></select></div>
+    </details>
+    <details class="space"><summary>前景物体与文字</summary>
+      <div id="svgControls" class="tools" hidden><select id="svgTextList" aria-label="SVG 原有文字"></select><input id="svgText" type="text" aria-label="编辑 SVG 原有文字"></div>
+      <div class="tools"><button id="resetSubject">前景归位</button><button id="addText">加文字</button></div>
+      <div id="objectSliders" class="sliders"></div>
+      <div id="textControls" hidden><div class="tools"><select id="textList" aria-label="文字层"></select><input id="textValue" type="text" aria-label="文字内容"><input id="textColor" type="color" value="#ffffff" aria-label="文字颜色"><button id="removeText">删除</button></div><div id="typeSliders" class="sliders"></div></div>
+    </details></fieldset>
+  </div>
+  <div class="tools actions" data-pass><button id="generate" class="accent">开始生成</button><button id="saveScene" disabled>存场景</button>
+    <select id="placeSize" aria-label="贴回 PS 的尺寸" hidden>
+      <option value="native">原尺寸 1:1</option><option value="fit">适配选区或画布</option>
+    </select>
+    <button id="place" disabled>贴回 PS</button></div>
+  <section id="presets" data-pass data-nodrag hidden><strong>光位预设</strong><div id="presetList"></div><button id="importLights" title="从旧的 .orange-light 人像场景读取灯光，保留当前照片">导入光位</button><input type="file" id="presetFiles" accept=".orange-light" multiple hidden></section>
+  <dialog id="presetDialog" data-pass data-nodrag>
+    <form method="dialog" id="presetForm">
+      <strong id="presetTitle">保存光位</strong>
+      <input id="presetName" type="text" maxlength="32" aria-label="光位名称" autocomplete="off" required>
+      <div class="tools"><button type="button" id="presetCancel">取消</button><button type="submit" class="accent" id="presetConfirm">保存</button></div>
+    </form>
+  </dialog>
+</main><script src="glass.js"></script><script type="module" src="lighting-studio.js"></script></body></html>

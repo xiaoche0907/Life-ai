@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<title>imgwork</title>
+</head>
+<body>
+<script src="autocal-engine.js"></script>
+<script src="autoalign-engine.js"></script>
+<script>
+
+
+
+
+
+
+
+
+
+
+  function workerMain(AUTOCAL, ALIGN, makeCal) {
+    function skinMask(sample,reference,w,h,subjects=false) {
+      return new Promise(resolve => {
+        const {port1,port2} = new MessageChannel();
+        const finish = mask => { clearTimeout(timer);port1.close();resolve(mask); };
+        const timer = setTimeout(() => finish(null), 5200);
+        port1.onmessage = e => finish(e.data);
+        self.postMessage({kind:'skin-mask',sample,reference,w,h,subjects},[port2]);
+      }).catch(() => null);
+    }
+    function colorLane(engine) {
+      let model;
+      self.onmessage = ({data}) => {
+        if (data.model) { model = data.model; return; }
+        const {pixels, strength, strip} = data;
+        engine.applyInPlace(pixels,model,strength,true,strip);
+        self.postMessage(pixels,[pixels.buffer]);
+      };
+    }
+    async function applyStrips(g, width, height, model, strength) {
+      const threads = self.navigator?.hardwareConcurrency || 2;
+      const lanes = model && width*height >= 6000000 && typeof Worker !== 'undefined'
+        ? Math.min(6, Math.floor(threads/4)) : 0;
+      const rows = Math.min(256, Math.max(16, Math.floor(2097152 / width)));
+      let url, next = 0, alpha = false;
+      if (lanes > 1) {
+        const script = '(' + colorLane.toString() + ')((' + makeCal.toString() + ')());';
+        try { url = URL.createObjectURL(new Blob([script], {type:'text/javascript'})); } catch {}
+      }
+      const run = async () => {
+        let lane;
+        try {
+          if (url) {
+            try {
+              lane = new Worker(url);
+              lane.postMessage({ model:{M:model.M,lut:model.lut,local:model.local,field:model.field,region:model.region,backMap:model.backMap} });
+            } catch { lane?.terminate(); lane = null; }
+          }
+          while (next < height) {
+            if (!model && alpha) break;
+            const y = next, h = Math.min(rows,height-y), strip = {width,height,y};
+            next += h;
+            let im = g.getImageData(0,y,width,h);
+            if (!alpha) for (let i=3; i<im.data.length; i+=4) if (im.data[i]<255) { alpha = true; break; }
+            if (!model) continue;
+            if (lane) {
+              let timer;
+              try {
+                const pixels = await new Promise((resolve,reject) => {
+                  timer = setTimeout(reject,6000);
+                  lane.onerror = e => { e.preventDefault(); reject(); };
+                  lane.onmessage = e => resolve(e.data);
+                  lane.postMessage({pixels:im.data, strength, strip},[im.data.buffer]);
+                });
+                im = new ImageData(pixels,width,h);
+              } catch {
+                lane.terminate(); lane = null;
+                im = g.getImageData(0,y,width,h);
+              } finally { clearTimeout(timer); }
+            }
+            if (!lane) AUTOCAL.applyInPlace(im.data,model,strength,true,strip);
+            g.putImageData(im,0,y);
+          }
+        } finally { lane?.terminate(); }
+      };
+      try { await Promise.all(Array.from({length:url ? lanes : 1},run)); }
+      finally { if (url) URL.revokeObjectURL(url); }
+      return alpha;
+    }
+    const BMP_OPT = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' };
+
+
+
+    function cubicWeights(t,out) {
+      const t2=t*t, t3=t2*t;
+      out[0]=(-t3+2*t2-t)*.5;
+      out[1]=(3*t3-5*t2+2)*.5;
+      out[2]=(-3*t3+4*t2+t)*.5;
+      out[3]=(t3-t2)*.5;
+    }
+
+
+
+    function cubicAt(A,W,H,x,y,out,o,wx,wy,cols) {
+      const ix=Math.floor(x),iy=Math.floor(y);
+      cubicWeights(x-ix,wx);
+      cubicWeights(y-iy,wy);
+      for(let i=0;i<4;i++) cols[i]=Math.min(W-1,Math.max(0,ix-1+i))*4;
+      let red=0,green=0,blue=0,alpha=0;
+      for(let j=0;j<4;j++) {
+        const row=Math.min(H-1,Math.max(0,iy-1+j))*W*4;
+        for(let i=0;i<4;i++) {
+          const k=row+cols[i],weight=wy[j]*wx[i];
+          red+=weight*A[k];
+          green+=weight*A[k+1];
+          blue+=weight*A[k+2];
+          alpha+=weight*A[k+3];
+        }
+      }
+      out[o]=Math.round(red);
+      out[o+1]=Math.round(green);
+      out[o+2]=Math.round(blue);
+      out[o+3]=Math.round(alpha);
+    }
+
+    function renderGeometry(a,W,H,geometry) {
+      const {T,w,h,field} = geometry, c = new OffscreenCanvas(W,H);
+      const g = c.getContext('2d', {willReadFrequently:true});
+      const {point,bx,by} = ALIGN.edgeSampler(geometry,W,H);
+
+
+      if (!field) {
+        g.imageSmoothingEnabled = true;
+        g.imageSmoothingQuality = 'high';
+        g.setTransform(...ALIGN.canvasTransform(T,w,h,W,H));
+        g.drawImage(a,0,0);
+        g.resetTransform();
+        if (!bx && !by) return c;
+      }
+      const ac=field ? c : new OffscreenCanvas(W,H),ag=ac.getContext('2d',{willReadFrequently:true});
+      ag.drawImage(a,0,0);
+      const pixels=ag.getImageData(0,0,W,H).data;
+      if(ac!==c) ac.width=ac.height=1;
+      const wx=new Float64Array(4),wy=new Float64Array(4),cols=new Int32Array(4);
+      const p=new Float64Array(2);
+      const write=(x0,y0,width,rows)=>{
+        if (!width || !rows) return;
+        const im=g.createImageData(width,rows);
+        for (let y=y0,k=0;y<y0+rows;y++) for (let x=x0;x<x0+width;x++,k+=4){
+          point(x,y,p,0);
+          cubicAt(pixels,W,H,p[0],p[1],im.data,k,wx,wy,cols);
+        }
+        g.putImageData(im,x0,y0);
+      };
+      for(let y=0;y<H;) {
+        const whole=field||y<by||y>=H-by||2*bx>=W;
+        const rows=Math.min(128,H-y,whole?H:H-by-y);
+        if(whole) write(0,y,W,rows);
+        else { write(0,y,bx,rows);write(W-bx,y,bx,rows); }
+        y+=rows;
+      }
+      return c;
+    }
+    async function post(d) {
+      const tA = Date.now();
+      const a = await createImageBitmap(new Blob([d.bytes]), BMP_OPT);
+      const tB = Date.now();
+      const o = await createImageBitmap(new Blob([d.orig]), BMP_OPT);
+      let W = a.width, H = a.height;
+      let src = a, changed = false, align = null, calib = null, cal = null;
+      let bigA = null, people = null;
+      const samplePair = (image,width,height) => {
+        const k=Math.min(1,512/Math.max(width,height));
+        const w=Math.max(8,Math.round(width*k)),h=Math.max(8,Math.round(height*k));
+        const pixels=bmp=>{
+          const g=new OffscreenCanvas(w,h).getContext('2d',{willReadFrequently:true});
+          g.imageSmoothingQuality='high';
+          g.drawImage(bmp,0,0,w,h);
+          return g.getImageData(0,0,w,h).data;
+        };
+        return {sample:pixels(image),reference:pixels(o),ww:w,hh:h};
+      };
+      const t0 = Date.now();
+      const TT = { decode: tB - tA, decodeOrig: Date.now() - tB };
+      let geometry = d.saved?.geometry || null;
+      if (d.align && !d.saved) {
+
+        const k = Math.min(1, 2048 / Math.max(o.width, o.height));
+        const w = Math.max(16, Math.round(o.width * k)), h = Math.max(16, Math.round(o.height * k));
+        const px = (bmp) => {
+          const c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true });
+          g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+          g.drawImage(bmp, 0, 0, w, h);
+          return g.getImageData(0, 0, w, h).data;
+        };
+
+
+        bigA = new OffscreenCanvas(w, h);
+        const bg = bigA.getContext('2d', { willReadFrequently: true });
+        bg.imageSmoothingEnabled = true; bg.imageSmoothingQuality = 'high';
+        bg.drawImage(a, 0, 0, w, h);
+
+
+
+
+        const aPix = (() => {
+          const ac = new OffscreenCanvas(w, h), ag = ac.getContext('2d', { willReadFrequently: true });
+          ag.fillStyle = 'rgb(128,128,128)'; ag.fillRect(0, 0, w, h);
+          ag.imageSmoothingEnabled = true; ag.imageSmoothingQuality = 'high';
+          ag.drawImage(a, 0, 0, w, h);
+          return ag.getImageData(0, 0, w, h).data;
+        })();
+        const origPix=px(o), opts={
+          rgba: true, fullW: d.fullW || o.width, fullH: d.fullH || o.height, aiAspect: W / H, origAspect: o.width / o.height,
+          limits: {aspect:Number.isFinite(d.aspectLim)?d.aspectLim:.15}
+        };
+        let r=ALIGN.fit(origPix,aPix,w,h,opts);
+        if (!r.ok && d.forceAlign && !r.T) {
+          r=ALIGN.fit(origPix,aPix,w,h,{...opts,search:.145,force:true});
+        }
+        if (r.T && !r.noop && ((!r.ok && r.stats.extra<=24) ||
+            (r.ok && r.stats.similar<.57 && r.stats.struct<.42 && r.stats.extra>0.4))) {
+          const {sample,reference,ww,hh}=samplePair(bigA,W,H);
+          people=await skinMask(sample,reference,ww,hh,true);
+          if(people) r=ALIGN.subjectFit(r,origPix,aPix,w,h,{...opts,force:d.forceAlign},{...people,reference,sample});
+        }
+        if (!r.ok && d.forceAlign) r=ALIGN.relax(r,opts);
+        if (r.stats) r.stats.forced=!!d.forceAlign;
+        if (r.ok && !r.noop) {
+          geometry = {T:r.T, w, h, field:r.field};
+          if (!ALIGN.reviewGeometry(r,geometry,W,H,opts.fullW,opts.fullH)) {
+            geometry=null;
+            r.ok=false;
+            r.reason='限制边缘形变后匹配偏差没有改善，保留当前画面';
+          }
+        }
+        align = { ok: r.ok, noop: !!r.noop, reason: r.reason, stats: r.stats, ms: Date.now() - t0 };
+      }
+      if (geometry && d.align && !(d.saved && d.keep === 'calib')) {
+        src=renderGeometry(a,W,H,geometry);
+        changed=true;
+      }
+
+
+
+      const fw = Math.round(Number(d.fitW) || 0), fh = Math.round(Number(d.fitH) || 0);
+      if (fw > 32 && fh > 32 && fw <= W * 0.93 && fh <= H * 0.93) {
+        const tS = Date.now();
+        const sc = new OffscreenCanvas(fw, fh), sg = sc.getContext('2d', { willReadFrequently: true });
+        sg.imageSmoothingEnabled = true; sg.imageSmoothingQuality = 'high';
+        sg.drawImage(src, 0, 0, fw, fh);
+        TT.down = Date.now() - tS; TT.from = [W, H];
+        W = fw; H = fh; src = sc; changed = true;
+      }
+      if (d.saved?.calib && d.keep === 'calib') {
+        cal = d.saved.calib;
+        changed = true;
+      } else if (d.calib) {
+        const t1 = Date.now();
+
+
+        const keepA = (bigA && !(align && align.ok && !align.noop)) ? bigA : null;
+        const {sample,reference,ww,hh}=samplePair(keepA || src,W,H);
+        const subject=!!align?.stats?.subject || d.subject;
+        const job=(!align || align.ok || d.forceCalib) ? skinMask(sample,reference,ww,hh,true) : null;
+        const limits=d.forceCalib ? {minInlier:.15,maxResidual:8,maxCorr:24} : {};
+        let m = AUTOCAL.fit(sample, reference, ww, hh, { rgba: true,...limits });
+        const regions=await job, skinJob=regions?.skin || (ArrayBuffer.isView(regions)?regions:null);
+        if(subject || d.forceCalib && m.stats.inlierFrac<.52 || !m.ok && (align?.ok || d.aligned)){
+          const fg=AUTOCAL.fitPerson(sample,reference,ww,hh,regions,d.forceCalib);
+          if(fg) m=fg;
+          else if(subject && !d.forceCalib) {
+            m.ok=false;
+            m.reason='人物样本不足，已保留新背景的颜色';
+          }
+        }
+        m.stats.forced=!!d.forceCalib;
+        if (m.ok && !m.region && (!align || align.ok)) {
+          m.local = AUTOCAL.fitLocalChroma(sample, reference, ww, hh, m);
+          AUTOCAL.checkChroma(sample, reference, ww, hh, m, await skinJob);
+          m.stats.localCells = m.local ? m.local.active : 0;
+        } else if (!m.ok && (align?.ok || d.aligned || d.forceCalib) && m.stats.inlierFrac>=.3 && m.stats.corrMag<=15 && m.stats.afterMed>4) {
+          const skin = AUTOCAL.fitSkin(sample,reference,ww,hh,await skinJob,null);
+          if (skin) {
+            m.M=[[1,0,0,0],[0,1,0,0],[0,0,1,0]];
+            m.lut.fill(0);
+            m.stats.skinOnly = true;
+            m.ok = true;
+            m.field = skin;
+            m.stats.skin = skin.stats;
+          }
+        }
+        calib = { ok: m.ok, reason: m.reason, stats: m.stats, ms: Date.now() - t1 };
+        if (m.ok) { cal = m; changed = true; }
+      }
+      if (d.keep === 'calib' && cal && geometry) {
+
+
+        cal.backMap = ALIGN.canvasTransform(geometry.T, geometry.w, geometry.h, 1, 1);
+        src = a;
+        if (a.width !== W || a.height !== H) {
+          src = new OffscreenCanvas(W,H);
+          const context = src.getContext('2d',{willReadFrequently:true});
+          context.imageSmoothingQuality = 'high';
+          context.drawImage(a,0,0,W,H);
+        }
+      }
+      o.close();
+      TT.pre = Date.now() - t0;
+      if(d.analyzeOnly){
+        const transform=geometry&&d.align&&d.keep!=='calib'?geometry:null;
+        const color=cal?{M:cal.M,lut:cal.lut,local:cal.local,field:cal.field,region:cal.region,backMap:cal.backMap}:null;
+        const recipe=!d.keep && d.saveRecipe && (transform || (d.combined && color)) ?
+          {geometry:transform||d.baseGeometry,calib:color}:undefined;
+        a.close();
+        self.postMessage({id:d.id,changed:!!(transform||color),align,calib,geometry:transform,cal:color,
+          recipe,aligned:!!transform,calibrated:!!color,ext:'png',t:TT});
+        return;
+      }
+      let tX = Date.now();
+
+
+      const pvOf = async (bmp, w0, h0) => {
+        const one = async (target, q) => {
+          const w = Math.max(1, Math.min(target, w0));
+          const h = Math.max(1, Math.round(h0 * (w / w0)));
+          const cv = new OffscreenCanvas(w, h), gg = cv.getContext('2d');
+          gg.imageSmoothingEnabled = true; gg.imageSmoothingQuality = 'high';
+          gg.drawImage(bmp, 0, 0, w, h);
+          const bl = await cv.convertToBlob({ type: 'image/jpeg', quality: q });
+          return new Uint8Array(await bl.arrayBuffer());
+        };
+        return { thumb: await one(256, 0.82), mid: await one(1600, 0.85) };
+      };
+      if (!changed) {
+        const pv = await pvOf(a, W, H);
+        TT.prev = Date.now() - tX;
+        a.close();
+        self.postMessage({ id: d.id, changed: false, align, calib, thumb: pv.thumb, mid: pv.mid, t: TT }, [pv.thumb.buffer, pv.mid.buffer]);
+        return;
+      }
+      let c = src;
+      if (c === a) {
+        c = new OffscreenCanvas(W, H);
+        c.getContext('2d', { willReadFrequently: true }).drawImage(a, 0, 0);
+      }
+      a.close();
+      TT.copy = Date.now() - tX;
+      tX = Date.now();
+      const g = c.getContext('2d', { willReadFrequently: true });
+
+      const alpha = await applyStrips(g,W,H,cal,d.strength ?? 1);
+      TT.strip = Date.now() - tX;
+
+
+
+
+
+
+      let box = null;
+      if (alpha) {
+        const k2 = Math.min(1, 1024 / Math.max(W, H));
+        const bw = Math.max(2, Math.round(W * k2)), bh = Math.max(2, Math.round(H * k2));
+        const bc = new OffscreenCanvas(bw, bh), bgc = bc.getContext('2d', { willReadFrequently: true });
+        bgc.imageSmoothingEnabled = true; bgc.imageSmoothingQuality = 'high';
+        bgc.drawImage(c, 0, 0, bw, bh);
+        const bp = bgc.getImageData(0, 0, bw, bh).data;
+        let bx0 = bw, by0 = bh, bx1 = -1, by1 = -1;
+        for (let Y = 0; Y < bh; Y++) {
+          const row = Y * bw * 4;
+          for (let X = 0; X < bw; X++) {
+            if (bp[row + X * 4 + 3] > 8) {
+              if (X < bx0) bx0 = X;
+              if (X > bx1) bx1 = X;
+              if (Y < by0) by0 = Y;
+              if (Y > by1) by1 = Y;
+            }
+          }
+        }
+        if (bx1 >= bx0 && by1 >= by0) {
+          const nx0 = bx0 / bw, ny0 = by0 / bh, nx1 = (bx1 + 1) / bw, ny1 = (by1 + 1) / bh;
+
+          if (!(nx0 <= 0.005 && ny0 <= 0.005 && nx1 >= 0.995 && ny1 >= 0.995)) box = [nx0, ny0, nx1, ny1];
+        }
+      }
+      tX = Date.now();
+      const pv = await pvOf(c, W, H);
+      TT.prev = Date.now() - tX;
+      tX = Date.now();
+      const type = alpha || d.to === 'png' ? 'image/png' : 'image/jpeg';
+      const out = await c.convertToBlob({ type, quality: d.quality || 0.95 });
+      const ab = await out.arrayBuffer();
+      TT.encode = Date.now() - tX;
+      let recipe;
+      if (!d.keep && d.saveRecipe && (geometry || (d.combined && cal))) {
+        recipe = {geometry:geometry || d.baseGeometry};
+        if (cal) recipe.calib = {M:cal.M,lut:cal.lut,local:cal.local,field:cal.field,region:cal.region};
+      }
+      self.postMessage({ id: d.id, changed: true, aligned: !!geometry && d.keep !== 'calib', calibrated: !!cal, recipe,
+        bytes: new Uint8Array(ab), ext: type === 'image/png' ? 'png' : 'jpg', w: W, h: H, align, calib, box,
+        thumb: pv.thumb, mid: pv.mid, t: TT }, [ab, pv.thumb.buffer, pv.mid.buffer]);
+    }
+
+    async function flatten(d) {
+      const a = await createImageBitmap(new Blob([d.bytes]), BMP_OPT);
+      const o = await createImageBitmap(new Blob([d.orig]), BMP_OPT);
+      const c = new OffscreenCanvas(d.w, d.h), g = c.getContext('2d');
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(o, 0, 0, d.w, d.h);
+      g.drawImage(a, 0, 0, d.w, d.h);
+      a.close(); o.close();
+      const out = await c.convertToBlob({ type: 'image/jpeg', quality: d.quality || 0.95 });
+      const ab = await out.arrayBuffer();
+      self.postMessage({ id: d.id, bytes: new Uint8Array(ab), w: d.w, h: d.h }, [ab]);
+    }
+
+
+
+
+
+
+
+
+    function mirrorPad(bmp, W, H, P) {
+      const e = new OffscreenCanvas(W + 2 * P, H + 2 * P), g = e.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      g.drawImage(bmp, P, P);
+
+      const part = (sx, sy, sw, sh, fx, fy, tx, ty) => { g.setTransform(fx, 0, 0, fy, tx, ty); g.drawImage(bmp, sx, sy, sw, sh, sx, sy, sw, sh); };
+      const R = P + 2 * W, B = P + 2 * H;
+      part(0, 0, P, H, -1, 1, P, P);
+      part(W - P, 0, P, H, -1, 1, R, P);
+      part(0, 0, W, P, 1, -1, P, P);
+      part(0, H - P, W, P, 1, -1, P, B);
+      part(0, 0, P, P, -1, -1, P, P);
+      part(W - P, 0, P, P, -1, -1, R, P);
+      part(0, H - P, P, P, -1, -1, P, B);
+      part(W - P, H - P, P, P, -1, -1, R, B);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      return e;
+    }
+
+    async function bleed(d) {
+      const a = await createImageBitmap(new Blob([d.bytes]), BMP_OPT);
+      const W = a.width, H = a.height, kx = d.selW / W, ky = d.selH / H;
+      const pick = (k, E) => {
+        if (E > 0) return Math.max(2, Math.round(E / k));
+        const p0 = Math.max(2, Math.ceil(3 / k));
+        let best = p0, be = 9;
+        for (let p = p0; p <= p0 + 6; p++) { const fr = Math.abs(p * k - Math.round(p * k)); if (fr < be - 1e-9) { be = fr; best = p; } }
+        return best;
+      };
+      const s = d.sides || {}, Px = pick(kx, d.E && d.E.x), Py = pick(ky, d.E && d.E.y);
+      const pl = s.l ? Px : 0, pr = s.r ? Px : 0, pt = s.t ? Py : 0, pb = s.b ? Py : 0, P = Math.min(W, H, Math.max(Px, Py));
+      const c = new OffscreenCanvas(W + pl + pr, H + pt + pb), g = c.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      g.drawImage(mirrorPad(a, W, H, P), pl - P, pt - P);
+      a.close();
+      const out = await c.convertToBlob({ type: d.png ? 'image/png' : 'image/jpeg', quality: d.quality || 0.97 });
+      const ab = await out.arrayBuffer();
+      self.postMessage({ id: d.id, bytes: new Uint8Array(ab), w: W, h: H, pad: { l: pl, t: pt, r: pr, b: pb }, kx, ky }, [ab]);
+    }
+    self.onmessage = async (e) => {
+      const k = e.data && e.data.kind;
+      if (k === 'post' || k === 'flatten' || k === 'bleed') {
+        try { await (k === 'post' ? post : k === 'bleed' ? bleed : flatten)(e.data); } catch (err) { self.postMessage({ id: e.data.id, error: String((err && err.message) || err) }); }
+        return;
+      }
+      const { id, bytes, to, quality, checkAlpha } = e.data;
+      try {
+        const bmp = await createImageBitmap(new Blob([bytes]), BMP_OPT);
+        const w = bmp.width, h = bmp.height;
+        const c = new OffscreenCanvas(w, h);
+        const g = c.getContext('2d', { willReadFrequently: !!checkAlpha });
+        g.drawImage(bmp, 0, 0);
+        bmp.close();
+        if (checkAlpha) {
+
+          const band = 256;
+          for (let y = 0; y < h; y += band) {
+            const d = g.getImageData(0, y, w, Math.min(band, h - y)).data;
+            for (let i = 3; i < d.length; i += 4) if (d[i] < 255) { self.postMessage({ id, keep: 'alpha' }); return; }
+          }
+        }
+        const type = to === 'webp' ? 'image/webp' : to === 'png' ? 'image/png' : 'image/jpeg';
+        let out = await c.convertToBlob({ type, quality: quality || 0.95 });
+        if (to === 'webp' && out.size > e.data.maxBytes) {
+          out = await c.convertToBlob({ type, quality: 0.95 });
+        }
+        if (out.type !== type) throw new Error('当前编码器无法生成 ' + type);
+        const ab = await out.arrayBuffer();
+        self.postMessage({ id, bytes: new Uint8Array(ab), w, h }, [ab]);
+      } catch (err) {
+        self.postMessage({ id, error: String((err && err.message) || err) });
+      }
+    };
+  }
+  const SRC = '(' + workerMain.toString() + ')((' + self.ORANGE_AUTOCAL_FACTORY.toString() + ')(), ('
+    + self.ORANGE_AUTOALIGN_FACTORY.toString() + ')(), ' + self.ORANGE_AUTOCAL_FACTORY.toString() + ');';
+  const url = URL.createObjectURL(new Blob([SRC], { type: 'text/javascript' }));
+
+  const workers = [];
+  function allocate() {
+    let w = workers.find(worker => !worker.pending);
+    if (!w && workers.length < 4) {
+      w = new Worker(url);
+      w.pending = 0;
+      w.onmessage = receive;
+      workers.push(w);
+    }
+    return w || workers.reduce((a,b)=>a.pending<=b.pending?a:b);
+  }
+  async function receive(e) {
+    if (e.data?.kind === 'skin-mask') {
+      const port=e.ports[0];
+      let mask;
+      try { mask = await window.orange.imgSkinMask(e.data); } catch {}
+      port.postMessage(mask || null);
+      port.close();
+      return;
+    }
+    e.currentTarget.pending--;
+    try { window.orange.imgJobDone(e.data); } catch (err) {}
+  };
+
+  async function videoFrame(job) {
+    const v = document.createElement('video');
+    v.muted = true; v.preload = 'auto';
+    await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('视频解不开')); v.src = job.url; });
+    const t = Math.max(0, Math.min(Number(job.t) || 0, Math.max(0, v.duration - 0.05)));
+    if (Math.abs(v.currentTime - t) > 0.001) await new Promise((res) => { v.onseeked = res; v.currentTime = t; });
+    const c = new OffscreenCanvas(v.videoWidth, v.videoHeight);
+    c.getContext('2d').drawImage(v, 0, 0);
+    const blob = await c.convertToBlob({ type: 'image/jpeg', quality: 0.95 });
+    const out = { id: job.id, bytes: new Uint8Array(await blob.arrayBuffer()), w: v.videoWidth, h: v.videoHeight, dur: v.duration };
+    v.removeAttribute('src'); v.load();
+    return out;
+  }
+  window.orange.onImgJob((job) => {
+    if (job && job.kind === 'vframe') {
+      videoFrame(job).then((d) => window.orange.imgJobDone(d), (err) => window.orange.imgJobDone({ id: job.id, error: String((err && err.message) || err) }));
+      return;
+    }
+    const w = allocate();
+    w.pending++;
+
+    try { w.postMessage(job, [...new Set([job.bytes, job.orig].filter(Boolean).map((b) => b.buffer))]); }
+    catch (err) { w.pending--; window.orange.imgJobDone({ id: job.id, error: String((err && err.message) || err) }); }
+  });
+  window.orange.imgJobDone({ id: 0, ready: true });
+</script>
+</body>
+</html>

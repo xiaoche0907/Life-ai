@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>截屏</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; cursor: crosshair; user-select: none; }
+  #bg { position: fixed; inset: 0; width: 100%; height: 100%; display: block; -webkit-user-drag: none; pointer-events: none; }
+  #dim { position: fixed; inset: 0; pointer-events: none; }
+  #box { position: fixed; display: none; box-sizing: border-box; border: 1px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55); pointer-events: none; }
+  #size { position: fixed; display: none; padding: 3px 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.72); color: #fff; font: 12px/1.3 "Segoe UI", "Microsoft YaHei", sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
+  #tip { position: fixed; left: 50%; top: 22px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.72); color: #fff; font: 13px/1.3 "Segoe UI", "Microsoft YaHei", sans-serif; pointer-events: none; white-space: nowrap; }
+</style>
+</head>
+<body>
+<img id="bg" alt="">
+<canvas id="dim"></canvas>
+<div id="box"></div>
+<div id="size"></div>
+<div id="tip">按住拖一个框 · 松手贴进 PS · Esc 或右键取消</div>
+<script>
+(function () {
+  const q = new URLSearchParams(location.search), src = q.get('img') || '';
+  const bg = document.getElementById('bg'), dim = document.getElementById('dim'), box = document.getElementById('box'), size = document.getElementById('size'), tip = document.getElementById('tip');
+  bg.src = 'file:///' + src.replace(/\\/g, '/').split('/').map(encodeURIComponent).join('/').replace(/^([A-Za-z])%3A/, '$1:');
+  const g = dim.getContext('2d');
+  let W = 0, H = 0, from = null, cur = null, sent = false;
+  const rectOf = () => { if (!from || !cur) return null; const x = Math.min(from.x, cur.x), y = Math.min(from.y, cur.y); return { x, y, w: Math.abs(cur.x - from.x), h: Math.abs(cur.y - from.y) }; };
+  function paint() {
+    W = window.innerWidth; H = window.innerHeight;
+    if (dim.width !== W || dim.height !== H) { dim.width = W; dim.height = H; }
+    g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(0, 0, W, H);
+    const r = rectOf();
+    if (!r || r.w < 1 || r.h < 1) { box.style.display = 'none'; size.style.display = 'none'; return; }
+    g.clearRect(r.x, r.y, r.w, r.h);
+    box.style.display = 'block'; box.style.left = r.x + 'px'; box.style.top = r.y + 'px'; box.style.width = r.w + 'px'; box.style.height = r.h + 'px';
+    const k = bg.naturalWidth && W ? bg.naturalWidth / W : (window.devicePixelRatio || 1);
+    size.textContent = Math.round(r.w * k) + ' × ' + Math.round(r.h * k);
+    size.style.display = 'block';
+    const sy = r.y + r.h + 8 + 24 > H ? r.y - 30 : r.y + r.h + 8;
+    size.style.left = Math.max(4, Math.min(W - 110, r.x)) + 'px'; size.style.top = Math.max(4, sy) + 'px';
+  }
+  const done = (r) => { if (sent) return; sent = true; try { window.orange.shotDone(r); } catch (e) {} };
+  window.addEventListener('resize', paint);
+  window.addEventListener('contextmenu', (e) => { e.preventDefault(); done(null); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') done(null); });
+  window.addEventListener('mousedown', (e) => { if (e.button !== 0) return; from = { x: e.clientX, y: e.clientY }; cur = from; tip.style.display = 'none'; paint(); });
+  window.addEventListener('mousemove', (e) => { if (!from) return; cur = { x: Math.max(0, Math.min(W, e.clientX)), y: Math.max(0, Math.min(H, e.clientY)) }; paint(); });
+  window.addEventListener('mouseup', (e) => {
+    if (e.button !== 0 || !from) return;
+    cur = { x: Math.max(0, Math.min(W, e.clientX)), y: Math.max(0, Math.min(H, e.clientY)) };
+    const r = rectOf(); from = null;
+    if (!r || r.w < 6 || r.h < 6) { cur = null; tip.style.display = ''; paint(); return; }
+    done({ x: r.x / W, y: r.y / H, w: r.w / W, h: r.h / H });
+  });
+  paint();
+})();
+</script>
+</body>
+</html>

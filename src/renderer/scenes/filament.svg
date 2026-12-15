@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="color" x1="0" x2="1" y2=".12">
+   <stop stop-color="#3271fc"/><stop offset=".23" stop-color="#3eafff"/>
+   <stop offset=".46" stop-color="#04b2c9"/><stop offset=".64" stop-color="#91fff7"/>
+   <stop offset=".79" stop-color="#2afad0"/><stop offset="1" stop-color="#0c9376"/>
+  </linearGradient>
+  <linearGradient id="veil" x1=".3" x2=".7" y1="1" y2="0">
+   <stop stop-color="#1367d7" stop-opacity=".16"/><stop offset=".5" stop-color="#00d9d2" stop-opacity=".36"/>
+   <stop offset="1" stop-color="#49ffd5" stop-opacity=".02"/>
+  </linearGradient>
+ </defs>
+ <path d="M-20 240C116 26 176 275 288 190S344 30 500 88L500 202C362 266 352 46 213 162S77 197-20 110Z" fill="url(#veil)"/>
+ <g fill="none" stroke="url(#color)">
+  <path stroke-opacity="0.88" stroke-width="2.4" d="M-20 240C116 26 176 275 288 190S344 30 500 88"/>
+  <path stroke-opacity="0.80" stroke-width="1" d="M-20 235C115 34 174 273 285 189S344 30 500 93"/>
+  <path stroke-opacity="0.72" stroke-width="1" d="M-20 230C113 41 173 271 282 188S345 30 500 97"/>
+  <path stroke-opacity="0.65" stroke-width="1" d="M-20 224C112 49 171 269 279 187S345 31 500 102"/>
+  <path stroke-opacity="0.59" stroke-width="1" d="M-20 219C110 56 169 267 276 186S346 31 500 106"/>
+  <path stroke-opacity="0.53" stroke-width="1" d="M-20 214C109 64 168 266 273 184S346 32 500 111"/>
+  <path stroke-opacity="0.48" stroke-width="1.6" d="M-20 209C108 71 166 264 270 183S346 33 500 115"/>
+  <path stroke-opacity="0.43" stroke-width="1" d="M-20 204C106 79 164 262 267 182S347 34 500 120"/>
+  <path stroke-opacity="0.39" stroke-width="1" d="M-20 198C105 86 163 260 264 181S347 35 500 124"/>
+  <path stroke-opacity="0.36" stroke-width="1" d="M-20 193C103 94 161 258 261 180S348 37 500 129"/>
+  <path stroke-opacity="0.33" stroke-width="1" d="M-20 188C102 101 159 256 258 179S348 38 500 134"/>
+  <path stroke-opacity="0.31" stroke-width="1" d="M-20 183C101 109 158 254 255 178S348 40 500 138"/>
+  <path stroke-opacity="0.30" stroke-width="1.6" d="M-20 178C99 116 156 252 252 177S349 42 500 143"/>
+  <path stroke-opacity="0.30" stroke-width="1" d="M-20 172C98 124 154 251 249 175S349 44 500 147"/>
+  <path stroke-opacity="0.31" stroke-width="1" d="M-20 167C96 131 152 249 246 174S350 46 500 152"/>
+  <path stroke-opacity="0.33" stroke-width="1" d="M-20 162C95 139 151 247 243 173S350 49 500 156"/>
+  <path stroke-opacity="0.36" stroke-width="1" d="M-20 157C94 146 149 245 240 172S350 51 500 161"/>
+  <path stroke-opacity="0.39" stroke-width="1" d="M-20 152C92 154 147 243 237 171S351 54 500 166"/>
+  <path stroke-opacity="0.43" stroke-width="1.6" d="M-20 146C91 161 146 241 234 170S351 57 500 170"/>
+  <path stroke-opacity="0.48" stroke-width="1" d="M-20 141C89 169 144 239 231 169S352 60 500 175"/>
+  <path stroke-opacity="0.53" stroke-width="1" d="M-20 136C88 176 142 237 228 168S352 63 500 179"/>
+  <path stroke-opacity="0.59" stroke-width="1" d="M-20 131C87 184 141 236 225 166S352 67 500 184"/>
+  <path stroke-opacity="0.65" stroke-width="1" d="M-20 126C85 191 139 234 222 165S353 70 500 188"/>
+  <path stroke-opacity="0.72" stroke-width="1" d="M-20 120C84 199 137 232 219 164S353 74 500 193"/>
+  <path stroke-opacity="0.80" stroke-width="1.6" d="M-20 115C82 206 136 230 216 163S354 78 500 197"/>
+  <path stroke-opacity="0.88" stroke-width="1.9" d="M-20 110C81 214 134 228 213 162S354 82 500 202"/>
+ </g>
+ <path fill="none" stroke="#a9fff8" stroke-opacity=".74" stroke-width="1.2" d="M-16 70C103 211 155 198 214 138S353 69 500 201"/>
+</svg>

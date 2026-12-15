@@ -1,0 +1,23 @@
+{
+  "vendor/live2d/FFmpeg-GPLv3.txt": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+  "vendor/live2d/ffmpeg.exe": "c8abc49e7be62dde8e12972af373959e0076a7b8dc8040eb45978e0608f8781e",
+  "vendor/libraw/libraw.mjs": "6a5e8fb8c3920492e4c2d826e178ea105e082ec4031dd9773ea7298d763d9ca3",
+  "vendor/libraw/libraw.wasm": "8947f7e668e488461c3e9defe7007583aa8477b4886aa603b36b407f2f0846ff",
+  "vendor/libraw/第三方开源组件声明.txt": "f1fac71c4f306c8c013d84ab033c5c494d964d0cd02e4e303fadc20edd6ca0d0",
+  "vendor/rife/LICENSE-rife-ncnn-vulkan.txt": "de18cbedb0c3b0d1eeb9ccac3988cdf69c21fa89039cd97dd8846cb68f661f81",
+  "vendor/rife/rife-ncnn-vulkan.exe": "ddee627a5342e6ac4456625921b8d5ff52c2b459102c1c220106623ae358725a",
+  "vendor/rife/vcomp140.dll": "54fe6b087528b33c2969143d811eb62f1bd49071d37de9db0745fc079764d698",
+  "vendor/rife/第三方开源组件声明.txt": "e89c7ef076effd72c097c33aea660bde6824b7bb913a94b77f40ca0ac13763f6",
+  "vendor/rife/rife-v4.6/flownet.bin": "f334ed2260149ce0188a6dcf049844e8b0cdd912e01cbcfb63553157d2508958",
+  "vendor/rife/rife-v4.6/flownet.param": "28df14d57a225725ee5386f52eba422488450d37c9f40800ed4f62e8ba846692",
+  "vendor/split-models/birefnet_lite.onnx": "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333",
+  "vendor/split-models/depth_anything_v2_small.onnx": "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c",
+  "vendor/split-models/face_detect_short.onnx": "38f54d07e1e9db5bbf50ffe9e642e0b7b28d3b1151fa50e438f0b647b6f3f353",
+  "vendor/split-models/face_mesh_468.onnx": "a0d3c158b427fcf61fe90ca2b3acae568d81c0dee95242893899722bcd76c3ce",
+  "vendor/split-models/pose_landmark_full.onnx": "6764a72438ec24b80cf77c2cf52e59acde4e79ef568058ee23bd16d487896128",
+  "vendor/split-models/sam_point_decoder.onnx": "09916835fddd0a3e18678263f49a7a9c2a37b40192bd25408f0ee01523382a01",
+  "vendor/split-models/sam_prompt_encoder_mask_decoder.onnx": "5eaa1cbabeec323d898d831ba7c7b3168c8a7f1b584861e7d0d4dd9852a47e01",
+  "vendor/split-models/sam_vision_encoder.onnx": "59163a95e23cbc13147dc583bfef52a8ec7c950fdac5e8fdfe493b8e9424a6e9",
+  "vendor/split-models/selfie_multiclass_256.onnx": "25af92b8773fe5b19743f59d4345d1df7747543f610a2b12374c18b693918540",
+  "vendor/split-models/第三方开源组件声明.txt": "1176c2e038e2f1535d415432f5de63661962494a98657404689938443dca52ab"
+}

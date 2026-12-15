@@ -1,0 +1,4 @@
+LIBRARY mouse-activation.dll
+
+EXPORTS
+InstallCardInput

@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<style>
+
+
+
+
+
+
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; cursor: default; }
+  :root { --tw-accent: #ff9f0a; --tw-accent-dim: color-mix(in srgb, var(--tw-accent) 45%, transparent); }
+  body.blindmode [data-note] { display: none !important; }
+  #panel {
+    position: absolute; inset: 12px;
+    border-radius: 14px; overflow: hidden;
+    background: rgba(16, 16, 18, 0.96);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+  body.busy #cv { cursor: progress; }
+
+  #cv.antiflip, .th.antiflip { scale: 1 -1; }
+
+  #frame { position: absolute; pointer-events: none; border-radius: 14px; }
+  #frame.waiting { animation: twWait 900ms ease-in-out infinite; }
+  #frame.lit { animation: twLit 560ms ease-out 1; }
+  @keyframes twWait {
+    0%, 100% { box-shadow: inset 0 0 0 2px var(--tw-accent-dim); }
+    50% { box-shadow: inset 0 0 0 3px var(--tw-accent), inset 0 0 24px 4px var(--tw-accent-dim); }
+  }
+  @keyframes twLit {
+    0% { box-shadow: inset 0 0 0 3px var(--tw-accent); }
+    35% { box-shadow: inset 0 0 0 4px rgba(255,255,255,.95), inset 0 0 0 8px var(--tw-accent), inset 0 0 40px 10px var(--tw-accent); }
+    100% { box-shadow: inset 0 0 0 0 rgba(255,255,255,0); }
+  }
+  .chip {
+    position: absolute; padding: 3px 8px; border-radius: 6px;
+    background: rgba(0, 0, 0, 0.55); color: rgba(255,255,255,.92); font-size: 11px;
+    pointer-events: none; white-space: nowrap; transition: opacity 200ms;
+  }
+  #state { top: 10px; left: 10px; }
+  #state.err { color: #ff8a80; }
+  #state.hide { opacity: 0; }
+  #tip { top: 10px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 80px); overflow: hidden; text-overflow: ellipsis; opacity: 0; }
+  #tip.show { opacity: 1; }
+  #tip.ok { color: #7CFF9B; }
+  #tip.err { color: #ff8a80; }
+  #x {
+    position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.5); color: rgba(255,255,255,.88); font-size: 11px; cursor: pointer;
+    opacity: 0; transition: opacity 150ms;
+  }
+  #panel:hover #x { opacity: 1; }
+  #x:hover { background: rgba(0, 0, 0, 0.8); color: #fff; }
+
+
+  #scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 70px; pointer-events: none; background: linear-gradient(to top, rgba(0,0,0,.42), rgba(0,0,0,0)); }
+  body.multi #scrim { height: 130px; }
+  #ctl { position: absolute; left: 12px; right: 12px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+
+  #thumbs { position: relative; height: 52px; overflow: hidden; pointer-events: auto; display: none; }
+  body.multi #thumbs { display: block; }
+  #strip { position: absolute; inset: 0; }
+  .th {
+    position: absolute; left: 50%; top: 4px; margin-left: -22px;
+    height: 44px; width: 44px; border-radius: 8px; background-size: cover; background-position: center; cursor: pointer;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.55), 0 1px 4px rgba(0,0,0,.45);
+    transition: opacity 200ms, transform 200ms;
+  }
+  .th.cur { box-shadow: 0 0 0 2px var(--tw-accent), 0 2px 6px rgba(0,0,0,.5); }
+  body.busy .th { cursor: progress; }
+  #row { height: 30px; display: flex; flex-direction: row; align-items: center; gap: 10px; }
+  .lab, #pct { color: rgba(255,255,255,.92); text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  .lab { font-size: 10px; opacity: .75; }
+
+  #pct {
+    min-width: 44px; text-align: right;
+    font-family: "Bahnschrift Condensed", "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif;
+    font-size: 22px; font-weight: 600; line-height: 1; letter-spacing: 0.2px;
+    transform: scaleY(1.2); transform-origin: right center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #hit { position: relative; flex: 1; height: 24px; display: flex; align-items: center; cursor: pointer; pointer-events: auto; }
+  #track {
+    position: relative; width: 100%; height: 6px; border-radius: 3px;
+    background: rgba(0,0,0,.32); box-shadow: inset 0 0 0 1px rgba(255,255,255,.28);
+    transition: height 120ms, border-radius 120ms;
+  }
+  #fill {
+    position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--tw-accent) 65%, #fff), var(--tw-accent));
+  }
+  #hit:hover #track, body.dragging #track { height: 9px; border-radius: 5px; }
+  body.dragging, body.dragging * { cursor: grabbing !important; }
+</style>
+<script src="popup-resz.js"></script>
+<script src="anti-view.js"></script>
+</head>
+<body>
+<div id="panel">
+  <canvas id="cv"></canvas>
+  <div id="frame"></div>
+  <div id="scrim"></div>
+  <div id="ctl">
+    <div id="thumbs"><div id="strip"></div></div>
+    <div id="row">
+      <span class="lab" data-note>原图</span>
+      <div id="hit"><div id="track"><div id="fill"></div></div></div>
+      <span class="lab" data-note>AI</span>
+      <span id="pct">100%</span>
+    </div>
+  </div>
+  <div class="chip" id="state">准备中…</div>
+  <div class="chip" id="tip"></div>
+  <div id="x">✕</div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), g = cv.getContext('2d');
+  const log = (m) => { try { window.orange.glassLog('[tween] ' + m); } catch (e) {} };
+  let items = [], cur = null, pct = 100, frames = null, ready = false, busy = false, blind = false;
+  let drawRect = null, tipTimer = null, stateTimer = null;
+
+  function setTitles() {
+    const t = (el, s) => { if (blind) el.removeAttribute('title'); else el.title = s; };
+    t(cv, '滚轮或拖动底部滑杆调强度 · 点图贴回 PS · 右键关闭');
+    t($('hit'), '拖动或点一下：0% 原图 → 100% AI 结果');
+    t($('x'), '关闭');
+  }
+
+
+  const cache = new Map();
+  function load(url) {
+    if (!url) return Promise.resolve(null);
+    if (cache.has(url)) { const v = cache.get(url); cache.delete(url); cache.set(url, v); return v; }
+    const p = new Promise((res) => {
+      const im = new Image();
+      im.onload = () => { (im.decode ? im.decode() : Promise.resolve()).then(() => res(im), () => res(im)); };
+      im.onerror = () => res(null);
+      im.src = url;
+    });
+    cache.set(url, p);
+    while (cache.size > 10) cache.delete(cache.keys().next().value);
+    return p;
+  }
+  const urlNow = () => (ready && frames ? frames[pct / 5] : (cur && cur.full));
+
+
+  let drawSeq = 0;
+  async function draw() {
+    const my = ++drawSeq;
+    const im = await load(urlNow());
+    if (my !== drawSeq || !im) return;
+    const r = $('panel').getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const s = Math.min(W / im.naturalWidth, H / im.naturalHeight);
+    const w = im.naturalWidth * s, h = im.naturalHeight * s, x = (W - w) / 2, y = (H - h) / 2;
+    g.clearRect(0, 0, W, H);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(im, x, y, w, h);
+
+    if (isHue(cur)) { try { const id = g.getImageData(0, 0, W, H); window.AntiView.hueData(id.data); g.putImageData(id, 0, 0); } catch (e) {} }
+    drawRect = { x: x / dpr, y: y / dpr, w: w / dpr, h: h / dpr };
+    const f = $('frame');
+    f.style.left = drawRect.x + 'px'; f.style.top = drawRect.y + 'px'; f.style.width = drawRect.w + 'px'; f.style.height = drawRect.h + 'px';
+
+    if (ready && frames) [pct - 10, pct - 5, pct + 5, pct + 10].forEach((v) => { if (v >= 0 && v <= 100) load(frames[v / 5]); });
+  }
+  function showPct() {
+    $('pct').textContent = pct + '%';
+    $('fill').style.width = pct + '%';
+  }
+  function setPct(v) {
+    v = Math.max(0, Math.min(100, v));
+    if (v === pct) return;
+    pct = v;
+    showPct();
+    draw();
+  }
+  function setState(text, err) {
+    const s = $('state');
+    clearTimeout(stateTimer);
+    s.textContent = text;
+    s.classList.toggle('err', !!err);
+    s.classList.remove('hide');
+  }
+  function tip(text, kind, ms) {
+    const t = $('tip');
+    clearTimeout(tipTimer);
+    t.textContent = text;
+    t.className = 'chip show' + (kind ? ' ' + kind : '');
+    if (ms) tipTimer = setTimeout(() => { t.className = 'chip'; }, ms);
+  }
+
+  const TH = 44, TH_GAP = 10;
+  const curIdx = () => items.findIndex((x) => cur && x.id === cur.id);
+  function renderThumbs() {
+    const strip = $('strip');
+    strip.innerHTML = '';
+    const multi = items.length > 1;
+    document.body.classList.toggle('multi', multi);
+    if (!multi) return;
+    items.forEach((it) => {
+      const d = document.createElement('div');
+      d.className = 'th';
+      d.dataset.id = it.id;
+      if (isHue(it)) window.AntiView.hueUrl(it.thumb).then((u) => { d.style.backgroundImage = 'url("' + u + '")'; }, () => { d.style.backgroundImage = 'url("' + it.thumb + '")'; });
+      else d.style.backgroundImage = 'url("' + it.thumb + '")';
+      antiView(d, it);
+      strip.appendChild(d);
+    });
+    layoutThumbs();
+  }
+  function layoutThumbs() {
+    const n = items.length;
+    if (n < 2) return;
+    const i0 = curIdx();
+    [...$('strip').children].forEach((d, i) => {
+
+      let k = ((i - i0) % n + n) % n;
+      if (k > n / 2) k -= n;
+      const dist = Math.abs(k);
+
+      if (d._k !== undefined && Math.abs(k - d._k) > 1) { d.style.transition = 'none'; void d.offsetWidth; }
+      d._k = k;
+      d.style.transform = 'translateX(' + (k * (TH + TH_GAP)) + 'px) scale(' + (dist === 0 ? 1 : 0.8) + ')';
+      d.style.opacity = String([1, 0.45, 0.18][dist] || 0);
+      d.style.pointerEvents = dist > 2 ? 'none' : '';
+      d.classList.toggle('cur', dist === 0);
+      if (d.style.transition === 'none') requestAnimationFrame(() => { d.style.transition = ''; });
+      if (!blind) d.title = dist === 0 ? '当前这张' : '滚轮或点一下切到这张';
+    });
+  }
+
+  const antiView = (el, it) => { const am = (it && it.antiMode) || 0; el.classList.toggle('antiflip', am === 1 || am === 3); };
+  const isHue = (it) => !!(it && window.AntiView && window.AntiView.isHue(it.antiMode || 0));
+  function choose(it) {
+    cur = it; frames = null; ready = false;
+    antiView($('cv'), cur);
+    showPct(); layoutThumbs(); setState('准备中…');
+    draw();
+  }
+
+  let selTimer = null;
+  function pick(i, immediate) {
+    const n = items.length;
+    if (!n) return;
+    const it = items[((i % n) + n) % n];
+    if (!it || busy || (cur && it.id === cur.id)) return;
+    choose(it);
+    clearTimeout(selTimer);
+    selTimer = setTimeout(() => window.orange.tweenSelect(it.id), immediate ? 0 : 220);
+  }
+  const canAdjust = () => {
+    if (busy) return false;
+    if (!ready) { tip('还在准备过渡帧，稍等一下', '', 1200); return false; }
+    return true;
+  };
+
+
+
+
+  const NOTCH = 100, WHEEL_STEP = 10;
+  let acc = 0;
+  document.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (!canAdjust()) return;
+    acc += e.deltaY;
+    let n = Math.trunc(acc / NOTCH);
+    if (!n && Math.abs(e.deltaY) >= 40) n = Math.sign(acc) || Math.sign(e.deltaY);
+    if (!n) return;
+    acc = Math.sign(acc - n * NOTCH) === Math.sign(n) ? acc - n * NOTCH : 0;
+    setPct(pct - n * WHEEL_STEP);
+  }, { passive: false });
+
+
+
+
+  const hit = $('hit');
+  let dragging = false;
+  const pctAt = (clientX) => {
+    const r = $('track').getBoundingClientRect();
+    return Math.round(Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * 20) * 5;
+  };
+  const endDrag = () => { if (!dragging) return; dragging = false; document.body.classList.remove('dragging'); };
+  hit.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !canAdjust()) return;
+    e.preventDefault();
+    dragging = true;
+    document.body.classList.add('dragging');
+    setPct(pctAt(e.clientX));
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    if (!(e.buttons & 1)) { endDrag(); return; }
+    setPct(pctAt(e.clientX));
+  });
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+  window.addEventListener('blur', endDrag);
+
+
+
+  document.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.orange.tweenClose(); });
+  $('x').addEventListener('click', () => window.orange.tweenClose());
+  $('thumbs').addEventListener('click', (e) => {
+    const d = e.target.closest('[data-id]');
+    if (!d) return;
+    pick(items.findIndex((x) => x.id === d.dataset.id), true);
+  });
+
+  let thAcc = 0, thLast = 0;
+  $('thumbs').addEventListener('wheel', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (busy || items.length < 2) return;
+    thAcc += e.deltaY;
+    const now = performance.now();
+    if (Math.abs(thAcc) < 40 || now - thLast < 145) return;
+    const dir = thAcc > 0 ? 1 : -1;
+    thAcc = 0; thLast = now;
+    pick(curIdx() + dir);
+  }, { passive: false });
+  cv.addEventListener('click', async (e) => {
+    if (busy || !cur || !drawRect) return;
+    const r = cv.getBoundingClientRect();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    if (px < drawRect.x || px > drawRect.x + drawRect.w || py < drawRect.y || py > drawRect.y + drawRect.h) return;
+    if (!ready) { tip('还在准备过渡帧，稍等一下', '', 1500); return; }
+    busy = true; document.body.classList.add('busy');
+    const f = $('frame');
+    f.classList.remove('lit'); f.classList.add('waiting');
+    tip(pct + '% 贴回中…');
+    log('确认贴回 ' + cur.id + ' ' + pct + '%');
+    let r2 = null;
+    try { r2 = await window.orange.tweenApply(cur.id, pct); } catch (err) { r2 = { ok: false, error: err && err.message }; }
+    busy = false; document.body.classList.remove('busy');
+    f.classList.remove('waiting');
+    if (r2 && r2.ok) {
+      void f.offsetWidth; f.classList.add('lit');
+      tip(r2.msg || '已贴回', 'ok', 2600);
+    } else tip('贴回失败：' + ((r2 && r2.error) || '未知错误'), 'err', 4000);
+  });
+  window.addEventListener('resize', () => { draw(); layoutThumbs(); });
+
+
+  window.orange.onTweenData((d) => {
+    if (d.accent) { try { document.documentElement.style.setProperty('--tw-accent', d.accent); } catch (e) {} }
+    blind = !!d.blind;
+    document.body.classList.toggle('blindmode', blind);
+    setTitles();
+    items = d.items || [];
+    cache.clear();
+    busy = false; document.body.classList.remove('busy');
+    endDrag();
+    clearTimeout(selTimer);
+    $('frame').className = '';
+    $('tip').className = 'chip';
+    cur = items[d.index] || items[0];
+    antiView($('cv'), cur);
+    pct = cur && cur.pct != null ? cur.pct : 100;
+    renderThumbs();
+    choose(cur);
+  });
+  window.orange.onTweenState((s) => {
+    if (!cur || s.id !== cur.id) return;
+    setState(s.msg || '', s.state === 'error');
+  });
+  window.orange.onTweenFrames((f) => {
+    if (!cur || f.id !== cur.id) return;
+    frames = f.frames; ready = true;
+
+    clearTimeout(stateTimer);
+    $('state').classList.add('hide');
+    log('就绪 ' + f.id + ' ' + (f.cached ? '缓存' : f.via + ' ' + f.ms + 'ms'));
+    draw();
+  });
+
+  if (window.attachResz) window.attachResz();
+</script>
+</body>
+</html>

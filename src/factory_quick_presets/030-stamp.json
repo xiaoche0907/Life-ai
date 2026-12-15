@@ -42,8 +42,7 @@
         "_ref": "layer",
         "_enum": "ordinal",
         "_value": "front"
-      },
-      "_note": "移到最顶"
+      }
     }
   ]
 }

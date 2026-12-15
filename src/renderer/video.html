@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<style>
+
+
+
+
+
+
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; cursor: default; }
+  :root { --vd-accent: #ff9f0a; --vd-accent-dim: color-mix(in srgb, var(--vd-accent) 45%, transparent); }
+  body.blindmode [data-note] { display: none !important; }
+  #panel {
+    position: absolute; inset: 12px;
+    border-radius: 14px; overflow: hidden;
+    background: rgba(16, 16, 18, 0.96);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  }
+  #vd { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; cursor: pointer; background: transparent; }
+  body.busy #vd { cursor: progress; }
+  #frame { position: absolute; pointer-events: none; border-radius: 14px; inset: 0; }
+  #frame.waiting { animation: vdWait 900ms ease-in-out infinite; }
+  #frame.lit { animation: vdLit 560ms ease-out 1; }
+  @keyframes vdWait {
+    0%, 100% { box-shadow: inset 0 0 0 2px var(--vd-accent-dim); }
+    50% { box-shadow: inset 0 0 0 3px var(--vd-accent), inset 0 0 24px 4px var(--vd-accent-dim); }
+  }
+  @keyframes vdLit {
+    0% { box-shadow: inset 0 0 0 3px var(--vd-accent); }
+    35% { box-shadow: inset 0 0 0 4px rgba(255,255,255,.95), inset 0 0 0 8px var(--vd-accent), inset 0 0 40px 10px var(--vd-accent); }
+    100% { box-shadow: inset 0 0 0 0 rgba(255,255,255,0); }
+  }
+  .chip {
+    position: absolute; padding: 3px 8px; border-radius: 6px;
+    background: rgba(0, 0, 0, 0.55); color: rgba(255,255,255,.92); font-size: 11px;
+    pointer-events: none; white-space: nowrap; transition: opacity 200ms;
+  }
+  #state { top: 10px; left: 10px; max-width: calc(100% - 90px); overflow: hidden; text-overflow: ellipsis; }
+  #state.err { color: #ff8a80; }
+  #state.hide { opacity: 0; }
+  #tip { top: 38px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 40px); overflow: hidden; text-overflow: ellipsis; opacity: 0; }
+  #tip.show { opacity: 1; }
+  #tip.ok { color: #7CFF9B; }
+  #tip.err { color: #ff8a80; }
+
+  .rbtn {
+    position: absolute; top: 8px; width: 24px; height: 24px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.5); color: rgba(255,255,255,.88); cursor: pointer;
+    transition: opacity 150ms, background 150ms, color 150ms;
+  }
+  .rbtn:hover { background: rgba(0, 0, 0, 0.8); color: #fff; }
+  .rbtn svg { width: 13px; height: 13px; display: block; }
+  #x { right: 8px; font-size: 11px; opacity: 0; }
+  #panel:hover #x { opacity: 1; }
+  #exp { right: 38px; }
+  #exp:hover { color: var(--vd-accent); }
+  body.busy #exp { cursor: progress; }
+
+
+  #scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 70px; pointer-events: none; background: linear-gradient(to top, rgba(0,0,0,.42), rgba(0,0,0,0)); }
+  #row { position: absolute; left: 10px; right: 12px; bottom: 8px; height: 30px; display: flex; flex-direction: row; align-items: center; gap: 8px; pointer-events: none; }
+  #play {
+    width: 26px; height: 26px; border-radius: 50%; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    color: rgba(255,255,255,.92); cursor: pointer; pointer-events: auto;
+    transition: color 150ms, background 150ms;
+  }
+  #play:hover { color: var(--vd-accent); background: rgba(0,0,0,.35); }
+  #play svg { width: 14px; height: 14px; display: block; }
+  #play .ic-pause { display: none; }
+  body.playing #play .ic-play { display: none; }
+  body.playing #play .ic-pause { display: block; }
+
+  #time {
+    min-width: 64px; text-align: right; flex: none;
+    color: rgba(255,255,255,.92); text-shadow: 0 1px 2px rgba(0,0,0,.6);
+    font-family: "Bahnschrift Condensed", "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif;
+    font-size: 18px; font-weight: 600; line-height: 1; letter-spacing: 0.2px;
+    transform: scaleY(1.2); transform-origin: right center;
+    font-variant-numeric: tabular-nums;
+  }
+  #time small { font-size: 12px; opacity: .65; font-weight: 500; }
+
+  #hit { position: relative; flex: 1; height: 24px; display: flex; align-items: center; cursor: pointer; pointer-events: auto; }
+  #track {
+    position: relative; width: 100%; height: 6px; border-radius: 3px;
+    background: rgba(0,0,0,.32); box-shadow: inset 0 0 0 1px rgba(255,255,255,.28);
+    transition: height 120ms, border-radius 120ms;
+  }
+  #fill {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--vd-accent) 65%, #fff), var(--vd-accent));
+  }
+  #hit:hover #track, body.dragging #track { height: 9px; border-radius: 5px; }
+  body.dragging, body.dragging * { cursor: grabbing !important; }
+</style>
+<script src="popup-resz.js"></script>
+</head>
+<body>
+<div id="panel">
+  <video id="vd" muted playsinline preload="auto"></video>
+  <div id="frame"></div>
+  <div id="scrim"></div>
+  <div id="row">
+    <div id="play">
+      <svg class="ic-play" viewBox="0 0 16 16"><path d="M4.5 2.8v10.4L13 8z" fill="currentColor"/></svg>
+      <svg class="ic-pause" viewBox="0 0 16 16"><path d="M4 2.5h2.8v11H4zM9.2 2.5H12v11H9.2z" fill="currentColor"/></svg>
+    </div>
+    <div id="hit"><div id="track"><div id="fill"></div></div></div>
+    <span id="time">0.0<small>/0.0s</small></span>
+  </div>
+  <div class="chip" id="state">载入中…</div>
+  <div class="chip" id="tip"></div>
+  <div class="rbtn" id="exp"><svg viewBox="0 0 16 16"><path d="M8 2v8M4.5 6.8 8 10.3l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="rbtn" id="x">✕</div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const vd = $('vd');
+  const log = (m) => { try { window.orange.glassLog('[video] ' + m); } catch (e) {} };
+  let cur = null, ready = false, busy = false, blind = false, dur = 0, fps = 24;
+  let tipTimer = null;
+  function setTitles() {
+    const t = (el, s) => { if (blind) el.removeAttribute('title'); else el.title = s; };
+    t(vd, '点画面：把这一帧贴回 PS · 滚轮逐帧 · 右键关闭');
+    t($('hit'), '拖动或点一下跳到那里');
+    t($('play'), '播放 / 暂停');
+    t($('exp'), '导出视频（mp4）');
+    t($('x'), '关闭');
+  }
+  function setState(text, err) {
+    const s = $('state');
+    s.textContent = text;
+    s.classList.toggle('err', !!err);
+    s.classList.toggle('hide', !text);
+  }
+  function tip(text, kind, ms) {
+    const t = $('tip');
+    clearTimeout(tipTimer);
+    t.textContent = text;
+    t.className = 'chip show' + (kind ? ' ' + kind : '');
+    if (ms) tipTimer = setTimeout(() => { t.className = 'chip'; }, ms);
+  }
+
+  const fmt = (s) => (Math.max(0, s) || 0).toFixed(1);
+  function showTime() {
+    const t = vd.currentTime || 0;
+    $('time').innerHTML = fmt(t) + '<small>/' + fmt(dur) + 's</small>';
+    $('fill').style.width = (dur > 0 ? Math.min(100, (t / dur) * 100) : 0) + '%';
+  }
+  let rafOn = false;
+  function tick() {
+    showTime();
+    if (!vd.paused) requestAnimationFrame(tick); else rafOn = false;
+  }
+  vd.addEventListener('play', () => { document.body.classList.add('playing'); if (!rafOn) { rafOn = true; requestAnimationFrame(tick); } });
+  vd.addEventListener('pause', () => { document.body.classList.remove('playing'); showTime(); });
+  vd.addEventListener('seeked', showTime);
+  vd.addEventListener('timeupdate', () => { if (vd.paused) showTime(); });
+  vd.addEventListener('loadedmetadata', () => {
+    if (isFinite(vd.duration) && vd.duration > 0) dur = vd.duration;
+    showTime();
+  });
+  vd.addEventListener('loadeddata', () => {
+    ready = true;
+    setState('');
+    showTime();
+    measureFps();
+  });
+  vd.addEventListener('error', () => { ready = false; setState('视频解不开（文件可能被缓存清理删掉了）', true); });
+
+  function measureFps() {
+    if (!vd.requestVideoFrameCallback) return;
+    let last = null, n = 0, sum = 0;
+    const cb = (_now, meta) => {
+      if (last != null) {
+        const d = meta.mediaTime - last;
+        if (d > 0.005 && d < 0.2) { sum += d; n++; }
+      }
+      last = meta.mediaTime;
+      if (n >= 6) { const f = Math.round(n / sum); if (f >= 10 && f <= 120) fps = f; return; }
+      if (cur) vd.requestVideoFrameCallback(cb);
+    };
+    vd.requestVideoFrameCallback(cb);
+  }
+  function seek(t) {
+    if (!ready || !(dur > 0)) return;
+    vd.currentTime = Math.max(0, Math.min(dur - 0.001, t));
+    showTime();
+  }
+  function togglePlay() {
+    if (!ready || busy) return;
+    if (vd.paused) { if (vd.currentTime >= dur - 0.05) vd.currentTime = 0; vd.play().catch(() => {}); }
+    else vd.pause();
+  }
+
+  const NOTCH = 100;
+  let acc = 0;
+  document.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (!ready || busy) return;
+    acc += e.deltaY;
+    let n = Math.trunc(acc / NOTCH);
+    if (!n && Math.abs(e.deltaY) >= 40) n = Math.sign(acc) || Math.sign(e.deltaY);
+    if (!n) return;
+    acc = Math.sign(acc - n * NOTCH) === Math.sign(n) ? acc - n * NOTCH : 0;
+    if (!vd.paused) vd.pause();
+
+    const f = Math.floor((vd.currentTime || 0) * fps + 1e-6) - n;
+    seek((Math.max(0, f) + 0.5) / fps);
+  }, { passive: false });
+
+
+  const hit = $('hit');
+  let dragging = false, wasPlaying = false;
+  const tAt = (clientX) => {
+    const r = $('track').getBoundingClientRect();
+    return Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * dur;
+  };
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false; document.body.classList.remove('dragging');
+    if (wasPlaying) vd.play().catch(() => {});
+  };
+  hit.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !ready || busy) return;
+    e.preventDefault();
+    dragging = true; wasPlaying = !vd.paused;
+    if (wasPlaying) vd.pause();
+    document.body.classList.add('dragging');
+    seek(tAt(e.clientX));
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    if (!(e.buttons & 1)) { endDrag(); return; }
+    seek(tAt(e.clientX));
+  });
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+  window.addEventListener('blur', endDrag);
+  $('play').addEventListener('click', togglePlay);
+
+
+  document.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.orange.videoClose(); });
+  $('x').addEventListener('click', () => window.orange.videoClose());
+  $('exp').addEventListener('click', async () => {
+    if (!cur || busy) return;
+    let r = null;
+    try { r = await window.orange.videoExport(cur.id); } catch (err) { r = { ok: false, error: err && err.message }; }
+    if (r && r.ok) tip('已导出：' + r.path, 'ok', 3200);
+    else if (r && !r.cancelled) tip('导出失败：' + (r.error || '未知错误'), 'err', 4000);
+  });
+
+
+
+  const ASPECT_TOL = Math.log(1.12);
+  async function grabFrame() {
+    if (vd.seeking) await new Promise((res) => vd.addEventListener('seeked', res, { once: true }));
+    const w = vd.videoWidth, h = vd.videoHeight;
+    if (!w || !h) throw new Error('视频还没解出画面');
+    let sx = 0, sy = 0, sw = w, sh = h, cropped = false;
+    const sa = cur && cur.selAspect;
+    if (sa > 0 && Math.abs(Math.log((w / h) / sa)) > ASPECT_TOL) {
+      if (w / h > sa) { sw = Math.round(h * sa); sx = Math.round((w - sw) / 2); }
+      else { sh = Math.round(w / sa); sy = Math.round((h - sh) / 2); }
+      cropped = true;
+    }
+    const c = new OffscreenCanvas(sw, sh);
+    c.getContext('2d').drawImage(vd, sx, sy, sw, sh, 0, 0, sw, sh);
+    const blob = await c.convertToBlob({ type: 'image/png' });
+    const dataUrl = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(new Error('读不出画面')); fr.readAsDataURL(blob); });
+    return { dataUrl, cropped };
+  }
+  vd.addEventListener('click', async () => {
+    if (busy || !cur) return;
+    if (!ready) { tip('视频还没载入完，稍等一下', '', 1500); return; }
+    if (!vd.paused) vd.pause();
+    busy = true; document.body.classList.add('busy');
+    const f = $('frame');
+    f.classList.remove('lit'); f.classList.add('waiting');
+    const t = vd.currentTime || 0;
+    tip('第 ' + fmt(t) + ' 秒贴回中（会先对齐原图）…');
+    log('截帧贴回 ' + cur.id + ' t=' + t.toFixed(3));
+    let r2 = null;
+    try { const g = await grabFrame(); r2 = await window.orange.videoPlace(cur.id, t, g.dataUrl, g.cropped); } catch (err) { r2 = { ok: false, error: err && err.message }; }
+    busy = false; document.body.classList.remove('busy');
+    f.classList.remove('waiting');
+    if (r2 && r2.ok) { void f.offsetWidth; f.classList.add('lit'); tip(r2.msg || '已贴回', 'ok', 2600); }
+    else tip('贴回失败：' + ((r2 && r2.error) || '未知错误'), 'err', 4000);
+  });
+
+  window.orange.onVideoData((d) => {
+    if (d.accent) { try { document.documentElement.style.setProperty('--vd-accent', d.accent); } catch (e) {} }
+    blind = !!d.blind;
+    document.body.classList.toggle('blindmode', blind);
+    setTitles();
+    busy = false; document.body.classList.remove('busy');
+    endDrag();
+    $('frame').className = '';
+    $('tip').className = 'chip';
+    const same = cur && cur.id === d.id && vd.getAttribute('src') === d.url;
+    cur = d;
+    if (same && ready) return;
+    ready = false; fps = 24;
+    dur = d.dur || 0;
+    setState('载入中…');
+    if (d.poster) vd.poster = d.poster; else vd.removeAttribute('poster');
+    vd.src = d.url;
+    vd.load();
+    showTime();
+  });
+  window.orange.onVideoPause(() => { try { vd.pause(); } catch (e) {} endDrag(); });
+
+  if (window.attachResz) window.attachResz();
+</script>
+</body>
+</html>

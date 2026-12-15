@@ -1,0 +1,27 @@
+#sleeveCap{position:relative;flex:none;align-self:center;width:calc(var(--tile)*1.11);height:var(--tile);display:flex;align-items:center;justify-content:center;gap:calc(var(--tile)*.04);z-index:1001;border-radius:24px}
+#panel #sleeveHome{--home-growth:min(calc(var(--tile)*.2),16px);width:calc(var(--tile)*.8 + var(--home-growth));height:calc(var(--tile)*.8 + var(--home-growth))}
+#panel #orientation{z-index:1001;width:calc(var(--tile)*.24);height:calc(var(--tile)*.56);border-radius:999px;border:0!important;box-shadow:none!important;background:color-mix(in srgb,var(--accent-text) 14%,transparent)!important}
+body.vertical #panel #orientation{width:calc(var(--tile)*.56);height:calc(var(--tile)*.24)}
+#panel #orientation:hover,#panel #orientation:focus-visible{background:color-mix(in srgb,var(--accent-text) 24%,transparent)!important}
+#tools{position:relative;inset:auto;flex:none;width:calc(var(--tile)*.27);height:calc(var(--tile)*.27);display:block;z-index:2001;transform:none}
+body[data-control-side="bottom"] #sleeveCap{flex-direction:column;width:var(--tile);height:calc(var(--tile)*1.11)}
+#panel{--home-offset:calc((100vh - 40px - var(--tile)*.8)/2);--home-extra:max(0px,calc(var(--home-offset) - 9px))}
+body:not(.vertical) #sleeveCap{left:var(--home-offset)}
+body.vertical #panel{--home-offset:calc((100vw - 40px - var(--tile)*.8)/2)}
+body.vertical #sleeveCap{top:var(--home-offset)}
+body.vertical #grid{margin-top:var(--home-extra)}
+#tools #fold{width:100%;height:100%;min-height:0;display:grid;place-items:center;background:transparent!important;border:0!important;box-shadow:none!important;color:var(--text-dim);padding:0;border-radius:4px}
+#tools #fold:hover,#tools #fold:focus-visible{background:transparent!important;color:var(--accent-text)}
+#fold svg{width:100%;height:100%;transform:rotate(var(--fold-angle,0deg));pointer-events:none}
+body.folded #fold svg{transform:rotate(calc(var(--fold-angle,0deg) + 180deg))}
+#tools #done{position:absolute;right:0;top:calc(100% + 3px);width:20px;height:20px;min-height:0;z-index:2002}
+body.folded #orientation,body.folded #grid{display:none}
+body.folded #panel{inset:12px;padding:8px;border-radius:24px}
+body.folded #sleeveHome{display:grid}
+body.folded #tools{position:relative;inset:auto;width:calc(var(--tile)*.27);height:calc(var(--tile)*.27);transform:none}
+body.folded #done,body.folded .lg-edge,body.folded .lg-grip{display:none!important}
+body.folding #panel{pointer-events:none}
+body.folding .lg-edge,body.folding .lg-grip{pointer-events:none}
+body.fold-opening #grid,body.fold-opening #orientation{opacity:0}
+body.fold-opening #panel{clip-path:inset(0 var(--fold-cut-x,0px) var(--fold-cut-y,0px) 0 round 24px)}
+body.folding #sleeveCap{background:var(--lg-base)}

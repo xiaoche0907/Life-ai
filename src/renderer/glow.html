@@ -4,112 +4,279 @@
 <meta charset="UTF-8" />
 <link rel="stylesheet" href="theme.css" />
 <style>
+
+
+
+
+
+
   * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
   html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
 
-  #card { position: absolute; inset: 12px; border-radius: 22px; display: flex; flex-direction: column; overflow: hidden; color: var(--text); }
-  #head { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; cursor: grab; flex: 0 0 auto; min-height: 30px; }
-  #head:active { cursor: grabbing; }
-  #head .title { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: #fff; }
-  #head .title svg { width: 16px; height: 16px; color: var(--accent-text); }
-  #head .sp { flex: 1; }
-  #stat { font-size: 9.5px; color: var(--text-dim); white-space: nowrap; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
-  #stat.err { color: var(--err); }
-  #stat.ok { color: var(--ok); }
+  #card { position: absolute; inset: 12px; border-radius: 22px; display: flex; flex-direction: row; overflow: hidden; color: var(--text); background: #0c0d0f; }
 
-  /* 主体：左预览台（撑满）+ 右控制列（固定宽、可滚） */
-  #body { flex: 1 1 auto; min-height: 0; display: flex; gap: 10px; padding: 0 14px 12px; }
-  #left { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-  #stage { flex: 1 1 auto; min-height: 0; position: relative; border-radius: 12px; overflow: hidden; background: var(--inset-bg); border: 1px solid var(--inset-border); display: flex; align-items: center; justify-content: center; }
-  #cv { width: 100%; height: 100%; display: block; object-fit: contain; }   /* 等比铺满预览台（只限最大不放大=画布按 640 原尺寸缩在中间，验收截图实证） */
-  #hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11.5px; line-height: 1.9; color: var(--text-dim); pointer-events: none; padding: 20px; }
+
+  #stage { flex: 1 1 auto; min-width: 0; min-height: 0; position: relative; overflow: hidden; background: #08090a; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; }
+  #hint { position: absolute; inset: 40px 16px 60px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11.5px; line-height: 1.9; color: var(--text-dim); pointer-events: none; padding: 20px; }
   #hint.off { display: none; }
-  #tag { position: absolute; left: 8px; top: 6px; font-size: 9px; color: var(--text-dim); pointer-events: none; }
-  #cmpTag { position: absolute; right: 8px; top: 6px; font-size: 10px; font-weight: 700; color: var(--accent-text); pointer-events: none; display: none; }
+  #tag { display: none; }
+  #cmpTag { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 2px 8px; border-radius: 6px; background: rgba(0,0,0,.55); font-size: 10px; font-weight: 700; color: var(--accent-text); pointer-events: none; display: none; z-index: 6; }
   #stage.cmp #cmpTag { display: block; }
+  #stat { position: absolute; right: 10px; top: 12px; max-width: 55%; font-size: 10px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 3px rgba(0,0,0,.9); z-index: 7; pointer-events: none; }
+  #stat:empty { display: none; }
+  #stat.err { color: #ff9a9a; }
+  body.matchmode #stat { right: 134px; }
 
-  #actions { display: flex; gap: 8px; flex: 0 0 auto; }
-  .abtn { flex: 1 1 0; min-width: 0; height: 40px; border-radius: 12px; border: 1px solid var(--inset-border); background: var(--btn-bg); color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; transition: background 0.15s, opacity 0.15s; }
-  .abtn:hover { background: var(--btn-bg-hover); }
-  .abtn:active { transform: scale(0.97); }
-  .abtn svg { width: 16px; height: 16px; }
-  .abtn.acc { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
-  .abtn.acc:hover { background: var(--accent); color: #fff; }
-  .abtn[disabled] { opacity: 0.4; pointer-events: none; }
-  .abtn.busy { opacity: 0.6; pointer-events: none; }
+  #tools { position: absolute; left: 8px; top: 8px; display: flex; flex-direction: row; gap: 5px; align-items: center; z-index: 7; }
+  .ovb { width: 30px; height: 30px; min-width: 30px; padding: 0; border-radius: 8px; border: none; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.88); cursor: pointer; transition: color .15s, opacity .15s; }
+  .ovb:hover { color: var(--accent-text); }
+  .ovb svg { width: 15px; height: 15px; }
+  .ovb[disabled] { opacity: .4; pointer-events: none; }
+  .ovb.busy { opacity: .55; pointer-events: none; }
 
-  #ctrl { flex: 0 0 232px; width: 232px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
-  #ctrl::-webkit-scrollbar { width: 0; }
-  .grp { border-radius: 12px; background: var(--inset-bg); border: 1px solid var(--inset-border); padding: 8px 10px 6px; display: flex; flex-direction: column; gap: 4px; }
-  .grp .gt { font-size: 10px; letter-spacing: 1px; color: var(--accent-text); font-weight: 700; margin-bottom: 2px; display: flex; align-items: center; }
-  .grp .gt .sp { flex: 1; }
-  .srow { display: flex; flex-direction: column; gap: 1px; }
-  .srow .lab { display: flex; align-items: center; font-size: 10.5px; color: var(--text); cursor: default; }
-  .srow .lab .v { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text-dim); font-size: 10px; }
-  .srow input[type="range"] { width: 100%; height: 16px; accent-color: var(--accent); cursor: pointer; }
-  .seg { display: flex; gap: 3px; }
-  .seg .s { flex: 1; text-align: center; font-size: 10px; padding: 4px 0; border-radius: 7px; background: var(--btn-bg); color: var(--text-dim); cursor: pointer; border: 1px solid transparent; }
-  .seg .s:hover { background: var(--btn-bg-hover); }
-  .seg .s.on { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
-  .crow { display: flex; align-items: center; gap: 8px; font-size: 10.5px; }
-  .crow input[type="color"] { width: 34px; height: 22px; border: 1px solid var(--inset-border); border-radius: 6px; background: transparent; padding: 0; cursor: pointer; }
-  .crow input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
-  .crow input[type="color"]::-webkit-color-swatch { border: none; border-radius: 4px; }
+  #card .ovb { background: rgba(10,11,13,.78) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+  #card .ovb:hover { background: rgba(10,11,13,.92) !important; }
 
-  /* 预设 */
-  #presetRow { display: flex; gap: 4px; align-items: center; }
-  #presetSel { flex: 1; min-width: 0; height: 26px; border-radius: 8px; border: 1px solid var(--inset-border); background: var(--btn-bg); color: #fff; font-size: 11px; padding: 0 6px; outline: none; }
-  #presetSel option { background: var(--option-bg); color: #fff; }
-  .ibtn { width: 26px; height: 26px; flex: none; border-radius: 8px; background: var(--btn-bg); display: flex; align-items: center; justify-content: center; cursor: pointer; color: #fff; }
-  .ibtn:hover { background: var(--btn-bg-hover); }
+  #presetDock { position: absolute; right: 10px; bottom: 10px; z-index: 8; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-height: calc(100% - 60px); }
+  #presetPanel { width: 200px; min-height: 0; display: none; flex-direction: column; border-radius: 10px; background: #16171a; box-shadow: 0 10px 26px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.08); overflow: hidden; }
+  #presetPanel.on { display: flex; }
+  #presetList { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px; max-height: 320px; }
+  #presetList::-webkit-scrollbar { width: 0; }
+  .pi { padding: 7px 10px; border-radius: 7px; font-size: 12px; color: var(--text); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pi:hover { background: rgba(255,255,255,.06); }
+  .pi.on { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .pfoot { display: flex; flex-direction: row; align-items: center; gap: 2px; padding: 4px 6px; border-top: 1px solid rgba(255,255,255,.07); }
+  .pfoot .sp { flex: 1; }
+  .ibtn { width: 26px; height: 26px; flex: none; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
   .ibtn svg { width: 14px; height: 14px; }
-  .ibtn.confirm { background: rgba(255, 80, 80, 0.35); color: #ff9a9a; }
-  #saveRow { display: none; gap: 4px; align-items: center; }
+  .ibtn.confirm { color: #ff9a9a; }
+  #saveRow { display: none; gap: 4px; align-items: center; padding: 4px 6px 0; }
   #saveRow.on { display: flex; }
-  #saveName { flex: 1; min-width: 0; height: 26px; border-radius: 8px; border: 1px solid var(--accent-border); background: var(--inset-bg); color: #fff; font-size: 11px; padding: 0 8px; outline: none; user-select: text; }
+  #saveName { flex: 1; min-width: 0; height: 26px; border-radius: 7px; border: 1px solid var(--accent-border); background: var(--inset-bg); color: #fff; font-size: 11px; padding: 0 8px; outline: none; user-select: text; }
+  #presetSel { display: none; }
+  .pbtn { height: 30px; padding: 0 11px; border-radius: 8px; display: flex; flex-direction: row; align-items: center; gap: 6px; font-size: 12px; color: rgba(255,255,255,.86); background: rgba(10,11,13,.78); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); cursor: pointer; white-space: nowrap; max-width: 180px; }
+  .pbtn:hover { color: var(--accent-text); }
+  .pbtn svg { width: 14px; height: 14px; flex: none; }
+  .pbtn .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pbtn .dd { font-size: 9px; color: rgba(255,255,255,.55); }
+
+  .psplit { position: absolute; top: 0; bottom: 0; right: 0; width: 7px; z-index: 10; cursor: ew-resize; touch-action: none; }
+  .psplit::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 2px; background: var(--accent); opacity: 0; transition: opacity .15s; pointer-events: none; }
+  .psplit:hover::after, .psplit.drag::after { opacity: .9; }
+  body.psplitting, body.psplitting * { cursor: ew-resize !important; user-select: none !important; }
+
+
+  #mRefs { display: none; position: absolute; right: 0; top: 0; bottom: 0; width: 124px; z-index: 5; flex-direction: column;
+    background: #121315; border-left: 1px solid rgba(255,255,255,.07); }
+  body.matchmode #mRefs { display: flex; }
+
+  body.matchmode #cv { right: auto; width: calc(100% - 124px); }
+  body.matchmode #presetDock, body.matchmode #btnCmp { display: none !important; }
+  body.matchmode #hint { right: 124px; }
+  #mRefHead { flex: none; display: flex; flex-direction: row; align-items: center; gap: 4px; padding: 8px 6px 6px 9px; }
+  #mRefTitle { flex: 1; font-size: 10.5px; color: rgba(255,255,255,.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #mRefFolder { width: 22px; height: 22px; flex: none; border-radius: 7px; display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: .75; }
+  #mRefFolder:hover { opacity: 1; color: var(--accent-text); }
+  #mRefFolder svg { width: 14px; height: 14px; }
+  #mRefList { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 6px 6px; }
+  #mRefList::-webkit-scrollbar { width: 0; }
+  .mrf { position: relative; width: 100%; margin-bottom: 5px; border-radius: 6px; overflow: hidden; cursor: pointer;
+    background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+  .mrf img { display: block; width: 100%; height: 62px; object-fit: cover; opacity: .9; }
+  .mrf .nm { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 4px; font-size: 8.5px; color: #fff;
+    background: linear-gradient(to top, rgba(0,0,0,.8), rgba(0,0,0,0)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mrf:hover img { opacity: 1; }
+  .mrf.on { box-shadow: inset 0 0 0 2px var(--accent); }
+  .mrf .del { position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; border-radius: 5px; display: none;
+    align-items: center; justify-content: center; background: rgba(0,0,0,.72); color: #fff; font-size: 12px; line-height: 1; }
+  .mrf:hover .del { display: flex; }
+
+  .mrf .del.arm { display: flex; width: auto; padding: 0 5px; font-size: 9.5px; background: #b3352f; }
+  #mRefDrop { flex: none; margin: 0 6px 8px; padding: 10px 6px; border-radius: 9px; text-align: center; font-size: 9.5px; line-height: 1.7;
+    color: rgba(255,255,255,.5); border: 1px dashed rgba(255,255,255,.18); }
+  #mRefs.over #mRefDrop { color: var(--accent-text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  #mRefs.over { box-shadow: inset 0 0 0 2px var(--accent); }
+
+  .cmpTag2 { position: absolute; z-index: 3; height: 22px; line-height: 22px; padding: 0 10px; border-radius: 11px;
+    background: rgba(0,0,0,.55); color: rgba(255,255,255,.92); font-size: 11.5px; font-weight: 600; white-space: nowrap;
+    pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+
+
+  #panel { flex: 0 0 var(--pw, 330px); min-width: 0; display: flex; flex-direction: column; min-height: 0; background: #0f1012; border-left: 1px solid rgba(255,255,255,.07); position: relative; }
+  #head { flex: none; height: 42px; display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 0 8px 0 14px; border-bottom: 1px solid rgba(255,255,255,.06); cursor: grab; }
+  #head:active { cursor: grabbing; }
+
+  #headRight { display: flex; flex-direction: row; align-items: center; gap: 4px; flex: 1 1 auto; min-width: 0; justify-content: flex-end; margin-left: auto; }
+
+  #headRight > * { flex: none; }
+  #headRight > #res { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: auto; }
+  #res { font-family: "Bahnschrift", "Segoe UI", sans-serif; font-size: 10.5px; font-weight: 600; color: rgba(255,255,255,.6); font-variant-numeric: tabular-nums; white-space: nowrap; margin-right: 2px; }
+  #res:empty { display: none; }
+  #btnBake { height: 26px; padding: 0 11px 0 9px; border-radius: 7px; border: none; display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #111; cursor: pointer; white-space: nowrap; transition: opacity .15s; }
+  #btnBake svg { width: 14px; height: 14px; }
+  #btnBake[disabled] { opacity: .35; pointer-events: none; }
+  #btnBake.busy { opacity: .55; pointer-events: none; }
+  #card #btnBake { background: var(--accent) !important; box-shadow: none !important; }
+  #card #btnBake:hover { background: color-mix(in srgb, var(--accent) 85%, #fff) !important; }
+
+  #cats { flex: none; display: flex; flex-direction: row; gap: 4px; padding: 8px 10px 8px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  #cats .cat { flex: 1; text-align: center; height: 26px; line-height: 26px; border-radius: 7px; font-size: 12px; font-weight: 600; letter-spacing: .04em; color: rgba(255,255,255,.62); background: rgba(255,255,255,.04); cursor: pointer; white-space: nowrap; }
+  #cats .cat:hover { color: #fff; }
+  #cats .cat.on { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+  #ctrl { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 2px 12px 0; }
+  #ctrl::-webkit-scrollbar { width: 6px; }
+  #ctrl::-webkit-scrollbar-track { background: transparent; }
+  #ctrl::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: 3px; min-height: 48px; }
+  #ctrl::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.38); }
+  .sec { border-bottom: 1px solid rgba(255,255,255,.06); }
+  .sec[hidden] { display: none; }
+  .sec-h { height: 38px; display: flex; flex-direction: row; align-items: center; gap: 7px; padding: 0 6px 0 10px; cursor: pointer; background: rgba(255,255,255,.055); }
+  .sec-h:hover { background: rgba(255,255,255,.085); }
+  .sec-h .chev { width: 11px; height: 11px; flex: none; display: flex; color: rgba(255,255,255,.5); transition: transform .18s; }
+  .sec-h .chev svg { width: 11px; height: 11px; }
+  .sec.open > .sec-h .chev { transform: rotate(90deg); }
+  .sec-h .t { font-size: 12.5px; font-weight: 600; letter-spacing: .05em; color: rgba(255,255,255,.86); white-space: nowrap; }
+  .sec-h .cnt { min-width: 14px; font-family: Bahnschrift, "Segoe UI", sans-serif; font-size: 11px; color: var(--accent); display: none; font-variant-numeric: tabular-nums; }
+  .sec-h .cnt.on { display: inline-block; }
+  .sec-h .sp { flex: 1; }
+  .sec-h .rs2 { width: 22px; height: 22px; border-radius: 6px; display: none; align-items: center; justify-content: center; color: rgba(255,255,255,.45); }
+  .sec-h .rs2 svg { width: 13px; height: 13px; }
+  .sec-h .rs2:hover { color: var(--accent-text); }
+  .sec-h .rs2.on { display: flex; }
+  .grp { display: none; flex-direction: column; gap: 4px; padding: 8px 10px 10px 12px; }
+  .sec.open > .grp { display: flex; }
+
+  .srow { display: flex; flex-direction: column; gap: 4px; padding: 3px 0; }
+  .srow .hd { display: flex; flex-direction: row; align-items: center; height: 18px; gap: 6px; }
+  .srow .lab { flex: 1; min-width: 0; font-size: 12px; color: rgba(255,255,255,.72); cursor: default; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .srow .v { text-align: right; font-family: Bahnschrift, "Segoe UI", sans-serif; font-size: 12.5px; font-weight: 500; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .srow input[type="range"] { display: block; width: 100%; min-width: 0; height: 16px; }
+  .srow input[type="color"].pk { flex: none; width: 26px; height: 16px; border: 1px solid rgba(255,255,255,.4); border-radius: 4px; background: transparent; padding: 0; cursor: pointer; }
+  .srow input[type="color"].pk::-webkit-color-swatch-wrapper { padding: 1px; }
+  .srow input[type="color"].pk::-webkit-color-swatch { border: none; border-radius: 2px; }
+  .crow { display: flex; flex-direction: row; align-items: center; gap: 8px; height: 24px; font-size: 12px; color: rgba(255,255,255,.72); }
+  .crow input[type="color"] { width: 30px; height: 18px; border: 1px solid rgba(255,255,255,.4); border-radius: 5px; background: transparent; padding: 0; cursor: pointer; }
+  .crow input[type="color"]::-webkit-color-swatch-wrapper { padding: 1px; }
+  .crow input[type="color"]::-webkit-color-swatch { border: none; border-radius: 3px; }
+
+  .seg { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px; padding: 2px 0 4px; }
+  .seg .s { height: 24px; padding: 0 9px; border-radius: 6px; font-size: 11.5px; line-height: 24px; color: rgba(255,255,255,.72); background: rgba(255,255,255,.05); cursor: pointer; white-space: nowrap; }
+  .seg .s:hover { color: #fff; }
+  .seg .s.on { color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent); }
+
+  .seg .rs { margin-left: auto; height: 24px; padding: 0 9px; border-radius: 6px; font-size: 11.5px; line-height: 24px; color: rgba(255,255,255,.72); background: rgba(255,255,255,.05); cursor: pointer; white-space: nowrap; }
+  .seg .rs:hover { color: var(--accent-text); }
+  .gnote { font-size: 11px; color: rgba(255,255,255,.55); line-height: 1.5; }
+  .gnote:empty { display: none; }
+  .gnote.warn { color: #ffcf8a; }
+  .gnote .lnk { color: var(--accent-text); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+
+  #gMatch { gap: 6px; }
+  .mrow { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px; align-items: center; min-height: 24px; }
+  .mlbl { flex: 0 0 auto; font-size: 11.5px; color: rgba(255,255,255,.6); margin-right: 2px; }
+  .mch { height: 24px; padding: 0 9px; border-radius: 6px; font-size: 11.5px; line-height: 24px; color: rgba(255,255,255,.72); background: rgba(255,255,255,.05); cursor: pointer; white-space: nowrap; }
+  .mch:hover { color: #fff; }
+  .mch.on { color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent); }
+  .mch small { opacity: .6; font-size: 9.5px; margin-left: 3px; }
+  #mErr { font-size: 11px; color: rgba(255,255,255,.55); line-height: 1.5; }
+  #mErr:empty { display: none; }
+  #mErr.warn { color: #ffcf8a; }
+
+  #card input[type="range"] { min-height: 18px; }
+  #card input[type="range"]::-webkit-slider-runnable-track, #card input[type="range"]:hover::-webkit-slider-runnable-track, #card input[type="range"]:active::-webkit-slider-runnable-track {
+    height: 2px; border-radius: 1px; box-shadow: none;
+    background: linear-gradient(90deg, var(--accent), var(--accent)) 0 0 / calc(var(--p, 50) * 1%) 100% no-repeat, rgba(255,255,255,.13); }
+  #card input[type="range"]::-webkit-slider-thumb { width: 11px; height: 11px; margin-top: -4.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--accent), 0 1px 4px rgba(0,0,0,.6); }
+  #card input[type="range"][disabled]::-webkit-slider-thumb { background: #555; box-shadow: none; }
 </style>
 </head>
 <body>
 <script src="icons.js"></script>
+<script src="num-edit.js"></script>
 <script src="glow-engine.js"></script>
+<script src="color-engine.js"></script>
 <div id="card" class="lg">
-  <div id="head">
-    <span class="title"><span id="ico"></span>辉光</span>
-    <div class="sp"></div>
+  <div id="stage" data-nodrag>
+    <canvas id="cv"></canvas>
+    <div id="hint" data-note>点左上角相机，把 PS 当前画面拿进来<br>有选区=只取选区 · 无选区=整幅画布<br>之后拖右边任何一根条都实时看到效果</div>
+    <div id="tag"></div>
+    <div id="cmpTag">原图</div>
+    <div class="cmpTag2" id="tagL" hidden>原图</div>
+    <div class="cmpTag2" id="tagR" hidden>追色后</div>
     <span id="stat"></span>
-  </div>
-  <div id="body">
-    <div id="left">
-      <div id="stage" data-nodrag>
-        <canvas id="cv"></canvas>
-        <div id="hint">点「读取画面」把 PS 当前画面拿进来<br>有选区=只取选区 · 无选区=整幅画布<br>之后拖任何滑杆都实时看到效果</div>
-        <div id="tag"></div>
-        <div id="cmpTag">原图</div>
-      </div>
-      <div id="actions" data-nodrag>
-        <button class="abtn" id="btnCap" data-pass title="读取 PS 当前画面（有选区取选区，无选区取整幅画布）"><span id="icoCap"></span>读取画面</button>
-        <button class="abtn" id="btnCmp" data-pass disabled title="按住看原图，松手回效果"><span id="icoCmp"></span>对比</button>
-        <button class="abtn acc" id="btnBake" data-pass disabled title="辉光作为独立图层「来福辉光」贴回原位置，原图不动"><span id="icoBake"></span>置入 PS</button>
-      </div>
+    <div id="tools" data-nodrag>
+      <button class="ovb" id="btnCap" data-pass title="读取 PS 当前画面（有选区取选区，无选区取整幅画布）"><span id="icoCap"></span></button>
+      <button class="ovb" id="btnCmp" data-pass disabled title="按住看原图，松手回效果"><span id="icoCmp"></span></button>
     </div>
-    <div id="ctrl" data-nodrag>
-      <div class="grp">
-        <div class="gt">预设<span class="sp"></span></div>
-        <div id="presetRow">
-          <select id="presetSel" data-pass title="选一套预设，参数立即套用"></select>
-          <div class="ibtn" id="btnSave" data-pass title="把当前参数存成预设"><span id="icoSave"></span></div>
-          <div class="ibtn" id="btnDel" data-pass title="删除当前选中的用户预设（出厂预设不能删）"><span id="icoDel"></span></div>
-          <div class="ibtn" id="btnFolder" data-pass title="打开预设文件夹"><span id="icoFolder"></span></div>
-        </div>
+    
+    <div id="presetDock" data-pass data-nodrag>
+      <div id="presetPanel" data-pass data-nodrag>
+        <div id="presetList"></div>
         <div id="saveRow">
           <input id="saveName" data-pass placeholder="预设名，回车保存" maxlength="40" />
-          <div class="ibtn" id="btnSaveOk" data-pass title="保存"><span id="icoOk"></span></div>
+          <div class="ibtn ico-btn" id="btnSaveOk" data-pass title="保存"><span id="icoOk"></span></div>
+        </div>
+        <div class="pfoot">
+          <div class="ibtn ico-btn" id="btnSave" data-pass title="把当前参数存成预设"><span id="icoSave"></span></div>
+          <div class="ibtn ico-btn ico-del" id="btnDel" data-pass title="删除当前选中的用户预设（出厂预设不能删）"><span id="icoDel"></span></div>
+          <span class="sp"></span>
+          <div class="ibtn ico-btn" id="btnFolder" data-pass title="打开预设文件夹"><span id="icoFolder"></span></div>
         </div>
       </div>
-      <div class="grp" id="gBloom"></div>
-      <div class="grp" id="gStreak"></div>
-      <div class="grp" id="gLens"></div>
-      <div class="grp" id="gColor"></div>
+      <div class="pbtn" id="presetBtn" data-pass title="预设：点开选一套，参数立即套用"><span id="icoPre"></span><span class="nm" id="presetName">自定义</span><span class="dd">▴</span></div>
+    </div>
+    <select id="presetSel" data-pass></select>
+    
+    <div id="mRefs" data-nodrag>
+      <div id="mRefHead">
+        <span id="mRefTitle">参考图 0</span>
+        <div id="mRefFolder" class="ico-btn" data-pass title="打开参考图文件夹"><span id="icoRefFolder"></span></div>
+      </div>
+      <div id="mRefList"></div>
+      <div id="mRefDrop">把图片拖到这里<br>加进参考图库</div>
+    </div>
+    <div class="psplit" id="pSplit" data-pass data-nodrag title="左右拖 = 参数栏变宽 / 变窄（双击回默认）"></div>
+  </div>
+  <div id="panel">
+    <div id="head">
+      <div id="headRight"><span id="res"></span>
+        <button id="btnBake" class="hbtn" data-pass disabled title="辉光作为独立图层「来福辉光」贴回原位置，原图不动"><span id="icoBake"></span><span id="bakeTxt">置入</span></button>
+      </div>
+    </div>
+    <div id="cats" data-nodrag>
+      <div class="cat on" data-pass data-c="glow">辉光</div>
+      <div class="cat" data-pass data-c="light">光效</div>
+      <div class="cat" data-pass data-c="filter">风格</div>
+      <div class="cat" data-pass data-c="match">追色</div>
+    </div>
+    <div id="ctrl">
+      <div id="groups">
+        <div class="sec" data-c="glow" data-g="gBloom"><div class="sec-h tab" data-pass data-c="glow" data-g="gBloom">漫射</div><div class="grp" id="gBloom"></div></div>
+        <div class="sec" data-c="glow" data-g="gStreak"><div class="sec-h tab" data-pass data-c="glow" data-g="gStreak">星芒</div><div class="grp" id="gStreak"></div></div>
+        <div class="sec" data-c="glow" data-g="gLens"><div class="sec-h tab" data-pass data-c="glow" data-g="gLens">色散</div><div class="grp" id="gLens"></div></div>
+        <div class="sec" data-c="glow" data-g="gColor"><div class="sec-h tab" data-pass data-c="glow" data-g="gColor">着色</div><div class="grp" id="gColor"></div></div>
+        <div class="sec" data-c="light" data-g="gLight"><div class="sec-h tab" data-pass data-c="light" data-g="gLight">光效</div><div class="grp" id="gLight"></div></div>
+        <div class="sec" data-c="filter" data-g="gTrail"><div class="sec-h tab" data-pass data-c="filter" data-g="gTrail">慢门拖影</div><div class="grp" id="gTrail"></div></div>
+        <div class="sec" data-c="filter" data-g="gGlitch"><div class="sec-h tab" data-pass data-c="filter" data-g="gGlitch">故障</div><div class="grp" id="gGlitch"></div></div>
+        <div class="sec" data-c="filter" data-g="gHalf"><div class="sec-h tab" data-pass data-c="filter" data-g="gHalf">半调</div><div class="grp" id="gHalf"></div></div>
+        <div class="sec" data-c="filter" data-g="gTex"><div class="sec-h tab" data-pass data-c="filter" data-g="gTex">质感</div><div class="grp" id="gTex"></div></div>
+        <div class="sec" data-c="filter" data-g="gOil"><div class="sec-h tab" data-pass data-c="filter" data-g="gOil">油画</div><div class="grp" id="gOil"></div></div>
+        
+        <div class="sec" data-c="match" data-g="gMatch"><div class="sec-h tab" data-pass data-c="match" data-g="gMatch">追色</div>
+          <div class="grp" id="gMatch">
+            <div class="mrow" id="mSchemes"></div>
+            <div class="srow"><div class="hd"><div class="lab" title="追色有多强（= PS 里那个组的不透明度）；画面上滚轮也能调">强度</div><span class="v" id="mStrengthV">100%</span></div><input type="range" id="mStrength" data-pass min="0" max="100" step="1" value="100" /></div>
+            <div class="mrow" id="mModes">
+              <span class="mlbl">置入</span>
+              <div class="mch" data-pass data-v="adjust" title="建可编辑的 PS 调整层（曲线 / 通道混合器），组不透明度就是强度；参数随时能改">可编辑</div>
+              <div class="mch" data-pass data-v="bake" title="按颜色表精确烘一层像素（最像参考图，但置入后改不了参数）">精确</div>
+            </div>
+            <div id="mErr"></div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -119,24 +286,40 @@
   const $ = (id) => document.getElementById(id);
   const I = window.ORANGE_ICONS || {};
   const GE = window.GlowEngine;
-  $('ico').innerHTML = I.glow || '';
+  const ic = $('ico'); if (ic) ic.innerHTML = I.glow || '';
   const SVG = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
   $('icoCap').innerHTML = SVG('<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>');
   $('icoCmp').innerHTML = SVG('<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>');
-  $('icoBake').innerHTML = SVG('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>');
+  $('icoBake').innerHTML = SVG('<polyline points="20 6 9 17 4 12"/>');
+  $('icoPre').innerHTML = SVG('<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>');
   $('icoSave').innerHTML = SVG('<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>');
   $('icoDel').innerHTML = SVG('<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>');
   $('icoFolder').innerHTML = SVG('<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>');
   $('icoOk').innerHTML = SVG('<polyline points="20 6 9 17 4 12"/>');
 
-  const PREVIEW_LONG = 640;   // 预览工作分辨率长边（全算一帧 ≈ 60ms，拖滑杆跟手）
-  const st = { p: Object.assign({}, GE.DEFAULTS), pctx: null, orig: null, pipe: null, out: null, cmp: false, busy: false, presets: [] };
-  const stat = (t, cls) => { const s = $('stat'); s.textContent = t || ''; s.className = cls || ''; };
+  const PREVIEW_LONG = 640;
+
+
+  const THR_OFF = 1;
+  const st = { p: Object.assign({}, GE.DEFAULTS, { thr: THR_OFF }), pctx: null, orig: null, pipe: null, out: null, cmp: false, busy: false, presets: [] };
+  let matchMode = false;
+
+  let statTimer = 0;
+  const stat = (t, cls) => {
+    const s = $('stat');
+    s.textContent = t || ''; s.className = cls || '';
+    clearTimeout(statTimer);
+    if (cls === 'ok') statTimer = setTimeout(() => { s.textContent = ''; s.className = ''; }, 3000);
+    fitHead();
+  };
+
+
+  function fitHead() {}
   const glog = (m) => { try { window.orange.glassLog('[glow] ' + m); } catch (e) {} };
   window.addEventListener('error', (e) => glog('运行时错误: ' + (e.message || e) + ' @' + (e.lineno || '')));
 
-  // ---------- 控件定义 ----------
-  // inv=true：滑杆按 1−值 显示/操作（阈值：用户裁定"往右=更亮更多发光"，引擎里仍存 thr，老预设不动）
+
+
   const SLIDERS = {
     gBloom: { title: '漫射辉光', rows: [
       { k: 'thr', lab: '阈值', min: 0, max: 1, step: 0.01, inv: true, tip: '越大=发光范围越大越亮，拉到最左全灭', fmt: (v) => Math.round(v * 100) + '%' },
@@ -160,23 +343,82 @@
       { k: 'tintAmt', lab: '着色量', min: 0, max: 1, step: 0.01, fmt: (v) => Math.round(v * 100) + '%' },
       { k: 'opacity', lab: '不透明度', min: 0, max: 100, step: 1, fmt: (v) => Math.round(v) + '%' },
     ], seg: { k: 'blend', opts: [['screen', '滤色'], ['linearDodge', '线性减淡'], ['lighten', '变亮']] } },
+
+
+
+    gLight: { title: '光效', rows: [
+      { k: 'ana', lab: '宽银幕', min: 0, max: 1, step: 0.01, tip: '最亮的灯拉出横向细长光条（电影宽银幕镜头那种）', pick: { id: 'anaPick', tip: '光条颜色' }, fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'anaLen', lab: '拉长', min: 0, max: 1, step: 0.01, tip: '光条长度', fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'halo', lab: '红晕', min: 0, max: 1, step: 0.01, tip: '高光外圈一圈红橙晕（CineStill 800T 胶片那种）', fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'haloR', lab: '晕宽', min: 0, max: 1, step: 0.01, fmt: (v) => Math.round(v * 100) + '%' },
+    ] },
+    gGlitch: { title: '故障', segFirst: true, reseed: 'gSeed', seg: { k: 'glitch', opts: [['off', '关'], ['artifact', '块状'], ['wave', '波浪'], ['signal', '信号'], ['diverge', '错位'], ['vhs', '录像带']] }, rows: [
+      { k: 'gAmt', lab: '强度', min: 0, max: 1, step: 0.01, fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'gDensity', lab: '密度', min: 0, max: 1, step: 0.01, tip: '裂多少处', fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'gSize', lab: '大小', min: 0, max: 1, step: 0.01, tip: '块/波/条带的尺寸', fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'gShift', lab: '色偏', min: 0, max: 1, step: 0.01, tip: '红绿蓝分开多少', fmt: (v) => Math.round(v * 100) + '%' },
+    ] },
+    gHalf: { title: '半调', segFirst: true, seg: { k: 'halftone', opts: [['off', '关'], ['color', '彩色网点'], ['screen', '丝网'], ['news', '报纸']] }, rows: [
+      { k: 'htSize', lab: '网点', min: 0, max: 1, step: 0.01, tip: '网点大小', fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'htAngle', lab: '角度', min: 0, max: 90, step: 1, fmt: (v) => Math.round(v) + '°' },
+      { k: 'htMix', lab: '混合', min: 0, max: 1, step: 0.01, tip: '和原画面的比例', fmt: (v) => Math.round(v * 100) + '%' },
+    ] },
+    gTex: { title: '质感', rows: [
+      { k: 'grain', lab: '颗粒', min: 0, max: 1, step: 0.01, fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'grainSize', lab: '粒径', min: 0, max: 1, step: 0.01, tip: '颗粒大小', fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'scan', lab: '扫描线', min: 0, max: 1, step: 0.01, tip: 'CRT 显示器那种横纹', fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'scanDensity', lab: '线密度', min: 0, max: 1, step: 0.01, fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'pixel', lab: '像素化', min: 0, max: 1, step: 0.01, fmt: (v) => Math.round(v * 100) + '%' },
+    ] },
+
+    gOil: { title: '油画', segFirst: true, reseed: 'oilSeed', reseedTip: '同样的参数，换一种笔触排布', seg: { k: 'oil', opts: [['off', '关'], ['real', '写实'], ['impr', '印象派'], ['knife', '厚涂']] }, rows: [
+      { k: 'oilAmt', lab: '强度', min: 0, max: 1, step: 0.01, tip: '0 = 原图，100% = 满油画', fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'oilBrush', lab: '笔触', min: 0, max: 1, step: 0.01, tip: '笔有多粗', fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'oilLen', lab: '长度', min: 0, max: 1, step: 0.01, tip: '一笔拖多长', fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'oilDetail', lab: '细节', min: 0, max: 1, step: 0.01, tip: '脸、眼睛这些地方笔触自动变细的程度', fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'oilImpasto', lab: '凸起', min: 0, max: 1, step: 0.01, tip: '颜料凸起有多高（凹凸光影 + 油光）', fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'oilLight', lab: '光向', min: 0, max: 360, step: 1, tip: '凸起的颜料被从哪个方向照亮（135°=左上）', fmt: (v) => Math.round(v) + '°' },
+      { k: 'oilCanvas', lab: '画布', min: 0, max: 1, step: 0.01, tip: '画布织纹有多明显（预览图小看不太出，贴回大图才清楚）', fmt: (v) => Math.round(v * 100) + '%' },
+    ] },
+
+
+    gTrail: { title: '慢门拖影', segFirst: true, note: 'mbNote', seg: { k: 'mb', opts: [['off', '关'], ['trail', '拖影'], ['ghost', '残影'], ['pan', '追焦'], ['shake', '晃动']] }, rows: [
+      { k: 'mbAmt', lab: '强度', min: 0, max: 1, step: 0.01, tip: '0 = 原图', fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'mbLen', lab: '长度', min: 0, max: 1, step: 0.01, tip: '拖多长（按画面长边算，预览和贴回一样）', fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'mbAngle', lab: '方向', min: 0, max: 360, step: 1, tip: '往哪边拖：0°=右 90°=上 180°=左 270°=下（追焦只看横竖斜）', fmt: (v) => Math.round(v) + '°' },
+      { k: 'mbGhosts', lab: '残影数', min: 2, max: 12, step: 1, tip: '只管「残影」：拉出几个虚影', fmt: (v) => Math.round(v) + ' 个' },
+      { k: 'mbDecay', lab: '衰减', min: 0, max: 1, step: 0.01, tip: '越远越淡（0 = 一样浓）', fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'mbSharp', lab: '人物清晰', min: 0, max: 1, step: 0.01, tip: '100% = 人物完全清楚、压在拖影上面；0 = 人物自己也拖糊（晃动 = 闪光定格的比例）', fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'mbHi', lab: '亮部拉丝', min: 0, max: 1, step: 0.01, tip: '亮的地方（灯、高光）多拉出一道光', fmt: (v) => Math.round(v * 100) + '%' },
+      { k: 'mbRGB', lab: '彩色分离', min: 0, max: 1, step: 0.01, tip: '红绿蓝拖的长度不一样，拖影边上出彩边', fmt: (v) => Math.round(v * 100) + '%' },
+    ] },
   };
   const inputs = {};
+
   function buildGroup(id, def) {
     const g = $(id);
-    g.innerHTML = '<div class="gt">' + def.title + '<span class="sp"></span></div>';
-    if (def.seg && id === 'gStreak') g.appendChild(buildSeg(def.seg));
+    g.innerHTML = '';
+    if (def.seg && (id === 'gStreak' || def.segFirst)) {
+      const sg = buildSeg(def.seg);
+
+      if (def.reseed) { const rs = document.createElement('div'); rs.className = 'rs'; rs.setAttribute('data-pass', ''); rs.dataset.k = def.reseed; rs.title = def.reseedTip || '同样的参数，换一种随机裂法'; rs.textContent = '换一下'; sg.appendChild(rs); }
+      g.appendChild(sg);
+    }
+    if (def.note) { const nt = document.createElement('div'); nt.className = 'gnote'; nt.id = def.note; g.appendChild(nt); }
     if (def.color) {
       const row = document.createElement('div'); row.className = 'crow';
-      row.innerHTML = '<input type="color" id="tintPick" data-pass title="辉光的颜色" /><span>光色</span><span class="sp" style="flex:1"></span><span id="tintHex" style="color:var(--text-dim);font-size:10px"></span>';
+      row.innerHTML = '<span style="flex:0 0 auto">光色</span><input type="color" id="tintPick" data-pass title="辉光的颜色" /><span id="tintHex" style="opacity:.7;font-size:11px"></span>';
       g.appendChild(row);
     }
     for (const r of def.rows) {
       const row = document.createElement('div'); row.className = 'srow';
-      row.innerHTML = '<div class="lab" data-k="' + r.k + '" title="' + (r.tip ? r.tip + '；' : '') + '双击恢复默认">' + r.lab + '<span class="v"></span></div>'
+      row.innerHTML = '<div class="hd"><div class="lab" data-k="' + r.k + '" title="' + (r.tip ? r.tip + '；' : '') + '双击恢复默认">' + r.lab + '</div>'
+        + (r.pick ? '<input type="color" class="pk" id="' + r.pick.id + '" data-pass title="' + r.pick.tip + '" />' : '')
+        + '<span class="v"></span></div>'
         + '<input type="range" data-k="' + r.k + '" min="' + r.min + '" max="' + r.max + '" step="' + r.step + '" data-pass />';
       g.appendChild(row);
-      inputs[r.k] = { el: row.querySelector('input'), v: row.querySelector('.v'), fmt: r.fmt, inv: !!r.inv };
+      inputs[r.k] = { el: row.querySelector('input[type="range"]'), v: row.querySelector('.v'), fmt: r.fmt, inv: !!r.inv };
+      if (window.ORANGE_NUM_EDIT) window.ORANGE_NUM_EDIT(inputs[r.k].v, { set: (n) => window.ORANGE_NUM_SET(inputs[r.k].v, n) });
     }
     if (def.seg && id === 'gColor') g.appendChild(buildSeg(def.seg));
   }
@@ -187,7 +429,7 @@
   }
   for (const id in SLIDERS) buildGroup(id, SLIDERS[id]);
 
-  // 存储值 ⇄ 滑杆显示值（inv 的滑杆按 1−值）
+
   const toUI = (k, v) => (inputs[k].inv ? 1 - v : v);
   const fromUI = (k, v) => (inputs[k].inv ? 1 - v : v);
   function syncUI() {
@@ -197,30 +439,152 @@
       seg.querySelectorAll('.s').forEach((s) => s.classList.toggle('on', String(s.dataset.val) === String(st.p[k])));
     });
     $('tintPick').value = st.p.tint; $('tintHex').textContent = st.p.tint;
+    $('anaPick').value = st.p.anaColor || GE.DEFAULTS.anaColor;
+    updCounts();
   }
-  // 滑杆：input 事件即渲染（rAF 合并）；标签双击=恢复该项默认
+
+  function paramsChanged() { updCounts(); mbAfterChange(); updBake(); }
+
   document.getElementById('ctrl').addEventListener('input', (e) => {
     const el = e.target;
-    if (el.matches('input[type="range"]')) { const k = el.dataset.k, ui = Number(el.value); st.p[k] = fromUI(k, ui); inputs[k].v.textContent = inputs[k].fmt(ui); schedule(); }
-    else if (el.id === 'tintPick') { st.p.tint = el.value; $('tintHex').textContent = el.value; schedule(); }
+
+    if (el.id === 'mStrength') { mSetStrength(Number(el.value)); return; }
+    if (el.matches('input[type="range"]')) { const k = el.dataset.k, ui = Number(el.value); st.p[k] = fromUI(k, ui); inputs[k].v.textContent = inputs[k].fmt(ui); schedule(); paramsChanged(); }
+    else if (el.id === 'tintPick') { st.p.tint = el.value; $('tintHex').textContent = el.value; schedule(); paramsChanged(); }
+    else if (el.id === 'anaPick') { st.p.anaColor = el.value; schedule(); paramsChanged(); }
   });
+
+  const CHEV = SVG('<polyline points="9 6 15 12 9 18"/>');
+  const ICO_RESET = SVG('<path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 3 3 9 9 9"/>');
+
+  const GKEYS = {};
+  for (const id in SLIDERS) {
+    const d = SLIDERS[id];
+    GKEYS[id] = d.rows.map((r) => r.k).concat(d.seg ? [d.seg.k] : [], d.color ? ['tint'] : [], d.rows.some((r) => r.pick) ? ['anaColor'] : []);
+  }
+  const BASE = Object.assign({}, GE.DEFAULTS, { thr: THR_OFF });
+  const differs = (k) => (typeof BASE[k] === 'number' ? Math.abs(Number(st.p[k]) - BASE[k]) > 1e-6 : String(st.p[k]) !== String(BASE[k]));
+  document.querySelectorAll('#groups .sec-h.tab').forEach((h) => {
+    const t = h.textContent, g = h.dataset.g;
+    h.innerHTML = '<span class="chev">' + CHEV + '</span><span class="t">' + t + '</span><span class="cnt"></span><span class="sp"></span>'
+      + (GKEYS[g] ? '<span class="rs2 ico-btn" data-pass data-rs="' + g + '" title="这一组回到默认">' + ICO_RESET + '</span>' : '');
+  });
+  function updCounts() {
+    for (const g in GKEYS) {
+      const h = document.querySelector('.sec-h[data-g="' + g + '"]'); if (!h) continue;
+      const n = GKEYS[g].filter(differs).length, c = h.querySelector('.cnt'), r = h.querySelector('.rs2');
+      if (c) { c.textContent = n ? String(n) : ''; c.classList.toggle('on', n > 0); }
+      if (r) r.classList.toggle('on', n > 0);
+    }
+  }
+  const OPEN_DEF = { gBloom: true, gLight: true, gTrail: true, gMatch: true };
+  let secOpen = {};
+  try { secOpen = JSON.parse(localStorage.getItem('glow.open') || '{}') || {}; } catch (e) { secOpen = {}; }
+  const isOpen = (g) => (Object.prototype.hasOwnProperty.call(secOpen, g) ? !!secOpen[g] : !!OPEN_DEF[g]);
+  let curCat = 'glow';
+  function applySecs() {
+    document.querySelectorAll('#groups .sec').forEach((sec) => {
+      const vis = sec.dataset.c === curCat, op = isOpen(sec.dataset.g);
+      sec.hidden = !vis;
+      sec.classList.toggle('open', op);
+      const gp = sec.querySelector('.grp'); if (gp) gp.classList.toggle('on', vis && op);
+    });
+  }
+  function setOpen(g, on) {
+    secOpen[g] = !!on;
+    try { localStorage.setItem('glow.open', JSON.stringify(secOpen)); } catch (e) {}
+    applySecs();
+  }
+
+  function showCat(c, g) {
+    curCat = c;
+    document.querySelectorAll('#cats .cat').forEach((x) => x.classList.toggle('on', x.dataset.c === c));
+    if (g) secOpen[g] = true;
+    applySecs();
+    if (g) { const sec = document.querySelector('#groups .sec[data-g="' + g + '"]'); if (sec) sec.scrollIntoView({ block: 'nearest' }); }
+    setMatchMode(c === 'match');
+  }
+  $('cats').addEventListener('click', (e) => { const cat = e.target.closest('.cat[data-c]'); if (cat) showCat(cat.dataset.c); });
   document.getElementById('ctrl').addEventListener('click', (e) => {
+    const rs2 = e.target.closest('[data-rs]');
+    if (rs2) {
+      e.stopPropagation();
+      for (const k of (GKEYS[rs2.dataset.rs] || [])) st.p[k] = BASE[k];
+      syncUI(); schedule(); paramsChanged();
+      return;
+    }
+    const tab = e.target.closest('.tab[data-g]');
+    if (tab) { setOpen(tab.dataset.g, !isOpen(tab.dataset.g)); return; }
+    const lnk = e.target.closest('[data-act="mbretry"]');
+    if (lnk) { T.err = ''; T.failSeq = -1; ensureMask(true); return; }
     const s = e.target.closest('.seg .s');
     if (s) {
       const k = s.parentElement.dataset.k;
-      st.p[k] = k === 'blend' ? s.dataset.val : Number(s.dataset.val);
-      syncUI(); schedule();
+      st.p[k] = (k === 'blend' || k === 'glitch' || k === 'halftone' || k === 'oil' || k === 'mb') ? s.dataset.val : Number(s.dataset.val);
+      syncUI(); schedule(); paramsChanged();
+      return;
     }
-  });
-  document.getElementById('ctrl').addEventListener('dblclick', (e) => {
-    const lab = e.target.closest('.lab[data-k]');
-    if (lab) { st.p[lab.dataset.k] = GE.DEFAULTS[lab.dataset.k]; syncUI(); schedule(); }
+    const rs = e.target.closest('.seg .rs');
+    if (rs) { const k = rs.dataset.k || 'gSeed'; st.p[k] = ((Number(st.p[k]) || 1) + 1) % 100000; schedule(); }
   });
 
-  // ---------- 渲染（rAF 合并；对比态画原图） ----------
+  document.getElementById('ctrl').addEventListener('dblclick', (e) => {
+    const lab = e.target.closest('.lab[data-k]');
+    if (lab) { st.p[lab.dataset.k] = GE.DEFAULTS[lab.dataset.k]; syncUI(); schedule(); paramsChanged(); }
+  });
+
+
+
+
+  const MB_NAMES = { lite: 'BiRefNet 小号', full: 'BiRefNet 完整版', ben2: 'BEN2', hair: '发丝精修' };
+  const mbNeedsMask = (p) => (p.mb === 'trail' || p.mb === 'ghost' || p.mb === 'pan') && Number(p.mbAmt) > 0.001 && Number(p.mbLen) > 0.001;
+  const T = { mask: null, mw: 0, mh: 0, seq: -1, pending: false, err: '', needModel: false, model: '', cover: 0, failSeq: -1 };
+  let capSeq = 0;
+  const maskReady = () => !!T.mask && T.seq === capSeq;
+  function mbNote() {
+    const el = $('mbNote'); if (!el) return;
+    const p = st.p;
+    let html = '', warn = false;
+    if (p.mb === 'shake') html = '整张一起拖（不用认人物）';
+    else if (p.mb !== 'off') {
+      if (!st.orig) html = '读了画面后会自动认出人物';
+      else if (T.pending) html = '正在认人物…（用进度卡背面「本地模型 · 抠图」选的模型）';
+      else if (maskReady()) html = '已认出人物（占画面 ' + Math.round(T.cover * 100) + '%）· ' + (MB_NAMES[T.model] || T.model || '') + ' · <span class="lnk" data-act="mbretry">重新认</span>';
+      else if (T.err) { warn = true; html = '认人物没成功：' + T.err.replace(/[<>&]/g, '') + (T.needModel ? '（到进度卡背面「本地模型」下载）' : '') + ' · <span class="lnk" data-act="mbretry">重试</span>'; }
+    }
+    el.innerHTML = html; el.classList.toggle('warn', warn);
+  }
+  function mbAfterChange() { if (mbNeedsMask(st.p) && st.orig && !maskReady() && !T.pending && T.failSeq !== capSeq) ensureMask(); mbNote(); }
+  async function ensureMask(force) {
+    if (!st.orig || T.pending) return;
+    if (!force && maskReady()) return;
+    const seq = capSeq;
+    T.pending = true; T.err = ''; T.needModel = false; mbNote(); updBake();
+    try {
+      const [w, h] = fitSize(st.orig.w, st.orig.h, 2048);
+      const c = mkCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(st.orig.img, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h).data;
+      const r = await window.orange.glow('subject', { rgba: new Uint8Array(d.buffer, d.byteOffset, d.byteLength), w, h });
+      if (seq !== capSeq) return;
+      if (!r || !r.ok) { T.err = (r && r.error) || '认不出人物'; T.needModel = !!(r && r.needModel); T.failSeq = seq; glog('认人物失败 ' + T.err); return; }
+      T.mask = r.mask instanceof Uint8Array ? r.mask : new Uint8Array(r.mask); T.mw = r.w; T.mh = r.h; T.seq = seq; T.model = r.model || ''; T.cover = Number(r.cover) || 0;
+      if (st.pipe) st.pipe.setMask(T.mask, T.mw, T.mh);
+      glog('认人物 ' + w + 'x' + h + ' ' + T.model + ' ' + (r.ms || 0) + 'ms 占 ' + Math.round(T.cover * 100) + '%');
+      schedule();
+    } catch (e) { if (seq === capSeq) { T.err = (e && e.message) || String(e); T.failSeq = seq; } }
+    finally {
+      T.pending = false;
+      mbNote(); updBake();
+      if (seq !== capSeq && mbNeedsMask(st.p)) ensureMask();
+    }
+  }
+
+
   let raf = 0;
   function schedule() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); }
   function render() {
+    if (matchMode) { mDraw(); return; }
     if (!st.pipe) return;
     const cv = $('cv'), g = cv.getContext('2d');
     if (st.cmp) { g.putImageData(st.orig.preview, 0, 0); return; }
@@ -230,7 +594,7 @@
     $('tag').textContent = st.pctx ? ((st.pctx.fullMode ? '全图 ' : '选区 ') + st.orig.w + '×' + st.orig.h + ' · 预览 ' + r.width + '×' + r.height + ' · ' + r.ms + 'ms') : '';
   }
 
-  // ---------- 读取画面 ----------
+
   const loadImg = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('图片解码失败')); im.src = src; });
   async function capture() {
     if (st.busy) return;
@@ -247,20 +611,28 @@
       cg.drawImage(img, 0, 0, pw, ph);
       const preview = cg.getImageData(0, 0, pw, ph);
       st.orig = { img, w: W, h: H, preview };
-      st.pctx = { docId: r.docId, selection: r.selection, fullMode: r.fullMode };
+      st.pctx = { docId: r.docId, selection: r.selection, fullMode: r.fullMode, srgb: !!r.srgb, profile: r.profile || '' };
       st.pipe = GE.createPipeline(preview.data, pw, ph);
+      capSeq++; T.mask = null; T.seq = -1; T.err = ''; T.failSeq = -1;
+      mSetSource(img, W, H, preview);
+      if (!$('presetSel').value) { st.p.thr = THR_OFF; syncUI(); }
       const cv = $('cv'); cv.width = pw; cv.height = ph;
       $('hint').classList.add('off');
-      $('btnCmp').disabled = false; $('btnBake').disabled = false;
-      stat((r.fullMode ? '已读取整幅画布' : '已读取选区') + ' ' + W + '×' + H + (r.note && !r.fullMode ? ' · ' + r.note : ''), 'ok');
+      $('btnCmp').disabled = false; updBake();
+      stat('已读取' + (r.fullMode ? '画布' : '选区') + (r.note ? ' · ' + r.note : ''), 'ok');
+      $('res').textContent = W + '×' + H;
+      fitHead();
       render();
+      mbAfterChange();
+
+      if (matchMode && M.refId) await mCompute(false);
     } catch (e) { stat('读取失败: ' + (e.message || e), 'err'); glog('capture 异常 ' + (e.stack || e)); }
     finally { st.busy = false; $('btnCap').classList.remove('busy'); }
   }
   const img64 = (s) => (s && s.indexOf(',') !== -1) ? s.split(',')[1] : s;
   $('btnCap').addEventListener('click', capture);
 
-  // ---------- 对比（按住看原图） ----------
+
   const cmpOn = () => { if (!st.pipe) return; st.cmp = true; $('stage').classList.add('cmp'); render(); };
   const cmpOff = () => { if (!st.cmp) return; st.cmp = false; $('stage').classList.remove('cmp'); render(); };
   $('btnCmp').addEventListener('mousedown', cmpOn);
@@ -268,35 +640,85 @@
   window.addEventListener('blur', cmpOff);
   $('btnCmp').addEventListener('mouseleave', cmpOff);
 
-  // ---------- 置入 PS：全分辨率重算 → 黑底辉光层 PNG → 主进程贴回 ----------
+
+
+
+  let bakeWorker = null, bakeSeq = 0;
+  function bakeMain() {
+    self.onmessage = (e) => {
+      const { id, data, W, H, p, aux } = e.data;
+      try {
+        const po = { onProgress: (f, msg) => self.postMessage({ id, prog: f, msg }) };
+        if (aux && aux.mask) { po.mask = aux.mask; po.mw = aux.mw; po.mh = aux.mh; }
+        const pipe = self.GlowEngine.createPipeline(new Uint8ClampedArray(data), W, H, po);
+        const r = pipe.render(p);
+        const fxOn = !!r.filtersActive;
+        const merged = fxOn ? pipe.final(p) : ((r.lensActive && r.lensLayer) ? pipe.merge(p) : null);
+        const out = merged || r.layer;
+        self.postMessage({ id, done: true, out, ms: r.ms, fxOn, merged: !!merged }, [out.buffer]);
+      } catch (err) { self.postMessage({ id, done: true, error: String((err && err.message) || err) }); }
+    };
+  }
+  function bakeCompute(data, W, H, p, onProg, aux) {
+    const local = () => {
+      const full = GE.createPipeline(data, W, H, aux && aux.mask ? { mask: aux.mask, mw: aux.mw, mh: aux.mh } : undefined);
+      const r = full.render(p), fxOn = !!r.filtersActive;
+      const merged = fxOn ? full.final(p) : ((r.lensActive && r.lensLayer) ? full.merge(p) : null);
+      return { out: merged || r.layer, ms: r.ms, fxOn, merged: !!merged };
+    };
+    try {
+      if (!bakeWorker) {
+        const SRC = 'self.GlowEngine = (' + window.GLOW_ENGINE_FACTORY.toString() + ')();\n(' + bakeMain.toString() + ')();';
+        bakeWorker = new Worker(URL.createObjectURL(new Blob([SRC], { type: 'text/javascript' })));
+      }
+    } catch (e) { glog('烘焙 Worker 起不来，主线程算: ' + (e.message || e)); bakeWorker = null; return Promise.resolve(local()); }
+    const id = ++bakeSeq, wk = bakeWorker;
+    return new Promise((resolve, reject) => {
+      const onMsg = (e) => {
+        const m = e.data;
+        if (!m || m.id !== id) return;
+        if (!m.done) { if (onProg) onProg(m.prog, m.msg); return; }
+        wk.removeEventListener('message', onMsg); wk.removeEventListener('error', onErr);
+        if (m.error) reject(new Error(m.error)); else resolve(m);
+      };
+      const onErr = (e) => { wk.removeEventListener('message', onMsg); wk.removeEventListener('error', onErr); bakeWorker = null; reject(new Error('烘焙 Worker 出错: ' + (e.message || e))); };
+      wk.addEventListener('message', onMsg); wk.addEventListener('error', onErr);
+      wk.postMessage({ id, data, W, H, p: Object.assign({}, p), aux: aux && aux.mask ? { mask: aux.mask.slice(), mw: aux.mw, mh: aux.mh } : null }, [data.buffer]);
+    });
+  }
   async function bake() {
     if (!st.orig || !st.pctx || st.busy) return;
+    if (mbNeedsMask(st.p) && !maskReady()) { stat(T.pending ? '还在认人物，认完再置入' : '慢门拖影要先认出人物（' + (T.err || '还没认') + '）', 'err'); return; }
     st.busy = true; $('btnBake').classList.add('busy'); stat('全分辨率烘焙中…');
     try {
-      await new Promise((r) => setTimeout(r, 30));   // 让状态字先画出来
+      await new Promise((r) => setTimeout(r, 30));
       const W = st.orig.w, H = st.orig.h;
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const g = c.getContext('2d', { willReadFrequently: true });
       g.drawImage(st.orig.img, 0, 0, W, H);
-      const full = GE.createPipeline(g.getImageData(0, 0, W, H).data, W, H);
-      const r = full.render(st.p);
-      // 镜头色散开着：**合成一层**再贴（0916 用户裁定：只要一个图层，且色散不许丢像素）。
-      // 原来贴两层（色散正常/100% 在下 + 辉光滤色在上），现在软件里先把辉光焊进色散图，贴回只有一个「来福辉光」。
-      // 等价性由引擎 merge() 保证（黑底辉光在滤色下对底色恒等，提前算好而已），不是近似。
-      const merged = (r.lensActive && r.lensLayer) ? full.merge(st.p) : null;
-      g.putImageData(new ImageData(merged || r.layer, W, H), 0, 0);
-      const dataUrl = c.toDataURL('image/png');
-      stat('置入 PS 中…（' + W + '×' + H + ' · 算 ' + r.ms + 'ms' + (merged ? ' · 色散已合并' : '') + '）');
-      const res = await window.orange.glow('bake', { dataUrl, pctx: st.pctx, params: st.p, lensMerged: !!merged });
+
+
+
+
+      const r = await bakeCompute(g.getImageData(0, 0, W, H).data, W, H, st.p, (f, msg) => stat('全分辨率烘焙中… ' + (msg || '') + ' ' + Math.round(f * 100) + '%'), maskReady() ? { mask: T.mask, mw: T.mw, mh: T.mh } : null);
+      const fxOn = !!r.fxOn, merged = !!r.merged;
+      g.putImageData(new ImageData(r.out, W, H), 0, 0);
+
+
+      const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
+      if (!blob) throw new Error('PNG 编码失败（图太大了？把生图设置里的上传分辨率调小一档试试）');
+      const png = new Uint8Array(await blob.arrayBuffer());
+      stat('置入 PS 中…（' + W + '×' + H + ' · 算 ' + r.ms + 'ms' + (fxOn ? ' · 滤镜已合成' : merged ? ' · 色散已合并' : '') + '）');
+      const res = await window.orange.glow('bake', { png, pctx: st.pctx, params: st.p, lensMerged: merged && !fxOn, fxMerged: fxOn });
       if (!res.ok) { stat(res.error || '置入失败', 'err'); return; }
-      stat('✓ 已置入「来福辉光」' + (res.warn ? '（' + res.warn + '）' : ''), 'ok');
+      stat('✓ 已置入「' + (res.layer && /^来福/.test(res.layer) ? res.layer : '来福辉光') + '」' + (res.warn ? '（' + res.warn + '）' : ''), 'ok');
       flashRing();
     } catch (e) { stat('烘焙失败: ' + (e.message || e), 'err'); glog('bake 异常 ' + (e.stack || e)); }
     finally { st.busy = false; $('btnBake').classList.remove('busy'); }
   }
-  $('btnBake').addEventListener('click', bake);
-  // 置入成功闪一下边框：光环是 .lg 里的子元素（glass.js 释放归位同款）。
-  // ⚠第一版把 glowring 类直接加在 #card 根元素上 → 该类自带 opacity:0 + pointer-events:none → 整张卡当场隐身（0912 用户实报"辉光点了不出现"）
+  $('btnBake').addEventListener('click', () => (matchMode ? mBake() : bake()));
+
+
   function flashRing() {
     const c = $('card');
     let ring = c.querySelector(':scope > .glowring');
@@ -304,23 +726,42 @@
     ring.classList.remove('once'); void ring.offsetWidth; ring.classList.add('once');
   }
 
-  // ---------- 预设 ----------
+
   function fillPresets(list, selId) {
     st.presets = list || [];
     const sel = $('presetSel');
     sel.innerHTML = '<option value="">— 自定义 —</option>' + st.presets.map((p) => '<option value="' + p.id + '">' + (p.factory ? '★ ' : '') + p.name + '</option>').join('');
     sel.value = selId || '';
     if (sel.value !== (selId || '')) sel.value = '';
+    renderPresetList();
   }
+  function renderPresetList() {
+    const cur = $('presetSel').value;
+    const p = st.presets.find((x) => x.id === cur);
+    $('presetName').textContent = p ? p.name : '自定义';
+    $('presetList').innerHTML = st.presets.map((x) => '<div class="pi' + (x.id === cur ? ' on' : '') + '" data-pass data-id="' + x.id + '">' + (x.factory ? '★ ' : '') + x.name + '</div>').join('');
+  }
+  $('presetBtn').addEventListener('click', () => $('presetPanel').classList.toggle('on'));
+  $('presetList').addEventListener('click', (e) => {
+    const it = e.target.closest('.pi[data-id]');
+    if (!it) return;
+    $('presetSel').value = it.dataset.id;
+    $('presetSel').dispatchEvent(new Event('change'));
+    $('presetPanel').classList.remove('on');
+  });
+  document.addEventListener('mousedown', (e) => {
+    if ($('presetPanel').classList.contains('on') && !e.target.closest('#presetPanel') && !e.target.closest('#presetBtn')) $('presetPanel').classList.remove('on');
+  });
   async function loadPresets(selId) {
     const r = await window.orange.glow('presets');
     if (r && r.ok) fillPresets(r.presets, selId);
   }
   $('presetSel').addEventListener('change', () => {
     const p = st.presets.find((x) => x.id === $('presetSel').value);
+    renderPresetList();
     if (!p) return;
     st.p = Object.assign({}, GE.DEFAULTS, p.params);
-    syncUI(); schedule(); stat('已套用预设「' + p.name + '」', 'ok');
+    syncUI(); schedule(); paramsChanged(); stat('已套用预设「' + p.name + '」', 'ok');
   });
   $('btnSave').addEventListener('click', () => { $('saveRow').classList.toggle('on'); if ($('saveRow').classList.contains('on')) { $('saveName').focus(); } });
   async function doSave() {
@@ -333,12 +774,12 @@
   }
   $('btnSaveOk').addEventListener('click', doSave);
   $('saveName').addEventListener('keydown', (e) => { if (e.key === 'Enter') doSave(); if (e.key === 'Escape') $('saveRow').classList.remove('on'); });
-  // 删除：二段确认（原生 confirm 禁用）
+
   let delArm = 0;
   $('btnDel').addEventListener('click', async () => {
     const id = $('presetSel').value;
     const p = st.presets.find((x) => x.id === id);
-    if (!p) { stat('先在下拉里选一个用户预设', 'err'); return; }
+    if (!p) { stat('先在预设列表里选一个用户预设', 'err'); return; }
     if (p.factory) { stat('出厂预设不能删', 'err'); return; }
     if (Date.now() - delArm > 2500) { delArm = Date.now(); $('btnDel').classList.add('confirm'); stat('再点一次确认删除「' + p.name + '」'); setTimeout(() => $('btnDel').classList.remove('confirm'), 2500); return; }
     delArm = 0; $('btnDel').classList.remove('confirm');
@@ -348,12 +789,538 @@
   });
   $('btnFolder').addEventListener('click', () => window.orange.glow('open-folder'));
 
+
+
+
+
+  const CE = window.ColorEngine;
+  const API = window.orange;
+  const MN = CE.N_DEFAULT;
+  const STAT_LONG = 512;
+  const M = {
+    src: null,
+    refs: [], refId: '', refRgb: null, refCacheKey: '', refName: '',
+    scheme: 'combo', mode: 'adjust',
+    splitX: 0.5, strength: 100,
+    lut: null, fit: null, ms: 0,
+    full: null,
+    cnvOrig: null, cnvFull: null, cnvMix: null,
+    errBefore: 0, errAfter: 0, gen: 0,
+  };
+  const HINT_GLOW = $('hint').innerHTML;
+  const HINT_MATCH = '点左上角相机，把 PS 当前画面拿进来<br>再从右边点一张参考图，就按它的调色去匹配<br>拖画面上的竖线左右对比（左边原图 / 右边追色后）';
+  const TIP_BAKE_GLOW = $('btnBake').title;
+  const TIP_BAKE_MATCH = '置入 PS：可编辑=当前图层上方多一个「来福追色」调整层组；精确=一层「来福追色」像素层。原图层不动';
+  $('icoRefFolder').innerHTML = SVG('<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>');
+  const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const fitSize = (w, h, long) => { const k = Math.min(1, long / Math.max(w, h)); return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))]; };
+  function rgbaOf(img, w, h) {
+    const c = mkCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, w, h);
+    return g.getImageData(0, 0, w, h);
+  }
+  const setErr = (t, warn) => { const el = $('mErr'); el.textContent = t || ''; el.className = warn ? 'warn' : ''; };
+
+  function updBake() {
+    const b = $('btnBake');
+
+    const waitMask = !matchMode && !!st.pipe && mbNeedsMask(st.p) && !maskReady();
+    b.disabled = matchMode ? !(M.src && M.lut) : (!st.pipe || waitMask);
+    b.title = matchMode ? TIP_BAKE_MATCH : waitMask ? '慢门拖影：等人物认出来才能置入' : TIP_BAKE_GLOW;
+  }
+  function setMatchMode(on) {
+    on = !!on;
+    if (on === matchMode) return;
+    matchMode = on;
+    document.body.classList.toggle('matchmode', on);
+    $('hint').innerHTML = on ? HINT_MATCH : HINT_GLOW;
+    cmpOff();
+    $('presetPanel').classList.remove('on');
+    if (on) {
+
+      mLoadRefs(true).then(() => { if (matchMode && M.src && M.refId && !M.lut) mCompute(false); });
+    } else { $('tagL').hidden = $('tagR').hidden = true; }
+    updBake();
+    fitHead();
+    render();
+  }
+
+
+  const SHORT = { combo: '组合', mkl: '三维线性', reinhard: '均值方差', hist: '直方图' };
+  $('mSchemes').innerHTML = '<span class="mlbl">方案</span>' + CE.METHODS.map((m) =>
+    '<div class="mch" data-pass data-k="' + m.id + '" title="' + m.desc + '">'
+    + (SHORT[m.id] || m.name) + (m.id === 'combo' ? '<small>推荐</small>' : '') + '</div>').join('');
+  try {
+    const sc = localStorage.getItem('match.scheme'); if (sc && CE.METHOD_IDS.indexOf(sc) >= 0) M.scheme = sc;
+    const md = localStorage.getItem('match.mode'); if (md === 'adjust' || md === 'bake') M.mode = md;
+  } catch (e) {}
+  const mMarks = () => {
+    document.querySelectorAll('#mSchemes .mch').forEach((x) => x.classList.toggle('on', x.dataset.k === M.scheme));
+    document.querySelectorAll('#mModes .mch').forEach((x) => x.classList.toggle('on', x.dataset.v === M.mode));
+  };
+  mMarks();
+  $('mSchemes').addEventListener('click', (e) => {
+    const el = e.target.closest('.mch[data-k]');
+    if (!el) return;
+    M.scheme = el.dataset.k;
+    try { localStorage.setItem('match.scheme', M.scheme); } catch (e2) {}
+    mMarks();
+    mCompute(true);
+  });
+  $('mModes').addEventListener('click', (e) => {
+    const el = e.target.closest('.mch[data-v]');
+    if (!el) return;
+    M.mode = el.dataset.v;
+    try { localStorage.setItem('match.mode', M.mode); } catch (e2) {}
+    mMarks();
+    mRebuildFull(); mDraw(); mShowGap();
+    stat(M.mode === 'adjust' ? '可编辑：PS 里建真调整层（曲线 / 通道混合器，用不上的不建），之后能随时改' : '精确：按颜色表烘一层像素，最像参考图，置入后改不了参数', 'ok');
+  });
+
+
+  function mSetStrength(v) {
+    M.strength = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+    $('mStrength').value = M.strength;
+    $('mStrengthV').textContent = M.strength + '%';
+    mDraw();
+  }
+  $('stage').addEventListener('wheel', (e) => {
+    if (!matchMode || !M.full) return;
+    if (e.target.closest('#ctrl') || e.target.closest('#mRefs')) return;
+    e.preventDefault();
+    mSetStrength(M.strength + (e.deltaY < 0 ? 2 : -2));
+  }, { passive: false });
+
+
+
+
+  let mDrag = null;
+  const cvRect = () => {
+    const cv = $('cv'), r = cv.getBoundingClientRect();
+    const w = cv.width, h = cv.height;
+    if (!r.width || !r.height || !w || !h) return null;
+    const k = Math.min(r.width / w, r.height / h);
+    const dw = w * k, dh = h * k;
+    return { x0: r.left + (r.width - dw) / 2, x1: r.left + (r.width + dw) / 2, y0: r.top + (r.height - dh) / 2, y1: r.top + (r.height + dh) / 2, dw };
+  };
+  const mSplitAt = (cx) => {
+    if (!mDrag) return;
+    const x = Math.max(0, Math.min(1, (cx - mDrag.rect.x0) / mDrag.rect.dw));
+    if (Math.abs(x - M.splitX) < 1e-6) return;
+    M.splitX = x;
+    mDraw();
+  };
+
+  window.__ringFree = (x, y, e) => {
+    const t = (e && e.target) || document.elementFromPoint(x, y);
+    if (!t || !t.closest || t.closest('#tools, #ctrl, #head, #mRefs, #presetDock, .psplit')) return false;
+    const rect = cvRect();
+    if (!rect) return true;
+    return x < rect.x0 - 1 || x > rect.x1 + 1 || y < rect.y0 - 1 || y > rect.y1 + 1;
+  };
+  $('stage').addEventListener('pointerdown', (e) => {
+    if (!matchMode || e.button !== 0 || !M.src) return;
+    if (e.target.closest('#tools') || e.target.closest('#ctrl') || e.target.closest('#head') || e.target.closest('#mRefs') || e.target.closest('#presetDock') || e.target.closest('.psplit')) return;
+    const rect = cvRect();
+    if (!rect) return;
+    if (e.clientX < rect.x0 - 2 || e.clientX > rect.x1 + 2 || e.clientY < rect.y0 - 2 || e.clientY > rect.y1 + 2) return;
+    mDrag = { rect };
+    try { $('stage').setPointerCapture(e.pointerId); } catch (e2) {}
+    mSplitAt(e.clientX);
+  });
+  window.addEventListener('pointermove', (e) => { if (mDrag) mSplitAt(e.clientX); });
+  const mEndDrag = () => { mDrag = null; };
+  window.addEventListener('pointerup', mEndDrag);
+  window.addEventListener('pointercancel', mEndDrag);
+  window.addEventListener('blur', mEndDrag);
+
+
+  let mBlendKey = '';
+  function mBlend() {
+    if (!M.full) return null;
+    const w = M.src.pv.width, h = M.src.pv.height;
+    if (!M.cnvFull || M.cnvFull.width !== w || M.cnvFull.height !== h) {
+      M.cnvFull = mkCanvas(w, h);
+      M.cnvFull.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(M.full, w, h), 0, 0);
+      M.cnvMix = mkCanvas(w, h);
+      mBlendKey = '';
+    }
+    const key = M.strength + '|' + M.gen + '|' + M.mode;
+    if (key === mBlendKey) return M.cnvMix;
+    const g = M.cnvMix.getContext('2d');
+    g.globalAlpha = 1; g.clearRect(0, 0, w, h);
+    g.drawImage(M.cnvOrig, 0, 0);
+    if (M.strength > 0) { g.globalAlpha = M.strength / 100; g.drawImage(M.cnvFull, 0, 0); g.globalAlpha = 1; }
+    mBlendKey = key;
+    return M.cnvMix;
+  }
+
+  function mPlaceTags() {
+    const L = $('tagL'), R = $('tagR'), rect = cvRect(), sr = $('stage').getBoundingClientRect();
+    if (!matchMode || !rect || !M.full) { L.hidden = R.hidden = true; return; }
+    const lineX = rect.x0 + M.splitX * rect.dw - sr.left;
+    const left0 = rect.x0 - sr.left, right1 = rect.x1 - sr.left;
+    const top = Math.max(rect.y0 - sr.top, 44) + 6;
+    R.textContent = '追色后' + (M.strength < 100 ? ' ' + M.strength + '%' : '');
+    L.hidden = R.hidden = false;
+    const put = (el, a, b) => {
+      const w = el.offsetWidth;
+      if (b - a < w + 16) { el.hidden = true; return; }
+      el.style.top = top + 'px';
+      el.style.left = Math.round((a + b) / 2 - w / 2) + 'px';
+    };
+    put(L, left0, lineX);
+    put(R, lineX, right1);
+  }
+  window.addEventListener('resize', () => { if (matchMode) mDraw(); });
+  function mDraw() {
+    if (!matchMode) return;
+    if (!M.src) { $('tagL').hidden = $('tagR').hidden = true; return; }
+    const cv = $('cv'), g = cv.getContext('2d');
+    const w = M.src.pv.width, h = M.src.pv.height;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    g.clearRect(0, 0, w, h);
+
+    const outC = M.full ? mBlend() : null;
+    if (!outC) { g.drawImage(M.cnvOrig, 0, 0); mPlaceTags(); return; }
+    const sx = Math.round(M.splitX * w);
+    g.drawImage(outC, 0, 0);
+    if (sx > 0) {
+      g.save();
+      g.beginPath(); g.rect(0, 0, sx, h); g.clip();
+      g.drawImage(M.cnvOrig, 0, 0);
+      g.restore();
+    }
+
+    g.fillStyle = 'rgba(255,255,255,.8)';
+    g.fillRect(sx, 0, Math.max(1, Math.round(w / 500)), h);
+    g.beginPath();
+    g.moveTo(sx - 8, 0); g.lineTo(sx + 8, 0); g.lineTo(sx, 10); g.closePath();
+    g.fill();
+    mPlaceTags();
+  }
+
+  function mSetSource(img, W, H, pv) {
+    const [sw, sh] = fitSize(W, H, STAT_LONG);
+    const statRgb = CE.rgbOf(sw === pv.width && sh === pv.height ? pv.data : rgbaOf(img, sw, sh).data);
+    M.src = { img, w: W, h: H, pv, pvRgba: pv.data, statRgb };
+    M.lut = M.fit = M.full = null;
+    M.cnvOrig = mkCanvas(pv.width, pv.height);
+    M.cnvOrig.getContext('2d').putImageData(pv, 0, 0);
+    M.cnvFull = M.cnvMix = null; mBlendKey = '';
+    setErr('');
+  }
+
+
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function mRenderRefs() {
+    $('mRefTitle').textContent = '参考图 ' + M.refs.length;
+    $('mRefList').innerHTML = M.refs.map((r, i) =>
+      '<div class="mrf' + (r.id === M.refId ? ' on' : '') + '" data-pass data-i="' + i + '" title="' + esc(r.name) + '">'
+      + '<img src="' + esc(r.file) + '" draggable="false" />'
+      + '<div class="nm">' + esc(r.name) + '</div>'
+      + '<div class="del" data-pass data-del="' + i + '" title="删除这张参考图（点两下）">×</div>'
+      + '</div>').join('');
+  }
+
+  function mDropRef(id) {
+    if (!id || M.refId !== id) return;
+    M.refId = ''; M.refRgb = null; M.refCacheKey = ''; M.refName = '';
+    M.lut = M.fit = M.full = null; M.cnvFull = M.cnvMix = null; mBlendKey = '';
+    setErr(''); updBake(); mDraw();
+  }
+  async function mLoadRefs(keepSel) {
+    let r = null;
+    try { r = await API.match('refs'); } catch (e) {}
+    if (!r || !r.ok) { stat((r && r.error) || '读不到参考图库', 'err'); return; }
+    M.refs = r.refs || [];
+    if (M.refId && (!keepSel || !M.refs.some((x) => x.id === M.refId))) mDropRef(M.refId);
+    mRenderRefs();
+  }
+
+  let mDelAt = 0, mDelId = '';
+  const mDisarm = () => { mDelAt = 0; mDelId = ''; document.querySelectorAll('#mRefList .del').forEach((x) => { x.classList.remove('arm'); x.textContent = '×'; }); };
+  $('mRefList').addEventListener('click', async (e) => {
+    const del = e.target.closest('[data-del]');
+    if (del) {
+      const ref = M.refs[Number(del.dataset.del)];
+      if (!ref) return;
+      const id = ref.id;
+      if (mDelId !== id || Date.now() - mDelAt > 2500) {
+        mDisarm();
+        mDelAt = Date.now(); mDelId = id;
+        del.classList.add('arm'); del.textContent = '删除';
+        setTimeout(() => { if (mDelId === id && Date.now() - mDelAt >= 2400) mDisarm(); }, 2500);
+        stat('再点一下「删除」确认删掉「' + ref.name + '」');
+        return;
+      }
+      mDisarm();
+      const r = await API.match('ref-del', { id });
+
+      if (!r || (!r.ok && !/不在了/.test(r.error || ''))) { stat((r && r.error) || '删除失败', 'err'); return; }
+      mDropRef(id);
+      await mLoadRefs(true);
+      if (M.refs.some((x) => x.id === id)) { M.refs = M.refs.filter((x) => x.id !== id); mRenderRefs(); }
+      stat('已删掉「' + ref.name + '」', 'ok');
+      return;
+    }
+    const it = e.target.closest('.mrf[data-i]');
+    if (!it) return;
+    const ref = M.refs[Number(it.dataset.i)];
+    if (ref) mSelectRef(ref.id);
+  });
+  async function mSelectRef(id) {
+    if (!id) return;
+    M.refId = id;
+    mRenderRefs();
+
+    if (!M.src) { await capture(); return; }
+    await mCompute(true);
+  }
+  $('mRefFolder').addEventListener('click', () => API.match('open-folder'));
+
+
+
+
+  const hasFiles = (e) => !!(e.dataTransfer && [...e.dataTransfer.types].includes('Files'));
+  let mOverTimer = 0;
+  window.addEventListener('dragover', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+    if (!matchMode) showCat('match');
+    $('mRefs').classList.add('over');
+    clearTimeout(mOverTimer); mOverTimer = setTimeout(() => $('mRefs').classList.remove('over'), 300);
+  }, true);
+  window.addEventListener('drop', async (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); clearTimeout(mOverTimer); $('mRefs').classList.remove('over');
+    if (!matchMode) showCat('match');
+    const files = [...e.dataTransfer.files].filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|bmp)$/i.test(f.name || ''));
+    if (!files.length) { stat('拖进来的不是图片（认 jpg / png / webp）', 'err'); return; }
+    stat('正在把 ' + files.length + ' 张图存进参考图库…');
+    let added = 0, lastId = '';
+    for (const f of files) {
+      try {
+        const url = URL.createObjectURL(f);
+        const img = await loadImg(url);
+        const [w, h] = fitSize(img.naturalWidth, img.naturalHeight, 1600);
+        const c = mkCanvas(w, h);
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        const r = await API.match('ref-add', { dataUrl: c.toDataURL('image/jpeg', 0.92), name: f.name });
+        if (r && r.ok) { added++; lastId = r.id; }
+        else stat((r && r.error) || '存不进参考图库', 'err');
+      } catch (err) { stat('这张存不进去：' + ((err && err.message) || err), 'err'); }
+    }
+    if (added) {
+      await mLoadRefs(true);
+      stat('✓ 加了 ' + added + ' 张参考图', 'ok');
+      if (!M.refId && lastId) mSelectRef(lastId);
+    }
+  }, true);
+
+
+  async function mCompute(byUser) {
+    if (!M.src) return;
+    if (!M.refId) { setErr('右边点一张参考图，就按它的调色去匹配'); return; }
+    const gen = ++M.gen;
+    setErr('计算中…');
+    if (byUser) stat('计算中…');
+    await new Promise((r) => setTimeout(r, 16));
+    try {
+
+      const ref = M.refs.find((x) => x.id === M.refId);
+      const ck = M.refId + '|' + ((ref && ref.mtime) || '');
+      if (!M.refRgb || M.refCacheKey !== ck) {
+        const g = await API.match('ref-get', { id: M.refId });
+        if (gen !== M.gen) return;
+        if (!g || !g.ok) {
+          const msg = (g && g.error) || '参考图打不开';
+          setErr(msg); stat(msg, 'err');
+          if (/不在了/.test(msg)) { const gone = M.refId; mDropRef(gone); await mLoadRefs(true); }
+          return;
+        }
+        const img = await loadImg(g.dataUrl);
+        const [rw, rh] = fitSize(img.naturalWidth, img.naturalHeight, STAT_LONG);
+        M.refRgb = CE.rgbOf(rgbaOf(img, rw, rh).data);
+        M.refCacheKey = ck;
+        M.refName = g.name || '';
+      }
+      const t0 = Date.now();
+      const lut = CE.buildLUT(M.src.statRgb, M.refRgb, M.scheme, { size: MN });
+      if (!lut) { setErr('这张参考图算不出映射（颜色太单一），换一张试试'); stat('算不出来，换一张参考图', 'err'); return; }
+      if (gen !== M.gen) return;
+      M.lut = lut;
+      M.errBefore = CE.colorGap(M.src.statRgb, M.refRgb);
+      M.errAfter = CE.gapAfter(M.src.statRgb, lut, MN, M.refRgb);
+      M.fit = CE.fitAdjust(M.src.statRgb, lut, MN);
+      M.ms = Date.now() - t0;
+      mRebuildFull();
+      mDraw();
+      updBake();
+      mShowGap();
+      if (byUser) stat('✓ 就按「' + (M.refName || '参考图') + '」的调子', 'ok');
+      glog('match compute ' + M.scheme + ' mode=' + M.mode + ' gap ' + M.errBefore.toFixed(2) + '->' + M.errAfter.toFixed(2) + ' fit=' + M.fit.errAfter.toFixed(2) + ' ' + M.fit.kind + ' ' + M.ms + 'ms');
+    } catch (e) {
+      setErr('算失败了：' + (e.message || e));
+      stat('算失败: ' + (e.message || e), 'err');
+      glog('match compute 异常 ' + (e.stack || e));
+    }
+  }
+
+  function mShowGap() {
+    if (!M.lut || !M.fit) return;
+    const mm = CE.METHODS.find((m) => m.id === M.scheme);
+    const fe = M.fit.errAfter, far = M.mode === 'adjust' && fe >= 4;
+    setErr('色差 ' + M.errBefore.toFixed(1) + ' → ' + M.errAfter.toFixed(1) + '（' + (mm ? mm.name : M.scheme) + ' · ' + (M.ms || 0) + 'ms）'
+      + (M.mode === 'adjust' ? ' · 调整层版比精确版平均差 ' + fe.toFixed(1) + ' 灰阶' + (far ? '，要更像参考图请选「精确」' : '') : ''), far);
+  }
+
+  function mRebuildFull() {
+    if (!M.src || !M.lut) return;
+    if (M.mode === 'adjust' && M.fit) M.full = CE.applyAdjust(M.src.pvRgba, M.fit, 1, { dither: true });
+    else M.full = CE.applyToImage(M.src.pvRgba, M.lut, MN, 1, { dither: true });
+    M.gen++;
+    M.cnvFull = null;
+  }
+
+
+  async function mBake() {
+    if (!M.src || !st.pctx || st.busy) return;
+    if (!M.lut) { stat('先把参考图点一下、算出结果', 'err'); return; }
+    if (M.strength <= 0) { stat('强度是 0，没有可置入的效果', 'err'); return; }
+    st.busy = true; $('btnBake').classList.add('busy');
+    try { await mBakeOnce(); }
+    catch (e) { stat('置入失败: ' + (e.message || e), 'err'); glog('match bake 异常 ' + (e.stack || e)); }
+    finally { st.busy = false; $('btnBake').classList.remove('busy'); }
+  }
+  async function mBakeOnce() {
+    const pc = st.pctx;
+    if (M.mode === 'adjust') {
+      stat('置入调整层中…');
+      const r = await API.match('bake', { mode: 'adjust', fit: M.fit, strength: M.strength, refName: M.refName, fullMode: !!pc.fullMode, profile: pc.profile || '', docId: pc.docId || null });
+      if (r && r.ok) { stat('✓ 已置入「' + (r.layer || '来福追色') + '」组' + (r.warn ? '（' + r.warn + '）' : ''), 'ok'); flashRing(); return; }
+      if (r && r.fallback) {
+
+        stat('这台 PS 不认这种调整层，改按精确模式置入…');
+        M.mode = 'bake'; mMarks();
+        mRebuildFull(); mDraw();
+        return mBakeOnce();
+      }
+      stat((r && r.error) || '置入失败', 'err');
+      return;
+    }
+    stat('按原分辨率烘焙中…（' + M.src.w + '×' + M.src.h + '）');
+    await new Promise((r) => setTimeout(r, 30));
+    const W = M.src.w, H = M.src.h;
+    const c = mkCanvas(W, H);
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(M.src.img, 0, 0, W, H);
+    const src = g.getImageData(0, 0, W, H);
+
+    const out = new Uint8ClampedArray(src.data.length);
+    const t = M.strength / 100, v = [0, 0, 0];
+    let seed = 1234567;
+    const rowsPer = 48;
+    for (let y0 = 0; y0 < H; y0 += rowsPer) {
+      const y1 = Math.min(H, y0 + rowsPer);
+      for (let i = y0 * W, end = y1 * W; i < end; i++) {
+        const o = i * 4;
+        const r = src.data[o] / 255, gg = src.data[o + 1] / 255, b = src.data[o + 2] / 255;
+        CE.evalLUT(M.lut, MN, r, gg, b, v);
+        for (let k = 0; k < 3; k++) {
+          const orig = k === 0 ? r : k === 1 ? gg : b;
+          let x = orig + (v[k] - orig) * t;
+          seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+          x += ((seed >> 8) % 256 / 256 - 0.5) / 255;
+          out[o + k] = x <= 0 ? 0 : x >= 1 ? 255 : Math.round(x * 255);
+        }
+        out[o + 3] = src.data[o + 3];
+      }
+      if (y1 < H) {
+        stat('按原分辨率烘焙中… ' + Math.round(y1 / H * 100) + '%');
+        await new Promise((r2) => setTimeout(r2, 0));
+      }
+    }
+    g.putImageData(new ImageData(out, W, H), 0, 0);
+    const png = await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('编码 PNG 失败'))), 'image/png'));
+    const buf = new Uint8Array(await png.arrayBuffer());
+    stat('置入 PS 中…（' + W + '×' + H + ' · ' + (buf.length / 1048576).toFixed(1) + 'MB）');
+    const r = await API.match('bake', {
+      mode: 'bake', png: buf, mime: 'image/png', strength: M.strength, refName: M.refName,
+      docId: pc.docId, selection: pc.selection, fullMode: !!pc.fullMode, srgb: !!pc.srgb,
+    });
+    if (r && r.ok) { stat('✓ 已置入「' + (r.layer || '来福追色') + '」' + (r.warn ? '（' + r.warn + '）' : ''), 'ok'); flashRing(); }
+    else stat((r && r.error) || '置入失败', 'err');
+  }
+  mLoadRefs(true);
+
+
+  (function bindPanelSplit() {
+    const S = { key: 'glow.pw', def: 330, min: 280, max: 600 }, STAGE_MIN = 300, el = $('pSplit'), card = $('card');
+    try { const n = Number(localStorage.getItem(S.key)); if (n >= S.min && n <= S.max) card.style.setProperty('--pw', n + 'px'); } catch (e) {}
+    let d = null;
+    const relayout = () => { fitHead(); if (matchMode) mDraw(); };
+    const end = () => {
+      if (!d) return;
+      d = null; el.classList.remove('drag'); document.body.classList.remove('psplitting');
+      try { localStorage.setItem(S.key, String(Math.round($('panel').getBoundingClientRect().width))); } catch (e) {}
+      relayout();
+    };
+    el.addEventListener('pointerdown', (e) => {
+      if (!e.isTrusted || e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      const w0 = $('panel').getBoundingClientRect().width, cw = card.getBoundingClientRect().width;
+      d = { x0: e.clientX, w0, max: Math.max(S.min, Math.min(S.max, Math.max(w0, cw - STAGE_MIN))) };
+      el.classList.add('drag'); document.body.classList.add('psplitting');
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!d || !e.isTrusted) return;
+      if (!(e.buttons & 1)) { end(); return; }
+      card.style.setProperty('--pw', Math.round(Math.max(S.min, Math.min(d.max, d.w0 - (e.clientX - d.x0)))) + 'px');
+      if (matchMode) mDraw();
+    });
+    window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end); window.addEventListener('blur', end);
+    el.addEventListener('dblclick', (e) => { e.preventDefault(); e.stopPropagation(); card.style.removeProperty('--pw'); try { localStorage.removeItem(S.key); } catch (e2) {} relayout(); });
+  })();
+
+  applySecs();
   syncUI();
+  mbNote();
   loadPresets('');
-  window.__glowState = st;   // 机测探针
+
+
+  (function adoptClose() {
+    const hr = $('headRight');
+    const move = () => {
+      const x = document.querySelector('#head .lg-close');
+      if (!x || !hr) return false;
+      if (x.parentElement !== hr) hr.appendChild(x);
+      x.style.color = 'rgba(255,255,255,.8)';
+      x.style.width = '18px'; x.style.height = '18px';
+      x.style.display = 'flex'; x.style.alignItems = 'center'; x.style.justifyContent = 'center';
+      x.style.fontSize = '14px'; x.style.opacity = '1';
+      return true;
+    };
+    if (!move()) {
+      const t = setInterval(() => { if (move()) clearInterval(t); }, 120);
+      setTimeout(() => clearInterval(t), 5000);
+    }
+    window.addEventListener('resize', () => setTimeout(fitHead, 30));
+    setTimeout(fitHead, 200);
+  })();
+  window.__glowState = st;
   window.__glowRender = render;
   window.__glowFlash = flashRing;
-  window.__glowSetParams = (p) => { st.p = Object.assign({}, GE.DEFAULTS, p || {}); syncUI(); schedule(); };   // 机测/热重载回填参数
+  window.__glowSetParams = (p) => { st.p = Object.assign({}, GE.DEFAULTS, p || {}); syncUI(); schedule(); paramsChanged(); };
+  window.__glowTrail = T;
+  window.__glowBakeCompute = bakeCompute;
+  window.__glowShowCat = showCat;
+  window.__matchState = M;
+  window.__matchDraw = mDraw;
+  window.__matchCompute = mCompute;
+  window.__matchBake = mBake;
 })();
 </script>
 <script src="glass.js"></script>

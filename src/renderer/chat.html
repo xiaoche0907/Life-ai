@@ -16,7 +16,7 @@
   }
   #head {
     display: flex; align-items: center; gap: 8px;
-    padding: 14px 16px 10px;
+    padding: 8px 14px 6px;
     cursor: grab;
   }
   #head:active { cursor: grabbing; }
@@ -37,7 +37,7 @@
     background: var(--btn-bg);
   }
   .hbtn:hover { background: var(--btn-bg-hover); }
-  /* 清空按钮二段确认态 */
+
   .hbtn.confirm {
     width: auto; padding: 0 10px; border-radius: 13px;
     background: rgba(255, 80, 80, 0.25);
@@ -53,7 +53,7 @@
 
   #messages {
     flex: 1; min-height: 0;
-    position: relative;   /* 锚定滚动要用offsetTop */
+    position: relative;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 10px;
@@ -67,7 +67,7 @@
 
   .msg { display: flex; gap: 8px; margin-bottom: 12px; }
   .msg:last-child { margin-bottom: 0; }
-  /* 只有新消息做入场动画，历史加载不做（noanim），避免整屏重排卡顿 */
+
   .msg.anim { animation: msgIn 0.18s ease-out; }
   @keyframes msgIn {
     from { opacity: 0; transform: translateY(6px); }
@@ -88,7 +88,7 @@
 
   .msg-content {
     padding: 8px 12px; border-radius: 14px;
-    font-size: 12px; line-height: 1.6;   /* 0908 对齐控制台字号档 */
+    font-size: 12px; line-height: 1.6;
     word-wrap: break-word; white-space: pre-wrap;
     user-select: text; cursor: text;
   }
@@ -112,7 +112,7 @@
 
   .msg-time { font-size: 9px; color: var(--text-dim); margin-top: 3px; opacity: 0.6; }
 
-  /* AI正在输入指示器 */
+
   #typing { display: none; gap: 8px; margin-bottom: 12px; }
   #typing.on { display: flex; }
   #typing .dots {
@@ -127,12 +127,21 @@
   }
   #typing .dot:nth-child(2) { animation-delay: 0.2s; }
   #typing .dot:nth-child(3) { animation-delay: 0.4s; }
+
+  #typing .thint { align-self: center; font-size: 10.5px; color: var(--text-dim); }
+
+  #typing .ttok { align-self: center; font-size: 10.5px; color: var(--accent-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #live { display: none; margin: 0 2px 10px; font-size: 13px; line-height: 1.65; color: var(--text); opacity: 0.8; white-space: pre-wrap; word-break: break-word; max-height: 46vh; overflow: hidden; }
+  #live.on { display: block; }
+
+  .msg.unsent .msg-content { opacity: 0.5; }
+  .msg-unsent { font-size: 9.5px; color: #ff9a9a; margin-top: 3px; }
   @keyframes dotPulse {
     0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
     30% { opacity: 1; transform: translateY(-3px); }
   }
 
-  /* 新消息提示（用户正翻旧消息时不强拽，浮出按钮） */
+
   #newMsgTip {
     position: absolute; right: 26px; bottom: 74px;
     display: none; align-items: center; gap: 5px;
@@ -144,7 +153,7 @@
   }
   #newMsgTip.on { display: flex; animation: msgIn 0.18s ease-out; }
 
-  /* 长消息折叠（JSON提示词很长）：默认收起+底部渐隐，点击展开 */
+
   .msg-content.clipped { max-height: 170px; overflow: hidden; position: relative; }
   .msg-content.clipped::after {
     content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 46px;
@@ -157,44 +166,50 @@
   }
   .expander:hover { text-decoration: underline; }
 
-  /* 消息里的图片缩略图（PS选区截图） */
+
   .mimg {
     display: block; max-width: 100%; max-height: 180px;
     border-radius: 10px; margin-bottom: 6px;
     border: 1px solid var(--inset-border);
   }
 
-  /* 待发送图片预览条 */
+  .mimgs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .mimgs .mimg { margin-bottom: 0; max-height: 140px; max-width: calc(50% - 3px); }
+
+
   #imgPrev {
-    display: none; align-items: center; gap: 9px;
-    padding: 6px 10px; border-radius: 12px;
-    background: var(--inset-bg); border: 1px solid var(--accent-border);
+    display: none; align-items: center; flex-wrap: wrap; gap: 8px;
+    padding: 0 2px 4px;
   }
   #imgPrev.on { display: flex; }
-  #imgPrev img { height: 44px; border-radius: 8px; }
-  #imgPrev .lbl { flex: 1; font-size: 11px; color: var(--accent-text); }
-  #imgPrev .rm {
-    width: 22px; height: 22px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    background: var(--btn-bg); font-size: 11px; cursor: pointer;
+  #imgPrev .pthumb {
+    width: 56px; height: 56px; position: relative; border-radius: 10px;
+    overflow: hidden; border: 1px solid var(--accent-border); background: var(--inset-bg);
   }
-  #imgPrev .rm:hover { background: rgba(255,80,80,0.3); color: #ff9a9a; }
+  #imgPrev .pthumb img { width: 56px; height: 56px; object-fit: cover; display: block; }
+  #imgPrev .rm { position: absolute; right: 2px; top: 2px; background: rgba(0,0,0,.6); color: #fff; }
+  #imgPrev .rm {
+    width: 20px; height: 20px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; cursor: pointer;
+  }
 
-  /* 抓取PS选区按钮 */
+
+  #typing .telapsed { align-self: center; font-size: 10.5px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+
   #btnCap {
     width: 38px; height: 38px;
-    border: 1px solid var(--inset-border); border-radius: 13px;
-    background: var(--inset-bg); color: var(--text);
+    border: 1px solid transparent; border-radius: 13px;
     font-size: 15px; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
     flex-shrink: 0;
-    transition: border-color 0.15s, color 0.15s;
   }
-  #btnCap:hover { border-color: var(--accent-border); color: var(--accent-text); }
   #btnCap.busy { opacity: 0.5; cursor: default; }
-  #btnCap.offline { opacity: 0.35; filter: grayscale(1); }
 
-  /* 回复消息动作行：复制 / 贴回生成 */
+  #btnCap.offline { opacity: 0.35; color: #8a8a8a; }
+
+
   .mact { display: flex; gap: 6px; margin-top: 5px; }
   .mact .mbtn {
     font-size: 10.5px; padding: 3px 11px; border-radius: 8px;
@@ -202,6 +217,60 @@
     border: 1px solid var(--inset-border); cursor: pointer;
   }
   .mact .mbtn:hover { background: var(--btn-bg-hover); color: var(--accent-text); }
+
+
+  #agentAct {
+    display: none; align-items: center; gap: 8px;
+    padding: 5px 10px; border-radius: 10px;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+    font-size: 11px; color: var(--accent-text);
+  }
+  #agentAct.on { display: flex; }
+  #agentAct .sp {
+    width: 11px; height: 11px; border-radius: 50%; flex: none;
+    border: 1.5px solid color-mix(in srgb, var(--accent) 40%, transparent);
+    border-top-color: var(--accent-text);
+    animation: agSpin 0.9s linear infinite;
+  }
+  @keyframes agSpin { to { transform: rotate(360deg); } }
+  #agentAct .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+
+  #atChips { display: none; flex-wrap: wrap; gap: 6px; padding: 0 2px; }
+  #atChips.on { display: flex; }
+  .atchip {
+    display: flex; align-items: center; gap: 5px;
+    height: 24px; padding: 0 8px; border-radius: 8px;
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    color: var(--accent-text); font-size: 11px; max-width: 190px;
+  }
+  .atchip .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .atchip .x { cursor: pointer; opacity: 0.7; font-size: 10px; }
+  .atchip .x:hover { opacity: 1; }
+
+  #atPop {
+    display: none; position: absolute; left: 14px; right: 14px; bottom: 78px;
+    max-height: 232px; overflow-y: auto; z-index: 30;
+    background: #1e1f23; border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 12px; padding: 5px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.5);
+  }
+  #atPop.on { display: block; }
+  #atPop::-webkit-scrollbar { width: 5px; }
+  #atPop::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+  #atPop .ai {
+    display: flex; align-items: center; gap: 7px;
+    padding: 6px 9px; border-radius: 8px; cursor: pointer;
+    font-size: 11.5px; color: var(--text);
+  }
+  #atPop .ai .g { font-size: 10px; color: var(--text-dim); flex: none; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #atPop .ai .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #atPop .ai.sel { background: color-mix(in srgb, var(--accent) 26%, transparent); color: #fff; }
+  #atPop .ai.sel .g { color: rgba(255,255,255,0.7); }
+  #atPop .emp { padding: 12px; text-align: center; font-size: 11.5px; color: var(--text-dim); }
+  #body { position: relative; }
 
   #inputArea { display: flex; gap: 8px; align-items: flex-end; }
   #input {
@@ -212,27 +281,27 @@
     border-radius: 13px;
     border: 1px solid var(--inset-border);
     background: var(--inset-bg);
-    color: var(--text); font-size: 12px; line-height: 1.5;   /* 0908 对齐控制台字号档 */
+    color: var(--text); font-size: 12px; line-height: 1.5;
     outline: none; user-select: text;
     transition: border-color 0.15s;
   }
   #input:focus { border-color: var(--accent-border); }
   #input::-webkit-scrollbar { width: 0; }
 
+
   #btnSend {
     width: 38px; height: 38px;
     border: none; border-radius: 13px;
-    background: var(--accent); color: #fff;
     font-size: 15px; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
     flex-shrink: 0;
-    transition: transform 0.12s, filter 0.12s, opacity 0.15s;
+    transition: transform 0.12s, opacity 0.15s, color 0.2s;
   }
-  #btnSend:hover { filter: brightness(1.15); }
   #btnSend:active { transform: scale(0.92); }
-  #btnSend.busy { opacity: 0.45; cursor: default; }
-  #btnSend.busy:hover { filter: none; }
-  /* 等待时变成停止感知的沙漏，一眼可见状态 */
+
+  #btnSend.busy { opacity: 0.85; cursor: pointer; }
+  #btnSend.busy:hover { opacity: 1; }
+
   #btnSend svg { width: 17px; height: 17px; }
 
   .empty-hint {
@@ -243,7 +312,7 @@
   }
   .empty-hint svg { width: 46px; height: 46px; opacity: 0.4; }
 
-  /* ---------- 页内设置视图（学AI生图：同窗切换，不弹独立卡） ---------- */
+
   #viewSet {
     flex: 1; min-height: 0;
     overflow-y: auto;
@@ -252,8 +321,7 @@
   }
   #viewSet::-webkit-scrollbar { width: 6px; }
   #viewSet::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 3px; }
-  body.setmode #messages, body.setmode #inputArea, body.setmode #newMsgTip { display: none !important; }
-  body.setmode #viewSet { display: flex; }
+  #chatBack #viewSet { display: flex; padding: 12px 16px 18px; }
   .slabel { font-size: 11px; color: #fff; opacity: 0.82; letter-spacing: 1px; margin-bottom: 7px; }
   #viewSet select, #viewSet input[type="text"] {
     width: 100%; height: 34px; padding: 0 11px;
@@ -270,13 +338,18 @@
   }
   #viewSet textarea[readonly] { opacity: 0.72; }
   .srow { display: flex; align-items: center; gap: 8px; }
-  /* 「其它功能的模型」：功能名单独一行（浅灰小字），下面三个下拉等宽并排（1013 第二轮用户裁定"做成一横排"）。
-     功能名为什么不跟下拉挤一行：卡宽约 460px，名字占 84px 后每个下拉只剩 ~123px，「GPT-5.6 Sol」就会截断；
-     名字独占一行则每个 ~148px。 */
+
+
+
   .capgroup { margin-bottom: 9px; }
   .capgroup .cpyname { font-size: 11.5px; color: var(--text-dim); margin-bottom: 5px; }
-  /* 三个下拉等宽：min-width:0 是必须的，否则 select 按内容撑宽把行挤爆（flex 项默认最小尺寸=内容宽） */
+
   .capgroup .srow > select { flex: 1 1 0; min-width: 0; }
+
+  .wcapgroup { margin-bottom: 9px; }
+  .wcapgroup .wcapname { font-size: 11.5px; color: var(--text-dim); margin-bottom: 5px; }
+  .wcapgroup .srow > select { flex: 1 1 0; min-width: 0; }
+
   .rpill {
     height: 30px; padding: 0 13px; margin: 3px 0;
     border-radius: 10px; border: 1px solid var(--inset-border);
@@ -291,36 +364,34 @@
     height: 34px; padding: 0 14px; border: none; border-radius: 11px;
     background: var(--accent); color: #fff; font-size: 11px; cursor: pointer;
   }
-  /* 1107 对话渠道表：内置 万有引力/Waw（名字/地址只读）+ 自定义 cc_*（可改名/地址/删）；每行 Key 即时落库 */
+
   .cprow {
     border: 1px solid var(--inset-border); border-radius: 11px; background: var(--inset-bg);
     padding: 8px 10px; margin-bottom: 7px; display: flex; flex-direction: column; gap: 6px;
   }
   .cprow .cphead { display: flex; align-items: center; gap: 8px; }
   .cprow .cpname { flex: 1; min-width: 0; font-size: 12px; color: #fff; }
-  /* ⚠ 别按 type 选（1013 踩过）：Key 框为了"圆点隐藏"从 text 改成 password 后，
-     input[type="text"] 这条就匹配不上了 → 掉回浏览器默认白底，整排变白。
-     改按容器选：不管 type 是 text 还是 password，外观一样。 */
+
+
+
   #viewSet .cprow input { height: 30px; font-size: 12px; border-radius: 9px; background: rgba(0,0,0,0.18); user-select: text; color: var(--text); border: 1px solid var(--inset-border); padding: 0 9px; outline: none; min-width: 0; }
   #viewSet .cprow input:focus { border-color: var(--accent-border); }
   #viewSet .cprow input.masked { color: #7fe0a3; letter-spacing: 1px; }
-  /* Key 行 + 小眼睛（1013） */
+
   #viewSet .cpkeyrow { display: flex; align-items: center; gap: 6px; min-width: 0; }
   #viewSet .cpkeyrow input { flex: 1; min-width: 0; }
   #viewSet .cpkeyeye {
     width: 28px; height: 28px; border-radius: 9px; flex: none; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
-    background: var(--btn-bg); color: var(--text-dim);
   }
   #viewSet .cpkeyeye svg { width: 14px; height: 14px; }
-  #viewSet .cpkeyeye:hover { background: var(--btn-bg-hover); }
-  #viewSet .cpkeyeye.on { color: var(--accent-text); background: var(--accent-soft); }
+
   .cprow .cpname input[type="text"] { height: 28px; padding: 0 8px; }
-  .cprow .cpx { font-size: 11px; opacity: 0.7; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
-  .cprow .cpx:hover { opacity: 1; background: var(--btn-bg-hover); }
-  /* 拉取模型文字按钮（图标版没设 svg 宽高渲染不可见，1013~1107 一直没人看见过它） */
-  .cprow .cpxbtn { font-size: 10px; color: var(--accent-text); background: var(--accent-soft); border: 1px solid var(--accent-border); border-radius: 7px; padding: 2px 8px; cursor: pointer; white-space: nowrap; }
-  .cprow .cpxbtn:hover { filter: brightness(1.2); }
+  .cprow .cpx { font-size: 11px; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+
+  .cprow .cppull { display: inline-flex; align-items: center; gap: 4px; flex: none; white-space: nowrap; padding: 3px 9px; color: var(--accent-text); border: 1px solid var(--accent-border); background: var(--btn-bg); }
+  .cprow .cppull:hover { background: var(--btn-bg-hover); }
+  .cprow .cppull svg { width: 12px; height: 12px; flex: none; }
   .cprow .cpbadge { font-size: 10px; opacity: 0.7; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--inset-border); }
   .cprow .cpok { color: #7fe0a3; }
   .cpadd {
@@ -328,41 +399,296 @@
     background: transparent; color: var(--text); font-size: 11px; cursor: pointer; opacity: 0.85;
   }
   .cpadd:hover { background: var(--btn-bg-hover); opacity: 1; }
-  .hbtn.on { background: var(--accent); color: #fff; }
-  /* 按钮图标化：线描SVG统一尺寸（0903用户裁定不用emoji） */
+
+
   .hbtn svg { width: 14px; height: 14px; }
   #btnCap svg { width: 17px; height: 17px; }
   .msg-avatar svg { width: 14px; height: 14px; }
+
+
+
+
+
+  #card { flex-direction: row; }
+  #card { perspective: 1100px; }
+  #chatFlip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .28s ease; }
+  #chatFront, #chatBack { position: absolute; inset: 0; display: flex; backface-visibility: hidden; }
+  #chatBack { flex-direction: column; transform: rotateY(180deg); }
+  body.setmode #chatFlip { transform: rotateY(180deg); }
+  #settingsHead { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--inset-border); font-size: 13px; }
+  #settingsHead span { flex: 1; }
+  #btnBack { padding: 5px 12px; border: 1px solid var(--inset-border); border-radius: 8px; color: var(--text); cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { #chatFlip { transition: none; } }
+  #side {
+    width: 200px; flex: none; display: flex; flex-direction: column; gap: 2px;
+    padding: 10px 8px; border-right: 1px solid rgba(255,255,255,0.07);
+    background: rgba(0,0,0,0.16); min-height: 0;
+  }
+  #main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+  body.narrow #side {
+    position: absolute; left: 0; top: 0; bottom: 0; z-index: 30; width: min(240px, 80%);
+    background: #17171a; box-shadow: 6px 0 20px rgba(0,0,0,0.5); display: none;
+  }
+  body.narrow.sideopen #side { display: flex; }
+  #btnSide { display: none; }
+  body.narrow #btnSide { display: flex; }
+  .sbtn {
+    display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px;
+    font-size: 12.5px; color: var(--text); cursor: pointer;
+  }
+  .sbtn:hover { background: rgba(255,255,255,0.06); }
+  .sbtn svg { width: 14px; height: 14px; opacity: 0.8; }
+  #taskList { flex: 1; min-height: 0; overflow-y: auto; margin-top: 4px; }
+  #taskList::-webkit-scrollbar { width: 4px; }
+  #taskList::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 2px; }
+  .tgrp { font-size: 10.5px; color: var(--text-dim); opacity: 0.7; padding: 10px 10px 3px; }
+  .titem {
+    display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 10px; border-radius: 8px;
+    font-size: 12px; color: var(--text-dim); cursor: pointer; position: relative;
+  }
+  .titem:hover { background: rgba(255,255,255,0.05); color: var(--text); }
+  .titem.on { background: rgba(255,255,255,0.09); color: #fff; }
+  .titem .d { width: 6px; height: 6px; border-radius: 50%; flex: none; background: rgba(255,255,255,0.25); }
+  .titem.on .d { background: var(--accent); }
+  .titem.run .d { background: var(--accent); animation: tpulse 1.1s ease-in-out infinite; }
+  @keyframes tpulse { 50% { opacity: 0.3; } }
+  .titem .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .titem .n input { width: 100%; background: rgba(0,0,0,0.3); border: 1px solid var(--accent-border); color: #fff; border-radius: 5px; padding: 1px 5px; font-size: 12px; outline: none; user-select: text; }
+  .titem .x { display: flex; flex: none; opacity: 0; pointer-events: none; width: 18px; height: 18px; border-radius: 5px; align-items: center; justify-content: center; font-size: 10px; color: var(--text-dim); }
+  .titem:hover .x, .titem:focus-within .x { opacity: 1; pointer-events: auto; }
+  .titem .x:hover { background: rgba(255,80,80,0.2); color: #ff9a9a; }
+  .titem .x.arm { display: flex; opacity: 1; pointer-events: auto; width: auto; padding: 0 6px; background: rgba(255,80,80,0.25); color: #ff9a9a; }
+  .titem .pin { flex: none; width: 22px; height: 22px; padding: 3px; border: 0; border-radius: 5px; background: transparent; color: var(--text-dim); opacity: 0; cursor: pointer; }
+  .titem .pin svg { width: 14px; height: 14px; }
+  .titem:hover .pin, .titem .pin:focus-visible, .titem .pin.on { opacity: 1; }
+  .titem .pin.on { color: var(--accent-text); }
+  .sfoot { border-top: 1px solid rgba(255,255,255,0.07); padding-top: 6px; display: flex; flex-direction: column; gap: 1px; }
+  .sfoot .sbtn { font-size: 11.5px; color: var(--text-dim); padding: 5px 10px; }
+
+
+  #head { border-bottom: 1px solid rgba(255,255,255,0.07); padding: 8px 12px 7px; min-height: 40px; }
+  #head .title { font-size: 13px; min-width: 0; flex: 0 1 auto; }
+  #taskTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
+  #head .hbtn { background: transparent; border-radius: 7px; }
+  #head .hbtn:hover { background: rgba(255,255,255,0.07); }
+  #modelChip { background: rgba(255,255,255,0.06); border-color: transparent; border-radius: 999px; padding: 3px 10px; font-size: 10.5px; }
+
+
+  #body { padding: 0 0 12px; gap: 8px; }
+  #messages { background: transparent !important; border: none !important; padding: 16px 20px 6px; border-radius: 0; }
+  .msg { margin-bottom: 16px; }
+  .msg .msg-avatar { display: none; }
+  .msg-wrap { max-width: 100%; }
+  .msg.user .msg-wrap { max-width: 82%; }
+  .msg.user .msg-content {
+    background: rgba(255,255,255,0.09) !important; color: var(--text) !important; border: none !important;
+    border-radius: 16px !important; padding: 7px 13px !important; box-shadow: none !important;
+  }
+  .msg.assistant .msg-content {
+    background: transparent !important; border: none !important; box-shadow: none !important;
+    padding: 0 2px !important; font-size: 13px; line-height: 1.65;
+  }
+  .msg.error .msg-content { background: rgba(255,80,80,0.1) !important; border-radius: 10px !important; padding: 7px 11px !important; }
+  .msg-time { opacity: 0; transition: opacity 0.15s; }
+  .msg:hover .msg-time { opacity: 0.5; }
+  .mact { opacity: 0; transition: opacity 0.15s; }
+  .msg:hover .mact { opacity: 1; }
+  .mact .mbtn { background: transparent !important; border: 1px solid rgba(255,255,255,0.1); border-radius: 999px; }
+
+  .worked { margin: 0 0 6px; font-size: 11.5px; color: var(--text-dim); }
+  .worked .wh { display: flex; align-items: center; gap: 8px; cursor: pointer; opacity: 0.8; }
+  .worked .wh::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,0.08); }
+  .worked .wh:hover { opacity: 1; color: var(--text); }
+  .worked .wl { display: none; flex-direction: column; gap: 3px; padding: 6px 0 2px 2px; }
+  .worked.open .wl { display: flex; }
+  .wst { display: flex; gap: 7px; align-items: baseline; font-size: 11.5px; color: var(--text-dim); line-height: 1.5; }
+  .wst .k { width: 12px; flex: none; text-align: center; }
+  .wst.ok .k { color: #6fcf8a; } .wst.bad .k { color: #ff8a8a; } .wst.run .k { color: var(--accent-text); }
+
+  #plan {
+    display: none; margin: 10px 16px 0; padding: 8px 12px; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.09); background: rgba(0,0,0,0.18); font-size: 12px;
+  }
+  #plan.on { display: block; }
+  #plan .ph { display: flex; align-items: center; gap: 8px; color: var(--text-dim); font-size: 11.5px; margin-bottom: 4px; }
+  #plan .ph b { color: var(--text); font-weight: 600; }
+  #plan .ph .sp { flex: 1; }
+  #plan .bar { height: 2px; background: rgba(255,255,255,0.08); border-radius: 1px; overflow: hidden; margin: 2px 0 6px; }
+  #plan .bar i { display: block; height: 100%; width: 30%; background: var(--accent); animation: pslide 1.4s ease-in-out infinite; }
+  @keyframes pslide { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
+  #plan .pl { display: flex; flex-direction: column; gap: 2px; max-height: 120px; overflow-y: auto; }
+  #agentAct { display: none !important; }
+  #typing .msg-avatar { display: none; }
+  #typing .dots { background: transparent !important; border: none !important; padding: 4px 2px !important; }
+
+
+  #composer {
+    margin: 0 14px; border-radius: 16px; padding: 9px 10px 7px;
+    background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.1);
+    display: flex; flex-direction: column; gap: 6px; position: relative;
+  }
+  #composer:focus-within { border-color: var(--accent-border); }
+  #inputArea { display: block; }
+  #input {
+    width: 100%; background: transparent !important; border: none !important; border-radius: 0 !important;
+    padding: 2px 4px !important; min-height: 38px; box-shadow: none !important;
+  }
+  #cbar { display: flex; align-items: center; gap: 6px; }
+  #cbar .sp { flex: 1; }
+  .cpill {
+    height: 26px; min-width: 26px; padding: 0 9px; border-radius: 999px; border: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    background: rgba(255,255,255,0.06); color: var(--text-dim); font-size: 11.5px; cursor: pointer;
+  }
+  .cpill:hover { background: rgba(255,255,255,0.11); color: var(--text); }
+  .cpill svg { width: 14px; height: 14px; }
+  #btnCap { width: 26px !important; height: 26px !important; border-radius: 999px !important; background: rgba(255,255,255,0.06) !important; }
+  #btnCap svg { width: 14px; height: 14px; }
+  #btnSend {
+    width: 30px !important; height: 30px !important; border-radius: 50% !important;
+    background: #ececec !important; color: #111 !important; flex: none;
+  }
+  #btnSend svg { width: 15px; height: 15px; }
+  #btnSend.busy { background: #ececec !important; }
+  #imgPrev, #atChips { padding: 0 2px; }
+  #atPop { bottom: calc(100% + 6px); left: 0; right: 0; }
+  #newMsgTip { bottom: 120px; }
+  .empty-hint { opacity: 0.7; }
+
+  .llmrow { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .llmrow .lab { font-size: 10.5px; color: var(--text-dim); flex: none; width: 52px; }
+  .tseg { display: inline-flex; border-radius: 9px; background: rgba(0,0,0,0.22); padding: 2px; gap: 2px; }
+  .tseg span { padding: 3px 9px; border-radius: 7px; font-size: 11px; color: var(--text-dim); cursor: pointer; }
+  .tseg span:hover { color: var(--text); }
+  .tseg span.on { background: var(--accent); color: #fff; }
+  .llmrow input[type=range] { flex: 1; min-width: 90px; }
+  .llmrow .val { font-size: 11px; color: var(--text); min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+
+
+  .tlv { position: relative; flex: 1; min-width: 96px; height: 22px; cursor: pointer; touch-action: none; --tp: 0.5; }
+  .tlv .trk, .tlv .fil { position: absolute; left: 8px; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; }
+  .tlv .trk { right: 8px; background: rgba(255,255,255,0.16); }
+  .tlv .fil { width: calc((100% - 16px) * var(--tp)); background: var(--accent); transition: width 0.14s ease; }
+  .tlv .dot { position: absolute; top: 50%; left: calc(8px + (100% - 16px) * var(--i) / 4); width: 3px; height: 8px; margin: -4px 0 0 -1.5px; border-radius: 2px; background: var(--text-dim); transition: background 0.14s ease; }
+  .tlv .dot.in { background: var(--accent); }
+  .tlv .knob { position: absolute; top: 50%; left: calc(8px + (100% - 16px) * var(--tp)); width: 8px; height: 16px; margin: -8px 0 0 -4px; border-radius: 4px; background: var(--text); box-shadow: 0 0 0 2px var(--option-bg); transition: left 0.14s ease, transform 0.14s ease; }
+  .tlv:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; border-radius: 5px; }
+  .tlv:hover .knob, .tlv.drag .knob { transform: scale(1.18); }
+  .tlv.drag .knob, .tlv.drag .fil { transition: none; }
+
+  .llmcard { border-radius: 10px; background: rgba(0,0,0,0.20); padding: 2px 10px; }
+  .llmgrp { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+  .llmgrp + .llmgrp { border-top: 1px solid rgba(255,255,255,0.07); }
+  .llmgrp .lname { flex: none; width: 96px; font-size: 11.5px; color: var(--text); white-space: nowrap; }
+  .llmgrp .val { flex: none; width: 34px; text-align: right; font-size: 11px; color: var(--accent-text); }
+  .memrow { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 0 10px; min-height: 30px; }
+  .memrow .lab { flex: none; width: 96px; font-size: 11.5px; color: var(--text); }
+  .memrow input[type=range] { flex: 1; min-width: 90px; }
+  .memrow .val { flex: none; min-width: 64px; text-align: right; font-size: 11px; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+
+  .switch { position: relative; width: 38px; height: 20px; flex: none; border-radius: 10px; cursor: pointer; background: var(--btn-bg); border: 1px solid var(--inset-border); transition: background 0.18s; }
+  .switch .knob { position: absolute; top: 1px; left: 1px; width: 16px; height: 16px; border-radius: 50%; background: #ccc; transition: left 0.18s, background 0.18s; }
+  .switch.on { background: var(--accent); }
+  .switch.on .knob { left: 19px; background: #fff; }
+  .llmwarn { font-size: 10px; color: #ffc27a; margin-top: 3px; display: none; }
+  .llmwarn.on { display: block; }
+  .msg-usage { font-size: 10px; color: var(--text-dim); margin-top: 4px; font-variant-numeric: tabular-nums; opacity: .8; }
+  #modelControls { display: flex; align-items: center; gap: 5px; min-width: 0; margin-left: auto; }
+  #modelPicker { position: relative; display: grid; min-width: 36px; max-width: 190px; border-radius: 5px; }
+  #modelPicker:hover, #modelPicker:focus-within { background: var(--btn-bg-hover); }
+  #modelName { grid-area: 1 / 1; padding: 5px 2px; font-size: 11.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+  #modelPicker #modelChip { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+  #modelChip option, #modelChip optgroup { background: var(--option-bg); color: var(--text); }
+  #thinkButton { flex: none; height: 28px; border: 0; border-radius: 5px; padding: 0 3px; background: transparent; color: var(--text-dim); font-size: 11.5px; cursor: pointer; white-space: nowrap; }
+  #thinkButton:hover, #thinkButton[aria-expanded=true] { background: var(--btn-bg-hover); color: var(--text); }
+  #thinkPopup { position: absolute; right: 8px; bottom: calc(100% + 8px); width: min(260px, calc(100vw - 72px)); padding: 14px; border: 1px solid var(--inset-border); border-radius: 12px; background: var(--option-bg); box-shadow: 0 8px 26px #0007; z-index: 35; }
+  #thinkPopup[hidden] { display: none; }
+  .thinkheading { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 12px; color: var(--text); }
+  #thinkValue { color: var(--accent-text); }
+  #thinkPopup .tlv { display: block; width: 100%; height: 28px; }
+  .thinkticks { display: flex; justify-content: space-between; padding: 0 3px; font-size: 10px; color: var(--text-dim); }
+  #btnAt { flex: none; }
+  #cbar > .sp { min-width: 0; }
+  #rulesDlg { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; z-index: 60; }
+  #rulesDlg.on { display: flex; }
+  #rulesDlg .box { width: min(580px, 90vw); max-height: 82vh; background: #1C1B20; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; }
+  #rulesDlg .hd { display: flex; align-items: center; gap: 8px; padding: 12px 14px; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,.1); }
+  #rulesDlg .path { font-size: 10.5px; color: var(--text-dim); margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46%; }
+  #rulesDlg textarea { flex: 1; min-height: 280px; padding: 12px 14px; background: transparent; color: var(--text); border: 0; outline: none; font: 12.5px/1.75 inherit; resize: none; }
+  #rulesDlg .ft { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid rgba(255,255,255,.1); justify-content: flex-end; }
+  #rulesDlg .b { padding: 6px 16px; border-radius: 8px; font-size: 12px; cursor: pointer; }
+  #rulesDlg .b.ok { background: var(--accent); color: #1A1005; }
+  #rulesDlg .b.cancel { background: rgba(255,255,255,.08); color: var(--text); }
 </style>
 </head>
 <body>
 <script src="icons.js"></script>
-<div id="card" class="lg">
-  <div id="head">
-    <span class="title"><span id="ico"></span>AI对话</span>
-    <span id="modelChip" data-pass title="当前对话模型（点击打开设置）"></span>
-    <div class="sp"></div>
-    <div class="hbtn" id="btnSettings" title="对话设置"></div>
-    <div class="hbtn" id="btnClear" title="清空对话历史"></div>
+<div id="rulesDlg" data-pass>
+  <div class="box">
+    <div class="hd">长期守则<span class="path" id="rulesPath"></span></div>
+    <textarea id="rulesText" spellcheck="false" placeholder="一行一条。写在这里的，Agent 每个任务都会照做。"></textarea>
+    <div class="ft"><span class="b cancel" id="rulesCancel">取消</span><span class="b ok" id="rulesSave">保存</span></div>
   </div>
+</div>
+<div id="card" class="lg">
+  <div id="chatFlip"><div id="chatFront">
+  
+  <div id="side" data-pass data-nodrag>
+    <div class="sbtn" id="btnNewTask" data-pass><span id="icoNew"></span>新任务</div>
+    <div id="taskList" data-pass></div>
+    <div class="sfoot">
+      <div class="sbtn" id="btnRules" data-pass title="长期守则：你的修图习惯，每个任务都会带上（说「记住…」也会写进去）"><span id="icoRules"></span>长期守则</div>
+      <div class="sbtn" id="btnTaskDir" data-pass title="打开存对话记录的文件夹"><span id="icoDir"></span>对话文件夹</div>
+    </div>
+  </div>
+  <div id="main">
+  <div id="head">
+    <div class="hbtn ico-btn" id="btnSide" title="任务列表"></div>
+    <span class="title"><span id="ico"></span><span id="taskTitle" data-pass title="双击改名">来福 Agent</span></span>
+    <div class="sp"></div>
+    <div class="hbtn ico-btn" id="btnClear" title="新任务（原来的留在左边列表里）"></div>
+    <div class="hbtn ico-btn" id="btnSettings" title="对话设置"></div>
+  </div>
+  
+  <div id="plan" data-pass><div class="ph"><b>进行中</b><span id="planN"></span><span class="sp"></span><span id="planT"></span></div><div class="bar"><i></i></div><div class="pl" id="planList"></div></div>
 
   <div id="body">
     <div id="messages">
-      <div id="typing"><div class="msg-avatar" style="background: linear-gradient(135deg, #4a9eff, #2d7dd2);"></div><div class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div></div>
+      <div id="live" data-nodrag></div>
+      <div id="typing"><div class="msg-avatar" style="background: linear-gradient(135deg, #4a9eff, #2d7dd2);"></div><div class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div><span class="telapsed"></span><span class="ttok"></span><span class="thint"></span></div>
       <div id="tail"></div>
     </div>
     <div id="newMsgTip" data-pass>↓ 新消息</div>
-    <div id="imgPrev">
-      <img id="imgPrevPic" alt="">
-      <span class="lbl">已抓取PS选区 · 将随下一条消息发给AI</span>
-      <div class="rm" id="imgPrevRm" title="移除图片">✕</div>
-    </div>
+    
+    <div id="agentAct" data-pass><span class="sp"></span><span class="t"></span></div>
+    <div id="composer">
+    <div id="imgPrev"></div>
+    
+    <div id="atChips"></div>
+    
+    <div id="atPop" data-pass></div>
     <div id="inputArea">
-      <button id="btnCap" title="抓取PS选区作为图片（需在PS里先框选）"></button>
-      <textarea id="input" placeholder="输入消息，Enter发送，Shift+Enter换行" rows="1"></textarea>
-      <button id="btnSend" title="发送(Enter)"></button>
+      <textarea id="input" placeholder="说你要怎么修，比如「PS 里开着的图，上半身皮肤磨细一点，贴回」· 打 @ 引用提示词库 · Enter发送" rows="1"></textarea>
     </div>
-
+    <div id="cbar" data-pass>
+      <button id="btnCap" class="ico-btn" title="抓取PS选区作为图片（需在PS里先框选）"></button>
+      <button class="cpill" id="btnAt" title="引用提示词库（也可以直接在输入框里打 @）">@ 提示词</button>
+      <div class="sp"></div>
+      <div id="modelControls" data-pass data-nodrag>
+        <span id="modelPicker"><span id="modelName"></span><select id="modelChip" data-pass aria-label="对话模型" title="对话模型"></select></span>
+        <button id="thinkButton" data-pass aria-haspopup="dialog" aria-expanded="false" aria-controls="thinkPopup" title="思考强度"><span id="thinkLab">中</span></button>
+      </div>
+      <button id="btnSend" class="ico-btn" title="发送(Enter)"></button>
+    </div>
+    <div id="thinkPopup" role="dialog" aria-label="思考强度" data-pass data-nodrag hidden>
+      <div class="thinkheading"><span>思考强度</span><span id="thinkValue">中</span></div>
+      <span class="tlv" id="thinkRange" data-pass data-nodrag aria-label="对话思考强度"></span>
+      <div class="thinkticks" aria-hidden="true"><span>极低</span><span>低</span><span>中</span><span>高</span><span>极高</span></div>
+    </div>
+    </div>
+  </div></div></div>
+  <div id="chatBack" inert aria-hidden="true">
+    <div id="settingsHead"><span>对话设置</span><button id="btnBack" data-pass>返回对话</button></div>
     <div id="viewSet">
       <div>
         <div class="slabel">渠道配置</div>
@@ -392,10 +718,23 @@
           <div class="srow">
             <select id="capAskProv"></select>
             <select id="capAskModel"></select>
-            <select id="capAskCorpus" title="这一格用谁的语料"></select>
           </div>
         </div>
-        <div class="shint" style="margin-top:5px">渠道留「跟随 AI对话」=用 AI对话 那行的渠道/模型。语料三格各管各的，都是**具体角色名**（没有"跟着变"的隐式档）：想让转JSON 用另一套工法就在这里挑。自动修图的识图模型在自动修图卡上选，不在这里。</div>
+        <div class="shint" data-note style="margin-top:5px">渠道留「跟随 AI对话」=用 AI对话 那行的渠道/模型。「半合成识图」这一行也管拆分图层的识图、修图时找部位，要选能看图的模型。语料两格各管各的，都是**具体角色名**（没有"跟着变"的隐式档）：想让转JSON 用另一套工法就在这里挑。半合成识图固定用内置语料。</div>
+      </div>
+      <div id="llmBox">
+        <div class="slabel">思考强度</div>
+        <div class="llmcard">
+          <div class="llmgrp" data-llm="json"><div class="lname">转JSON</div></div>
+          <div class="llmgrp" data-llm="ask"><div class="lname">半合成识图</div></div>
+        </div>
+        <div class="memrow"><span class="lab">对话记忆</span><input type="range" id="memRange" min="4000" max="64000" step="2000" data-pass><span class="val" id="memVal"></span></div>
+        <div class="shint" data-note style="margin-top:5px">对话和 Agent 共用输入区的思考强度。这里分别设置转 JSON 和半合成识图的强度。对话记忆控制每个任务携带的历史长度，超出后自动压缩为摘要。用量显示在回复下方和日志卡中。</div>
+      </div>
+      <div>
+        <div class="slabel">全自动（人离开电脑时用）</div>
+        <div class="llmrow"><span class="lab">全自动</span><span class="switch" id="autoSw" data-pass></span></div>
+        <div class="shint" data-note style="margin-top:5px">开了之后 Agent <b>不再反问你、不等确认</b>：缺信息自己按最保守的默认定，某个动作失败就换法子重试（最多三次），做不成的记进"没做成"清单继续下一件，全部做完再一次性报结果（含它替你假设了什么）。<br>适合你把电脑放着让它跑一整批。破坏性动作（删图层/删蒙版）在全自动下会被直接执行——所以开之前先说清要做什么。</div>
       </div>
       <div>
         <div class="slabel">角色</div>
@@ -408,23 +747,29 @@
       </div>
       <div>
         <div class="slabel">系统提示词</div>
-        <textarea id="sysPrompt" placeholder="描述角色的行为与风格；内置角色只读，想改可另存为自定义角色"></textarea>
+        <textarea id="sysPrompt" placeholder="描述角色的行为与风格（自定义角色可改；内置角色只读）"></textarea>
       </div>
     </div>
-  </div>
+  </div></div>
 </div>
 
 <script>
   const $ = (id) => document.getElementById(id);
   const ICO = window.ORANGE_ICONS;
   $('ico').innerHTML = ICO['chat'];
-  // 按钮图标化（0903用户裁定：全部按钮用线描logo，不用emoji）
+
   $('btnSettings').innerHTML = ICO.settings;
-  $('btnClear').innerHTML = ICO.trash;
+  $('btnClear').innerHTML = ICO['qp-plus'];
+  $('btnSide').innerHTML = ICO['qp-layers'];
+  $('icoNew').innerHTML = ICO['qp-plus'];
+  $('icoRules').innerHTML = ICO['qp-star'];
+  $('icoDir').innerHTML = ICO.folder;
   $('btnCap').innerHTML = ICO.camera;
   $('btnSend').innerHTML = ICO.send;
-  // ⚠「默认渠道/模型」那块已删（1013），它的 btnRefreshM 也没了——这行原来给那个按钮塞图标，
-  //   留着就是 $('btnRefreshM')===null → 整页脚本在这里抛错、后面全不执行（界面看着"半死不活"）
+
+
+
+
   document.querySelector('#typing .msg-avatar').innerHTML = ICO.orange;
 
   const msgs = $('messages');
@@ -435,7 +780,7 @@
   const modelChip = $('modelChip');
 
   let sending = false;
-  // 广播去重：主进程给每条assistant消息发唯一id；invoke返回和广播是同一条，按id只渲染一次
+
   const rendered = new Set();
   const msgKey = (m) => m.id || (m.role + '|' + (m.ts || '') + '|' + String(m.content).slice(0, 60));
 
@@ -444,17 +789,17 @@
     return d.getHours().toString().padStart(2, '0') + ':' + d.getMinutes().toString().padStart(2, '0');
   }
 
-  // ---------- 锚定滚动：正常向下排列，但每次发新对话把它顶到可视区最上方 ----------
-  // 旧消息滑上去（向上翻可见），新消息下方留白等回复——发一条"翻一页"
+
+
   const tail = $('tail');
-  let lastAnchor = 0;      // 当前锚定的scrollTop
-  let latestNode = null;   // 最新一条消息节点
+  let lastAnchor = 0;
+  let latestNode = null;
   function nearAnchor() {
     return msgs.scrollTop > lastAnchor - 130;
   }
   function anchorTo(node, instant) {
     if (!node) return;
-    // 尾部留白撑出滚动空间，让最新消息能顶到可视区顶部
+
     tail.style.height = Math.max(0, msgs.clientHeight - 70) + 'px';
     lastAnchor = Math.max(0, node.offsetTop - 10);
     msgs.scrollTo({ top: lastAnchor, behavior: instant ? 'auto' : 'smooth' });
@@ -465,14 +810,14 @@
   });
   newMsgTip.addEventListener('click', () => anchorTo(latestNode, false));
 
-  // 从回复里提取提示词成品（优先取代码块内容，没有代码块就取全文）
+
   function extractPrompt(text) {
     const m = String(text).match(/```[a-zA-Z]*\s*\n?([\s\S]*?)```/);
     return m ? m[1].trim() : String(text).trim();
   }
 
-  // ---------- 消息渲染 ----------
-  function buildMsg(role, content, ts, anim, img) {
+
+  function buildMsg(role, content, ts, anim, img, usage, imgs) {
     const msg = document.createElement('div');
     msg.className = 'msg ' + role + (anim ? ' anim' : '');
 
@@ -484,16 +829,31 @@
     wrap.className = 'msg-wrap';
     const body = document.createElement('div');
     body.className = 'msg-content';
-    if (img) {
-      const im = document.createElement('img');
-      im.className = 'mimg';
-      im.src = 'file:///' + String(img).replace(/\\/g, '/');
-      body.appendChild(im);
+
+    const list = (Array.isArray(imgs) && imgs.length) ? imgs : (img ? [img] : []);
+    if (list.length) {
+      const box = document.createElement('div');
+      box.className = 'mimgs';
+      list.forEach((p) => {
+        const im = document.createElement('img');
+        im.className = 'mimg';
+        im.src = 'file:///' + String(p).replace(/\\/g, '/');
+        box.appendChild(im);
+      });
+      body.appendChild(box);
     }
     body.appendChild(document.createTextNode(content));
+    if (usage) {
+      const u = document.createElement("div");
+      u.className = "msg-usage";
+      const fmt = (x) => Number(x || 0).toLocaleString("en-US");
+      const pct = usage.in ? Math.round((usage.cached || 0) * 100 / usage.in) : 0;
+      u.textContent = "输入 " + fmt(usage.in) + (usage.cached ? "（缓存 " + pct + "%）" : "") + " · 思考 " + fmt(usage.think) + " · 输出 " + fmt(usage.out);
+      wrap.appendChild(u);
+    }
     wrap.appendChild(body);
 
-    // 长消息默认折叠（JSON提示词动辄几千字）
+
     if (String(content).length > 420) {
       body.classList.add('clipped');
       const ex = document.createElement('div');
@@ -506,21 +866,36 @@
       wrap.appendChild(ex);
     }
 
-    // AI回复：快速复制 / 快速贴回生成（优先取代码块内容）
+
+
+    const copyBtn = (getText) => {
+      const bC = document.createElement('div');
+      bC.className = 'mbtn'; bC.textContent = '复制';
+      bC.addEventListener('click', async () => {
+
+        const txt = getText();
+        let ok = false;
+        try { const r = window.orange.clipboardWrite ? await window.orange.clipboardWrite(txt) : null; ok = !!(r && r.ok); } catch (e) {}
+        if (!ok) { try { await navigator.clipboard.writeText(txt); ok = true; } catch (e) {} }
+        bC.textContent = ok ? '已复制✓' : '复制失败';
+        setTimeout(() => { bC.textContent = '复制'; }, 1200);
+      });
+      return bC;
+    };
+    if (role === 'user' && String(content || '').trim() && content !== '[图片]') {
+      const act = document.createElement('div');
+      act.className = 'mact';
+      act.setAttribute('data-nodrag', '');
+      act.setAttribute('data-pass', '');
+      act.appendChild(copyBtn(() => String(content)));
+      wrap.appendChild(act);
+    }
     if (role.indexOf('assistant') === 0 && role.indexOf('error') === -1) {
       const act = document.createElement('div');
       act.className = 'mact';
       act.setAttribute('data-nodrag', '');
       act.setAttribute('data-pass', '');
-      const bC = document.createElement('div');
-      bC.className = 'mbtn'; bC.textContent = '复制';
-      bC.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(extractPrompt(content));
-          bC.textContent = '已复制✓';
-          setTimeout(() => { bC.textContent = '复制'; }, 1200);
-        } catch (e) {}
-      });
+      const bC = copyBtn(() => extractPrompt(content));
       const bP = document.createElement('div');
       bP.className = 'mbtn'; bP.textContent = '贴回生成';
       bP.title = '填入提示词卡并武装，总控▶直接可跑';
@@ -552,16 +927,17 @@
     if (empty) empty.remove();
 
     const wasNear = nearAnchor();
-    const node = buildMsg(o.error ? role + ' error' : role, content, ts, !o.noAnim, o.img);
-    msgs.insertBefore(node, typing);   // 按时间正序排在末尾（typing指示器之前）
+    const node = buildMsg(o.error ? role + ' error' : role, content, ts, !o.noAnim, o.img, o.usage, o.imgs);
+    msgs.insertBefore(node, typing);
     latestNode = node;
 
     if (o.anchor) {
-      anchorTo(node, !!o.instant);      // 发送的消息顶到可视区最上方
+      anchorTo(node, !!o.instant);
     } else if (!wasNear) {
-      newMsgTip.classList.add('on');    // 用户正翻旧消息，不打断
+      newMsgTip.classList.add('on');
     }
-    // 回复落在锚定消息下方，本来就在视野里，无需滚动
+
+    return node;
   }
 
   function showEmpty() {
@@ -578,22 +954,61 @@
     typing.classList.toggle('on', on);
   }
 
-  // ---------- 发送：输入框永不禁用，边等回复边打下一条 ----------
+  const agentAct = $('agentAct');
+  function setAct(text) {
+    if (!agentAct) return;
+    const t = agentAct.querySelector('.t');
+    if (t) t.textContent = text || '';
+    agentAct.classList.toggle('on', !!text);
+  }
+  if (window.orange.onAgentAct) window.orange.onAgentAct((p) => setAct(p && p.text));
+
+
   function autoGrow() {
     input.style.height = 'auto';
     input.style.height = Math.min(input.scrollHeight, 100) + 'px';
   }
 
-  // ---------- 抓取PS选区作为图片 ----------
-  let pendingImg = null;
+
+  let pendingImgs = [];
+  const MAX_IMGS = 6;
   const btnCap = $('btnCap');
-  function setPendingImg(file) {
-    pendingImg = file || null;
-    $('imgPrev').classList.toggle('on', !!file);
-    if (file) $('imgPrevPic').src = 'file:///' + String(file).replace(/\\/g, '/');
+  function renderPendingImgs() {
+    const box = $('imgPrev');
+    box.innerHTML = '';
+    pendingImgs.forEach((file, i) => {
+      const d = document.createElement('div');
+      d.className = 'pthumb';
+      const im = document.createElement('img');
+      im.src = 'file:///' + String(file).replace(/\\/g, '/');
+      im.alt = '';
+      const rm = document.createElement('div');
+      rm.className = 'rm ico-btn ico-del';
+      rm.title = '移除这张图片';
+      rm.textContent = '✕';
+      rm.addEventListener('click', () => { pendingImgs.splice(i, 1); renderPendingImgs(); });
+      d.appendChild(im); d.appendChild(rm);
+      box.appendChild(d);
+    });
+    box.classList.toggle('on', pendingImgs.length > 0);
   }
-  $('imgPrevRm').addEventListener('click', () => setPendingImg(null));
-  // PS连接感知：没连桥接件时按钮变灰示警（一眼知道能不能抓）
+  function addPendingImg(file) {
+    if (!file) return false;
+    if (pendingImgs.length >= MAX_IMGS) {
+      addMessage('assistant', '一次最多挂 ' + MAX_IMGS + ' 张图，请先发出去或拿掉几张', Date.now(), { error: true, anchor: true });
+      return false;
+    }
+    pendingImgs.push(file);
+    renderPendingImgs();
+    return true;
+  }
+  function takePendingImgs() {
+    const list = pendingImgs.slice();
+    pendingImgs = [];
+    renderPendingImgs();
+    return list;
+  }
+
   function capOnline(on) {
     btnCap.classList.toggle('offline', !on);
     if (!btnCap.classList.contains('busy')) {
@@ -610,9 +1025,9 @@
       const r = await window.orange.captureRef();
       try { window.orange.glassLog('[chatCap] ' + JSON.stringify(r).slice(0, 300)); } catch (e2) {}
       if (r.ok && r.file) {
-        setPendingImg(r.file);
+        addPendingImg(r.file);
       } else {
-        // 失败原因直接在聊天里说清楚（按钮闪✕太隐蔽）
+
         addMessage('assistant', '抓取选区失败：' + (r.error || '未知原因') + '\n（需要PS已连接桥接件、且画布上有一个选区）', Date.now(), { error: true, anchor: true });
       }
     } catch (e) {
@@ -622,102 +1037,780 @@
     btnCap.classList.remove('busy');
   });
 
-  async function send() {
-    const text = input.value.trim();
-    if ((!text && !pendingImg) || sending) return;
-    sending = true;
-    btnSend.classList.add('busy');
-    btnSend.textContent = '…';
 
-    const uts = Date.now();
-    const img = pendingImg;
-    setPendingImg(null);
-    rendered.add(msgKey({ role: 'user', content: text || '[图片]', ts: uts }));
-    addMessage('user', text || '[图片]', uts, { anchor: true, img });
-    input.value = '';
-    autoGrow();
-    input.focus();   // 不禁用输入框：立即可打下一条
-    setTyping(true);
 
+
+
+
+  async function normalizeBlob(blob) {
+    const url = URL.createObjectURL(blob);
     try {
-      const result = await window.orange.chatSend(text, img);
-      setTyping(false);
-      if (result.ok) {
-        const m = { role: 'assistant', content: result.reply, ts: result.ts || Date.now(), id: result.id };
-        // 广播（chat-message）先于 invoke 返回到达：发起窗口多半已由广播兜底画过这条回复，
-        // 这里必须查过 rendered 再画，否则同一条回复画两遍（1107 实证：永远双气泡）
-        const k = msgKey(m);
-        if (!rendered.has(k)) { rendered.add(k); addMessage('assistant', m.content, m.ts); }
-      } else {
-        addMessage('assistant', (result.error || '发送失败'), Date.now(), { error: true });
-      }
+      const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+      const w = img.naturalWidth, h = img.naturalHeight;
+      if (!w || !h) return null;
+      const s = Math.min(1, 1568 / Math.max(w, h));
+      if (s === 1 && /^image\/(png|jpeg|webp)$/.test(blob.type)) return null;
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      return blob.type === 'image/jpeg' ? c.toDataURL('image/jpeg', 0.9) : c.toDataURL('image/png');
+    } catch (e) { return null; } finally { URL.revokeObjectURL(url); }
+  }
+  async function attachBlob(blob) {
+    if (!blob || !/^image\//.test(blob.type || '')) return false;
+    try {
+      const norm = await normalizeBlob(blob);
+      const dataUrl = norm || await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+      const r = await window.orange.chatSaveImage(dataUrl);
+      if (r && r.ok && r.file) { addPendingImg(r.file); input.focus(); return true; }
+      addMessage('assistant', '贴图失败：' + ((r && r.error) || '未知原因'), Date.now(), { error: true, anchor: true });
     } catch (e) {
-      setTyping(false);
-      addMessage('assistant', '发送失败: ' + (e.message || String(e)), Date.now(), { error: true });
-    } finally {
-      sending = false;
-      btnSend.classList.remove('busy');
-      btnSend.innerHTML = ICO.send;
+      addMessage('assistant', '贴图失败：' + (e.message || String(e)), Date.now(), { error: true, anchor: true });
+    }
+    return true;
+  }
+  window.addEventListener('paste', (e) => {
+    const items = [...((e.clipboardData && e.clipboardData.items) || [])];
+    const it = items.find((x) => x.kind === 'file' && /^image\//.test(x.type));
+    if (!it) return;
+
+
+    let txt = '';
+    try { txt = e.clipboardData.getData('text/plain') || ''; } catch (e2) {}
+    if (txt.trim()) return;
+    e.preventDefault();
+    attachBlob(it.getAsFile());
+  });
+
+  const hasFiles = (e) => !!(e.dataTransfer && [...e.dataTransfer.types].includes('Files'));
+  window.addEventListener('dragover', (e) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }, true);
+  window.addEventListener('drop', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    const f = [...e.dataTransfer.files].find((x) => /^image\//.test(x.type));
+    if (f) attachBlob(f);
+    else addMessage('assistant', '只能拖图片文件进来（png / jpg / webp）', Date.now(), { error: true, anchor: true });
+  }, true);
+
+
+
+  function restoreDraft(text, imgs) {
+    if (text && !input.value.trim()) { input.value = text; autoGrow(); }
+    if (imgs && imgs.length && !pendingImgs.length) { imgs.slice(0, MAX_IMGS).forEach((f) => addPendingImg(f)); }
+  }
+
+  function markUnsent(node, why) {
+    if (!node || !node.isConnected) return;
+    node.classList.add('unsent');
+    const w = node.querySelector('.msg-wrap');
+    if (w && !w.querySelector('.msg-unsent')) {
+      const tag = document.createElement('div');
+      tag.className = 'msg-unsent';
+      tag.textContent = why;
+      w.appendChild(tag);
     }
   }
 
-  btnSend.addEventListener('click', send);
+  const I_STOP = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>';
+  let curReq = null;
+  let clearedWhileSending = false;
+  let thintTimer = null;
+
+  let thinkTimer = null, thinkT0 = 0;
+  const fmtSec = (s) => (s < 60 ? s + 's' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'));
+  function startThinkTimer() {
+    stopThinkTimer();
+    thinkT0 = Date.now();
+    const el = typing.querySelector('.telapsed');
+    if (!el) return;
+    el.textContent = '思考中 0s';
+    thinkTimer = setInterval(() => {
+      const s = Math.round((Date.now() - thinkT0) / 1000);
+      const acting = agentAct && agentAct.classList.contains('on');
+      const writing = !acting && liveBox.classList.contains('on');
+      el.textContent = (acting ? '处理中 ' : (writing ? '回复中 ' : '思考中 ')) + fmtSec(s);
+    }, 1000);
+  }
+  function stopThinkTimer() {
+    if (thinkTimer) clearInterval(thinkTimer);
+    thinkTimer = null;
+    const el = typing.querySelector('.telapsed');
+    if (el) el.textContent = '';
+  }
+
+  const fmtK = (n) => (n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n));
+  const liveBox = $('live'), tokEl = typing.querySelector('.ttok');
+  function liveReset() { liveBox.textContent = ''; liveBox.classList.remove('on'); tokEl.textContent = ''; }
+  if (window.orange.onChatStream) window.orange.onChatStream((p) => {
+    if (!sending || !curReq || (p.reqId && p.reqId !== curReq.id)) return;
+    const parts = [];
+    if (p.think) parts.push('思考 ' + fmtK(p.think));
+    if (p.out) parts.push('输出 ' + fmtK(p.out));
+    tokEl.textContent = parts.length ? (p.approx ? '约 ' : '') + parts.join(' · ') + ' token' : '';
+    if (runningTask !== curTask) { liveBox.classList.remove('on'); return; }
+    const tx = String(p.text || '').replace(/^\s+/, '');
+    if (tx !== liveBox.textContent) liveBox.textContent = tx;
+    liveBox.classList.toggle('on', !!tx);
+    if (tx) liveBox.scrollTop = liveBox.scrollHeight;
+  });
+  window.__chatLive = () => ({ tok: tokEl.textContent, text: liveBox.textContent, on: liveBox.classList.contains('on') });
+  function typingHint(text) {
+    const h = typing.querySelector('.thint');
+    if (!h) return;
+    h.textContent = text || '';
+    clearTimeout(thintTimer);
+    if (text) thintTimer = setTimeout(() => { h.textContent = ''; }, 2500);
+  }
+  async function stopSending() {
+    if (!curReq) return;
+    const id = curReq.id;
+    try { if (window.orange.agentCancel) await window.orange.agentCancel({ reqId: id }); } catch (e) {}
+    try { if (window.orange.chatCancel) await window.orange.chatCancel(id); } catch (e) {}
+  }
+  async function send() {
+    const text = input.value.trim();
+    if (sending) {
+      if (text || pendingImgs.length) typingHint('正在等上一条回复…点右下 ■ 可以停止');
+      return;
+    }
+    if (!text && !pendingImgs.length) return;
+    sending = true;
+    clearedWhileSending = false;
+    btnSend.classList.add('busy');
+    btnSend.innerHTML = I_STOP;
+    btnSend.title = '停止这次回复';
+
+    const uts = Date.now();
+    const imgs = takePendingImgs();
+    const img = imgs[0] || null;
+    rendered.add(msgKey({ role: 'user', content: text || '[图片]', ts: uts }));
+    const uNode = addMessage('user', text || '[图片]', uts, { anchor: true, img, imgs });
+    input.value = '';
+    autoGrow();
+    input.focus();
+    setTyping(true);
+    startThinkTimer();
+    runningTask = curTask; renderTaskList();
+    planStart();
+    const reqId = 'q' + uts + '_' + Math.random().toString(36).slice(2, 6);
+    curReq = { id: reqId, node: uNode };
+    const refs = [...atRefs];
+    atRefs.clear();
+    renderAtChips();
+
+    try {
+
+      const result = window.orange.agentChat
+        ? await window.orange.agentChat({ message: text, image: img, images: imgs, refs, reqId })
+        : await window.orange.chatSend(text, img, reqId, imgs);
+      setTyping(false);
+      liveReset();
+      const steps = planEnd();
+      const stillHere = runningTask === curTask;
+      if (result.ok && stillHere && steps.length) msgs.insertBefore(buildWorked(steps), typing);
+      if (result.ok && !stillHere) {   }
+      else if (result.ok) {
+        const m = { role: 'assistant', content: result.reply, ts: result.ts || Date.now(), id: result.id, usage: result.usage || null };
+
+        const k = msgKey(m);
+        if (!rendered.has(k)) { rendered.add(k); addMessage('assistant', m.content, m.ts, { usage: m.usage }); }
+      } else if (result.cancelled) {
+
+        if (!clearedWhileSending) { markUnsent(uNode, '已停止 · 没发出去'); restoreDraft(text, img); }
+      } else {
+        markUnsent(uNode, '没发出去');
+        addMessage('assistant', (result.error || '发送失败'), Date.now(), { error: true });
+        restoreDraft(text, img);
+      }
+    } catch (e) {
+      setTyping(false);
+      markUnsent(uNode, '没发出去');
+      addMessage('assistant', '发送失败: ' + (e.message || String(e)), Date.now(), { error: true });
+      restoreDraft(text, img);
+    } finally {
+      planEnd();
+      stopThinkTimer();
+      liveReset();
+      runningTask = ''; refreshTasks();
+      sending = false;
+      curReq = null;
+      typingHint('');
+      btnSend.classList.remove('busy');
+      btnSend.innerHTML = ICO.send;
+      btnSend.title = '发送(Enter)';
+    }
+  }
+
+  btnSend.addEventListener('click', () => { if (sending) stopSending(); else send(); });
+
+
+  const atRefs = new Set();
+  const atPop = $('atPop'), atChips = $('atChips');
+  let atItems = null;
+  let atList = [];
+  let atSel = 0;
+  let atOpen = false;
+  async function loadAtLib() {
+    if (atItems) return atItems;
+    try { const r = window.orange.agentLib ? await window.orange.agentLib() : null; atItems = (r && r.items) || []; }
+    catch (e) { atItems = []; }
+    return atItems;
+  }
+  function renderAtChips() {
+    atChips.innerHTML = '';
+    for (const id of atRefs) {
+      const it = (atItems || []).find((x) => x.id === id);
+      const c = document.createElement('div');
+      c.className = 'atchip';
+      c.innerHTML = '<span class="n"></span><span class="x">✕</span>';
+      c.querySelector('.n').textContent = it ? it.name : id;
+      c.querySelector('.x').addEventListener('click', () => { atRefs.delete(id); renderAtChips(); });
+      atChips.appendChild(c);
+    }
+    atChips.classList.toggle('on', atRefs.size > 0);
+  }
+  function paintAtPop() {
+    atPop.innerHTML = '';
+    if (!atList.length) {
+      const d = document.createElement('div');
+      d.className = 'emp';
+      d.textContent = atItems && atItems.length ? '没有匹配的提示词' : '提示词库是空的（在「提示词库」卡里先存几条）';
+      atPop.appendChild(d);
+      return;
+    }
+    atList.slice(0, 40).forEach((it, i) => {
+      const d = document.createElement('div');
+      d.className = 'ai' + (i === atSel ? ' sel' : '');
+      d.innerHTML = '<span class="g"></span><span class="n"></span>';
+      d.querySelector('.g').textContent = it.group || '';
+      d.querySelector('.n').textContent = it.name || '(未命名)';
+      d.addEventListener('mousedown', (e) => { e.preventDefault(); pickAt(it); });
+      atPop.appendChild(d);
+    });
+    const s = atPop.querySelector('.ai.sel');
+    if (s) s.scrollIntoView({ block: 'nearest' });
+  }
+  function filterAt(q) {
+    const kw = String(q || '').trim().toLowerCase();
+    const all = atItems || [];
+    atList = kw
+      ? all.filter((x) => (x.name || '').toLowerCase().includes(kw) || (x.group || '').toLowerCase().includes(kw))
+      : all.slice();
+    atSel = 0;
+    paintAtPop();
+  }
+  function pickAt(it) {
+    if (!it) return;
+    atRefs.add(it.id);
+    renderAtChips();
+
+    const v = input.value;
+    const m = v.match(/@([^\s@]*)$/);
+    if (m) input.value = v.slice(0, m.index) + '@' + it.name + ' ';
+    closeAt();
+    autoGrow();
+    input.focus();
+  }
+  function openAt() { if (atOpen) return; atOpen = true; atPop.classList.add('on'); }
+  function closeAt() { if (!atOpen) return; atOpen = false; atPop.classList.remove('on'); }
+  input.addEventListener('input', async () => {
+    autoGrow();
+    const v = input.value;
+    const m = v.match(/@([^\s@]*)$/);
+    if (!m) { closeAt(); return; }
+    await loadAtLib();
+    filterAt(m[1]);
+    openAt();
+  });
   input.addEventListener('keydown', (e) => {
+
+    if (e.isComposing || e.keyCode === 229) return;
+    if (atOpen && atList.length) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); atSel = (atSel + 1) % Math.min(atList.length, 40); paintAtPop(); return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); atSel = (atSel - 1 + Math.min(atList.length, 40)) % Math.min(atList.length, 40); paintAtPop(); return; }
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); pickAt(atList[atSel]); return; }
+    }
+    if (e.key === 'Escape' && atOpen) { e.preventDefault(); closeAt(); return; }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
+      closeAt();
       send();
     }
   });
-  input.addEventListener('input', autoGrow);
+  input.addEventListener('blur', () => setTimeout(closeAt, 120));
 
-  // ---------- 清空：二段确认（原生confirm会卡死透明窗口渲染，禁用） ----------
+
   const btnClear = $('btnClear');
   let clearArmed = null;
-  btnClear.addEventListener('click', async () => {
-    if (!clearArmed) {
-      btnClear.classList.add('confirm');
-      btnClear.textContent = '确认清空?';
-      clearArmed = setTimeout(() => {
-        btnClear.classList.remove('confirm');
-        btnClear.innerHTML = ICO.trash;
-        clearArmed = null;
-      }, 3000);
+
+  let curTask = '';
+  let taskListData = [];
+  let runningTask = '';
+  const taskTitle = $('taskTitle');
+  function dayKey(ts) {
+    const d = new Date(ts || 0), now = new Date();
+    const d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    if (ts >= d0) return '今天';
+    if (ts >= d0 - 86400000) return '昨天';
+    if (ts >= d0 - 6 * 86400000) return '这周';
+    return (d.getMonth() + 1) + ' 月';
+  }
+  function renderTaskList() {
+    const box = $('taskList');
+    box.innerHTML = '';
+    let g = '';
+    for (const t of taskListData) {
+      const k = t.pinned ? '置顶' : dayKey(t.updated || t.created);
+      if (k !== g) { g = k; const h = document.createElement('div'); h.className = 'tgrp'; h.textContent = k; box.appendChild(h); }
+      const it = document.createElement('div');
+      it.className = 'titem' + (t.id === curTask ? ' on' : '') + (t.id === runningTask ? ' run' : '');
+      it.setAttribute('data-pass', ''); it.setAttribute('data-tid', t.id);
+      it.title = t.title + ' · ' + (t.n || 0) + ' 条';
+      it.innerHTML = '<span class="d"></span><span class="n"></span><button class="pin" data-pass><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3h8l-1 7 4 4v2H5v-2l4-4-1-7Zm4 13v6"/></svg></button><span class="x" data-pass title="删除（挪进回收站）">✕</span>';
+      it.querySelector('.n').textContent = t.title || '新任务';
+      const pin = it.querySelector('.pin');
+      pin.classList.toggle('on', !!t.pinned);
+      pin.title = t.pinned ? '取消置顶' : '置顶对话';
+      pin.setAttribute('aria-label', pin.title);
+      pin.setAttribute('aria-pressed', String(!!t.pinned));
+      box.appendChild(it);
+    }
+    const cur = taskListData.find((t) => t.id === curTask);
+    taskTitle.textContent = cur ? (cur.title || '新任务') : '来福 Agent';
+  }
+  async function refreshTasks() {
+    try {
+      const r = await window.orange.tasksList();
+      if (r && r.ok) { taskListData = r.list || []; curTask = r.cur || curTask; renderTaskList(); }
+    } catch (e) {}
+  }
+
+  function renderTask(v) {
+    msgs.querySelectorAll('.msg, .worked').forEach((n) => n.remove());
+    const emp = msgs.querySelector('.empty-hint'); if (emp) emp.remove();
+    rendered.clear();
+    const list = (v && v.msgs) || [];
+    if (!list.length) { showEmpty(); return; }
+    const stepsAt = new Map();
+    for (const s of ((v && v.steps) || [])) { const a = stepsAt.get(s.at) || []; a.push(s); stepsAt.set(s.at, a); }
+    const frag = document.createDocumentFragment();
+    let last = null;
+    list.forEach((h, i) => {
+      rendered.add(msgKey(h));
+      if (h.role !== 'user' && stepsAt.has(i - 1)) frag.appendChild(buildWorked(stepsAt.get(i - 1)));
+      last = buildMsg(h.role, h.content, h.ts, false, h.img, h.usage, h.imgs);
+      frag.appendChild(last);
+    });
+    msgs.insertBefore(frag, typing);
+    latestNode = last;
+    anchorTo(last, true);
+  }
+  async function openTask(id) {
+    if (!id || (id === curTask && msgs.querySelector('.msg'))) { document.body.classList.remove('sideopen'); return; }
+    const v = await window.orange.taskOpen(id);
+    if (!v || !v.ok) return;
+    curTask = v.id;
+    renderTask(v);
+    renderTaskList();
+    document.body.classList.remove('sideopen');
+  }
+  async function newTask() {
+    if (sending) {   }
+    const v = await window.orange.taskNew();
+    if (!v || !v.ok) return;
+    curTask = v.id;
+    renderTask(v);
+    await refreshTasks();
+    document.body.classList.remove('sideopen');
+    input.focus();
+  }
+  $('btnNewTask').addEventListener('click', newTask);
+  $('taskList').addEventListener('click', async (e) => {
+    const it = e.target.closest('.titem'); if (!it) return;
+    const id = it.getAttribute('data-tid');
+    if (e.target.closest('.pin')) {
+      const task = taskListData.find(t => t.id === id);
+      try {
+        const result = await window.orange.taskPin(id, !task.pinned);
+        if (!result?.ok) throw new Error('置顶保存失败，请重试');
+        await refreshTasks();
+      } catch (error) { addMessage('error', error.message || '置顶保存失败，请重试'); }
       return;
     }
-    clearTimeout(clearArmed);
-    clearArmed = null;
-    btnClear.classList.remove('confirm');
-    btnClear.innerHTML = ICO.trash;
-    await window.orange.chatClear();
-    msgs.querySelectorAll('.msg').forEach((n) => n.remove());
-    rendered.clear();
-    showEmpty();
+    const x = e.target.closest('.x');
+    if (x) {
+
+      if (!x.classList.contains('arm')) {
+        x.classList.add('arm'); x.textContent = '确认删除';
+        setTimeout(() => { if (x.isConnected) { x.classList.remove('arm'); x.textContent = '✕'; } }, 3000);
+        return;
+      }
+      const r = await window.orange.taskDelete(id);
+      if (r && r.ok) {
+        await refreshTasks();
+        if (id === curTask || !taskListData.some((t) => t.id === curTask)) { curTask = ''; await openTask(r.cur || (taskListData[0] && taskListData[0].id)); }
+      }
+      return;
+    }
+    openTask(id);
   });
 
-  // ---------- 页内设置切换（齿轮↔对话气泡，独立设置卡已收编） ----------
+
+
+
+
+
+  const RENAME_BLUR_GUARD = 700;
+  function startRename(id, host) {
+    if (!host || host.querySelector('input.rename')) return;
+    const t = taskListData.find((x) => x.id === id); if (!t) return;
+    const inp = document.createElement('input');
+    inp.className = 'rename';
+    inp.value = t.title || '';
+    inp.spellcheck = false;
+    const old = host.innerHTML;
+    host.innerHTML = ''; host.appendChild(inp);
+    if (window.orange.wantFocus) window.orange.wantFocus(true);
+    let done = false, tries = 0;
+    const t0 = Date.now();
+    const restore = () => {
+      try { if (host.isConnected) host.innerHTML = old; } catch (e) {}
+      if (host === taskTitle && !host.querySelector('input')) taskTitle.textContent = t.title || '新任务';
+    };
+    const fin = async (save) => {
+      if (done) return; done = true;
+      const v = inp.value.trim();
+      restore();
+      if (save && v && v !== t.title) { try { await window.orange.taskRename(id, v); } catch (e) {} }
+      await refreshTasks();
+    };
+    const grab = () => {
+      if (done || !inp.isConnected) return;
+      try { inp.focus(); inp.select(); } catch (e) {}
+      if (document.activeElement === inp) return;
+      if (++tries < 8) setTimeout(grab, 110);
+    };
+    grab();
+    setTimeout(grab, 180);
+
+    let leftByUser = false;
+    const onDown = (e) => { if (!inp.contains(e.target)) leftByUser = true; };
+    document.addEventListener('pointerdown', onDown, true);
+    const unhook = () => { try { document.removeEventListener('pointerdown', onDown, true); } catch (e) {} };
+    inp.addEventListener('keydown', (e) => {
+      if (e.isComposing) return;
+      if (e.key === 'Enter') { e.preventDefault(); fin(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); fin(false); }
+      e.stopPropagation();
+    });
+    inp.addEventListener('blur', () => {
+      if (done) return;
+      setTimeout(() => {
+        if (done) return;
+        if (!inp.isConnected) { unhook(); return; }
+        if (document.activeElement === inp) return;
+
+        if (!leftByUser && !document.hasFocus() && Date.now() - t0 < RENAME_BLUR_GUARD) { grab(); return; }
+        unhook();
+        fin(true);
+      }, 110);
+    });
+  }
+  $('taskList').addEventListener('dblclick', (e) => {
+    const it = e.target.closest('.titem'); if (!it || e.target.closest('.x, .pin')) return;
+    startRename(it.getAttribute('data-tid'), it.querySelector('.n'));
+  });
+  taskTitle.addEventListener('dblclick', () => {
+    if (!curTask || taskTitle.querySelector('input')) return;
+    startRename(curTask, taskTitle);
+  });
+
+  (function () {
+    const st = document.createElement('style');
+    st.textContent = '.rename { width: 100%; min-width: 0; font: inherit; color: #fff; background: rgba(255,255,255,0.12);'
+      + ' border: 1px solid var(--accent); border-radius: 6px; padding: 1px 5px; outline: none; user-select: text; }'
+      + '#taskTitle .rename { padding: 1px 6px; }';
+    document.head.appendChild(st);
+  })();
+  $('btnTaskDir').addEventListener('click', () => window.orange.taskOpenFolder());
+  const rulesDlg = $('rulesDlg');
+  async function openRules() {
+    const r = await window.orange.agentRulesRead();
+    if (!r || !r.ok) return;
+    $('rulesText').value = r.text || '';
+    $('rulesPath').textContent = r.file || '';
+    rulesDlg.classList.add('on');
+    setTimeout(() => { try { $('rulesText').focus(); } catch (e) {} }, 30);
+  }
+  $('btnRules').addEventListener('click', openRules);
+  $('rulesCancel').addEventListener('click', () => rulesDlg.classList.remove('on'));
+  $('rulesSave').addEventListener('click', async () => {
+    const r = await window.orange.agentRulesWrite({ text: $('rulesText').value });
+    if (r && r.ok) rulesDlg.classList.remove('on');
+  });
+  rulesDlg.addEventListener('pointerdown', (e) => { if (e.target === rulesDlg) rulesDlg.classList.remove('on'); });
+  $('btnSide').addEventListener('click', () => document.body.classList.toggle('sideopen'));
+
+  const fitSide = () => document.body.classList.toggle('narrow', innerWidth < 620);
+  window.addEventListener('resize', fitSide); fitSide();
+  if (window.orange.onTasksChanged) window.orange.onTasksChanged((p) => { if (p && Array.isArray(p.list)) { taskListData = p.list; if (!sending && p.cur) curTask = p.cur; renderTaskList(); } });
+
+
+  function stepRow(text) {
+    const r = document.createElement('div');
+    const t = String(text || '');
+    const kind = /^✓/.test(t) ? 'ok' : (/^✗/.test(t) ? 'bad' : 'run');
+    r.className = 'wst ' + kind;
+    r.innerHTML = '<span class="k"></span><span class="tx"></span>';
+    r.querySelector('.k').textContent = kind === 'ok' ? '✓' : (kind === 'bad' ? '✗' : '›');
+    r.querySelector('.tx').textContent = t.replace(/^[✓✗▶]\s*/, '');
+    return r;
+  }
+  function buildWorked(steps) {
+
+    const res = steps.filter((s) => /^[✓✗]/.test(s.text));
+    const show = res.length ? res : steps;
+    const secs = steps.length > 1 ? Math.max(1, Math.round((steps[steps.length - 1].ts - steps[0].ts) / 1000)) : 0;
+    const w = document.createElement('div');
+    w.className = 'worked';
+    w.setAttribute('data-pass', '');
+    w.innerHTML = '<div class="wh">' + (secs ? '处理了 ' + secs + ' 秒' : '处理过程') + ' · ' + show.length + ' 步 ›</div><div class="wl"></div>';
+    const wl = w.querySelector('.wl');
+    for (const s of show) wl.appendChild(stepRow(s.text));
+    w.querySelector('.wh').addEventListener('click', () => w.classList.toggle('open'));
+    return w;
+  }
+  const plan = $('plan'), planList = $('planList');
+  let planSteps = [], planT0 = 0, planTimer = null, progSeen = 0;
+  function planStart() {
+    planSteps = []; planT0 = Date.now(); planList.innerHTML = ''; progSeen = 0;
+    $('planN').textContent = ''; $('planT').textContent = '0 秒';
+    plan.classList.add('on');
+    clearInterval(planTimer);
+    planTimer = setInterval(() => { $('planT').textContent = Math.round((Date.now() - planT0) / 1000) + ' 秒'; }, 1000);
+  }
+  function planStep(text) {
+    if (!plan.classList.contains('on')) return;
+    const t = String(text || '');
+    planSteps.push({ text: t, ts: Date.now() });
+
+    if (/^[✓✗]/.test(t) && planList.lastChild && planList.lastChild.classList.contains('run')) planList.lastChild.remove();
+    planList.appendChild(stepRow(t));
+    planList.scrollTop = planList.scrollHeight;
+    $('planN').textContent = planSteps.filter((s) => /^[✓✗]/.test(s.text)).length + ' 步';
+  }
+  function planEnd() {
+    clearInterval(planTimer); planTimer = null;
+    plan.classList.remove('on');
+    const s = planSteps; planSteps = [];
+    return s;
+  }
+  if (window.orange.onTaskStep) window.orange.onTaskStep((p) => { if (p && (!p.task || p.task === runningTask)) planStep(p.text); });
+
+
+
+
+  if (window.orange.onTakeoverProgress) {
+    window.orange.onTakeoverProgress((p) => {
+      if (!p || !Array.isArray(p.lines) || !sending) return;
+      if (!plan.classList.contains('on')) return;
+      for (let i = progSeen; i < p.lines.length; i++) {
+        const L = p.lines[i];
+        const tx = String((L && L.text) || '').trim();
+        if (!tx) continue;
+        planStep((L.kind === 'ok' ? '✓ ' : (L.kind === 'err' ? '✗ ' : '')) + tx);
+      }
+      progSeen = p.lines.length;
+    });
+  }
+
+
+  const THINK_ORDER = ['minimal', 'low', 'mid', 'high', 'max'];
+  const THINK_SHORT = ['极低', '低', '中', '高', '极高'];
+  let llmConf = null;
+  function thinkPos(v) { const i = THINK_ORDER.indexOf(v === 'off' ? 'minimal' : v === 'auto' || !v ? 'mid' : v); return i < 0 ? 2 : i; }
+
+
+  function mkLevel(el, onLive, onCommit) {
+    el.tabIndex = 0;
+    el.setAttribute('role', 'slider');
+    el.setAttribute('aria-valuemin', '0');
+    el.setAttribute('aria-valuemax', '4');
+    el.innerHTML = '<i class="trk"></i><i class="fil"></i>' + [0, 1, 2, 3, 4].map((i) => '<i class="dot" style="--i:' + i + '"></i>').join('') + '<i class="knob"></i>';
+    const dots = el.querySelectorAll('.dot');
+    let cur = 2, down = false;
+    const paint = (i) => { el.style.setProperty('--tp', String(i / 4)); el.setAttribute('aria-valuenow', String(i)); el.setAttribute('aria-valuetext', THINK_SHORT[i]); el.title = '思考强度 ' + THINK_SHORT[i]; dots.forEach((d, k) => d.classList.toggle('in', k <= i)); };
+    const at = (x) => { const r = el.getBoundingClientRect(), pad = 8 * (r.width / (el.offsetWidth || r.width)); return Math.max(0, Math.min(4, Math.round((x - r.left - pad) / Math.max(1, r.width - 2 * pad) * 4))); };
+    const set = (i, live) => { i = Math.max(0, Math.min(4, i | 0)); if (i === cur && live) return; cur = i; paint(i); if (live && onLive) onLive(i); };
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation(); el.focus();
+      down = true; el.classList.add('drag');
+      const before = cur;
+      set(at(e.clientX), true);
+      const mv = (ev) => { if (down) set(at(ev.clientX), true); };
+      const up = () => {
+        if (!down) return;
+        down = false; el.classList.remove('drag');
+        window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); window.removeEventListener('blur', up);
+        if (cur !== before && onCommit) onCommit(cur);
+      };
+      window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); window.addEventListener('blur', up);
+    });
+    let wAt = 0;
+    el.addEventListener('wheel', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (Date.now() - wAt < 120) return;
+      wAt = Date.now();
+      const n = Math.max(0, Math.min(4, cur + (e.deltaY < 0 ? 1 : -1)));
+      if (n === cur) return;
+      set(n, true);
+      if (onCommit) onCommit(cur);
+    }, { passive: false });
+    el.addEventListener('keydown', (e) => {
+      const keys = { ArrowLeft: cur - 1, ArrowDown: cur - 1, ArrowRight: cur + 1, ArrowUp: cur + 1, Home: 0, End: 4 };
+      if (!(e.key in keys)) return;
+      e.preventDefault(); e.stopPropagation();
+      const next = Math.max(0, Math.min(4, keys[e.key]));
+      if (next === cur) return;
+      set(next, true);
+      if (onCommit) onCommit(cur);
+    });
+    el._set = (i) => { cur = Math.max(0, Math.min(4, i | 0)); paint(cur); };
+    el._get = () => cur;
+    paint(cur);
+    return el;
+  }
+  const thinkLv = mkLevel($('thinkRange'),
+    (i) => { $('thinkLab').textContent = $('thinkValue').textContent = THINK_SHORT[i]; },
+    (i) => { if (!llmConf) return; llmConf.chat.think = THINK_ORDER[i]; window.orange.setConfig({ chat: { llm: llmConf } }); paintLlm(); });
+  function paintThink() {
+    const i = thinkPos((llmConf && llmConf.chat && llmConf.chat.think) || 'auto');
+    thinkLv._set(i);
+    $('thinkLab').textContent = $('thinkValue').textContent = THINK_SHORT[i];
+  }
+  function setThinkPopup(open) {
+    $('thinkPopup').hidden = !open;
+    $('thinkButton').setAttribute('aria-expanded', String(open));
+    if (open) $('thinkRange').focus();
+  }
+  $('thinkButton').addEventListener('click', () => setThinkPopup($('thinkPopup').hidden));
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#thinkPopup, #thinkButton')) setThinkPopup(false); }, true);
+  $('thinkPopup').addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault(); e.stopPropagation(); setThinkPopup(false); $('thinkButton').focus();
+  });
+  $('btnAt').addEventListener('click', () => {
+    const v = input.value;
+    if (!/@[^\s@]*$/.test(v)) input.value = v + (v && !/\s$/.test(v) ? ' ' : '') + '@';
+    input.focus();
+    input.dispatchEvent(new Event('input'));
+  });
+
+  function buildLlm() {
+    for (const g of document.querySelectorAll('.llmgrp')) {
+      const k = g.getAttribute('data-llm');
+      if (g.querySelector('.tlv')) continue;
+      const lv = document.createElement('span'); lv.className = 'tlv'; lv.setAttribute('data-pass', ''); lv.setAttribute('data-nodrag', '');
+      lv.setAttribute('aria-label', g.querySelector('.lname').textContent + '思考强度');
+      const val = document.createElement('span'); val.className = 'val';
+      g.appendChild(lv); g.appendChild(val);
+      mkLevel(lv,
+        (i) => { val.textContent = THINK_SHORT[i]; },
+        (i) => { if (!llmConf) return; llmConf[k].think = THINK_ORDER[i]; window.orange.setConfig({ chat: { llm: llmConf } }); paintLlm(); paintThink(); });
+    }
+  }
+  function paintLlm() {
+    if (!llmConf) return;
+    for (const g of document.querySelectorAll('.llmgrp')) {
+      const k = g.getAttribute('data-llm'), c = llmConf[k] || {};
+      const lv = g.querySelector('.tlv'), val = g.querySelector('.val');
+      const i = thinkPos(c.think || 'auto');
+      if (lv && lv._set) lv._set(i);
+      if (val) val.textContent = THINK_SHORT[i];
+    }
+  }
+  const memRange = $('memRange');
+  memRange.addEventListener('input', () => { $('memVal').textContent = '约 ' + (memRange.value / 1000) + 'k 字'; });
+  memRange.addEventListener('change', () => window.orange.setConfig({ chat: { memChars: Number(memRange.value) } }));
+  memRange.addEventListener('dblclick', () => { memRange.value = 24000; memRange.dispatchEvent(new Event('input')); window.orange.setConfig({ chat: { memChars: 24000 } }); });
+  async function loadLlm() {
+    try {
+      const cfg = await window.orange.getConfig();
+      const c = (cfg && cfg.chat) || {};
+      llmConf = JSON.parse(JSON.stringify(c.llm || { chat: { think: 'auto', max: 8192 }, json: { think: 'off', max: 8192 }, ask: { think: 'auto', max: 8192 } }));
+      memRange.value = c.memChars || 24000; memRange.dispatchEvent(new Event('input'));
+      paintAuto(!!c.auto);
+      buildLlm(); paintLlm(); paintThink();
+    } catch (e) {}
+  }
+  loadLlm();
+
+  function paintAuto(on) {
+    const sw = $('autoSw'); if (!sw) return;
+    sw.classList.toggle('on', !!on);
+    sw.innerHTML = '<span class="knob"></span>';
+    sw.title = on ? '全自动：开着（Agent 不反问、不等确认，全部跑完再报）' : '全自动：关着（缺信息会先问你）';
+  }
+  (function () {
+    const sw = $('autoSw');
+    if (!sw) return;
+    sw.innerHTML = '<span class="knob"></span>';
+    sw.addEventListener('click', () => {
+      const on = !sw.classList.contains('on');
+      paintAuto(on);
+      window.orange.setConfig({ chat: { auto: on } });
+    });
+  })();
+  if (window.orange.onChatVars) window.orange.onChatVars((c) => { if (c && c.llm) { llmConf = JSON.parse(JSON.stringify(c.llm)); paintLlm(); paintThink(); } });
+
+
+  btnClear.addEventListener('click', async () => {
+    if (sending) clearedWhileSending = true;
+    await newTask();
+  });
+
+
+
   const btnSettings = $('btnSettings');
   function setMode(on) {
+    setThinkPopup(false);
     document.body.classList.toggle('setmode', on);
+    document.body.classList.remove('sideopen');
+    $('chatFront').inert = on;
+    $('chatBack').inert = !on;
+    $('chatFront').setAttribute('aria-hidden', String(on));
+    $('chatBack').setAttribute('aria-hidden', String(!on));
     btnSettings.classList.toggle('on', on);
     btnSettings.innerHTML = on ? ICO.chat : ICO.settings;
     btnSettings.title = on ? '返回对话' : '对话设置';
   }
   btnSettings.addEventListener('click', () => setMode(!document.body.classList.contains('setmode')));
-  modelChip.addEventListener('click', () => setMode(true));
-  // 卡片被收起/隐藏时自动退回对话页（学AI生图）
+  $('btnBack').addEventListener('click', () => setMode(false));
+  modelChip.addEventListener('change', async () => {
+    const [provider, model] = JSON.parse(modelChip.value);
+    capsData.chat = { provider, model };
+    await window.orange.setConfig({ chat: { caps: capsData } });
+    renderCaps();
+    refreshChip();
+  });
+
+
+
+
   document.addEventListener('visibilitychange', () => { if (document.hidden) setMode(false); });
 
-  // ---------- 设置视图：对话渠道表（0908 与生图解耦）/角色（内置+自定义）/其它功能的模型+语料/系统提示词 ----------
-  // 1013 第一轮：原「默认渠道 / 模型」那块（providerSel/modelSel/btnRefreshM）已删——槽位搬到「其它功能的模型」的
-  //   AI对话 一行（caps.chat）。config.chat.provider/model 仍在主进程当兜底，界面不再出现。
-  // 1013 第二轮：**「角色专属模型」整块删掉**（用户裁定"多角色不管"）——roleModels 这一层从配置表、
-  //   解析链、界面三处一起摘除，模型只看「其它功能的模型」那三行。
+
+
+
+
+
   const sysTa = $('sysPrompt');
-  let CP = {};           // chatProviders 表 {id:{label,base,hasKey,builtin,models:[{id,name,dead}]}}
-  let builtins = [];     // 内置角色 [{id,name,prompt}]
-  let customs = [];      // 自定义角色 config.chat.presets
+  let CP = {};
+  let builtins = [];
+  let customs = [];
   let currentRole = '';
-  // 唯一内置角色（1011 起「橙子」人设已移除，只剩「橙子语料」）：所有"找不到角色就退回"都落它
+
   const FALLBACK_ROLE = 'b_corpus';
 
   function isBuiltinId(x) { return builtins.some((b) => b.id === x); }
@@ -736,7 +1829,7 @@
   function fillProvSelect(sel, withFollow) {
     const prev = sel.value;
     sel.innerHTML = '';
-    if (withFollow) { const o = document.createElement('option'); o.value = ''; o.textContent = '跟随默认'; sel.appendChild(o); }
+    if (withFollow) { const o = document.createElement('option'); o.value = ''; o.textContent = '跟随 AI对话'; sel.appendChild(o); }
     for (const k of Object.keys(CP)) {
       const o = document.createElement('option');
       o.value = k; o.textContent = CP[k].label + (CP[k].hasKey ? '' : '（未填Key）');
@@ -744,45 +1837,51 @@
     }
     if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
   }
-  // 模型下拉：内置渠道列静态表（dead 标灰不可选）；自定义渠道列拉取结果，空则提示先拉取
+
   function fillModelSelect(sel, prov, want) {
     sel.innerHTML = '';
     const list = (CP[prov] && CP[prov].models) || [];
     if (!list.length) {
-      const o = document.createElement('option'); o.value = ''; o.textContent = prov ? '(暂无模型，点右侧拉取)' : '—';
+      const o = document.createElement('option'); o.value = ''; o.textContent = prov ? '(暂无模型：到上面「渠道配置」里这个渠道的卡片上点「拉取模型」)' : '—';
       sel.appendChild(o); return '';
     }
     for (const m of list) {
       const o = document.createElement('option');
-      o.value = m.id; o.textContent = m.dead ? m.name + '（渠道已下架）' : m.name;
+      o.value = m.id; o.textContent = m.dead ? m.name + '（渠道已下架）' : m.name + (m.isNew ? '（新）' : '') + (m.retiring ? '（即将下线）' : '');
       if (m.dead) o.disabled = true;
       sel.appendChild(o);
     }
     const alive = list.filter((m) => !m.dead).map((m) => m.id);
-    const pick = (want && alive.includes(want)) ? want : (alive[0] || '');
+
+    const pick = (want && list.some((m) => m.id === want)) ? want : (alive[0] || '');
     sel.value = pick;
     return pick;
   }
 
-  // ---- 拉取当前渠道的对话模型（内置两家/自定义这类动态渠道用）；成功后重画三个功能行
+
   async function pullModels(prov) {
-    if (!prov) { roleHint('先选一个渠道'); return; }
+    if (!prov) { roleHint('先选一个渠道'); return { ok: false, error: '先选一个渠道' }; }
     const r = await window.orange.chatModelsFetch(prov);
-    if (!r.ok) { roleHint(r.error || '拉取失败'); return; }
+    if (!r.ok) { roleHint(r.error || '拉取失败'); return r; }
     await reloadCP();
     renderCaps();
     roleHint('已拉取 ' + r.models.length + ' 个对话模型' + ((r.total || 0) > r.models.length ? '（另 ' + (r.total - r.models.length) + ' 个生图/音频等非对话模型已排除）' : ''));
+    return r;
   }
 
-  // ---- 渠道配置列表（内置两条固定 + 自定义 cc_* 增删改；Key/地址/名字 400ms 防抖落库）----
-  // ⚠落库后不重建列表（0908用户实测"Key 粘贴上去就消失"=防抖回调整表重渲染把输入框连值一起换掉了）：
-  //   只原地刷新该行的徽标/掩码，输入框与焦点原样保留
+
+
+
   const cpList = $('cpList');
   const cpTimers = {};
+
+  const cpPend = {};
   function cpSave(id, patch) {
     clearTimeout(cpTimers[id]);
+    cpPend[id] = Object.assign(cpPend[id] || {}, patch);
     cpTimers[id] = setTimeout(async () => {
-      await window.orange.setConfig({ chatProviders: { [id]: patch } });
+      const p = cpPend[id]; delete cpPend[id];
+      await window.orange.setConfig({ chatProviders: { [id]: p } });
       await reloadCP();
       updateCpRow(id);
     }, 400);
@@ -796,7 +1895,7 @@
     if (ki && document.activeElement !== ki) showKeyMask(ki, c);
     else if (ki) ki.placeholder = c.hasKey ? '已保存 ' + c.keyMask + ' · 粘贴新 Key 可替换' : '粘贴该渠道的 API Key';
   }
-  // Key 框显示规则：未聚焦时显示掩码（首3+尾4）表示"已存"；聚焦即清空供粘贴新值；粘贴后 400ms 落库→失焦回到新掩码
+
   function showKeyMask(ki, c) {
     ki.value = c.hasKey ? c.keyMask : '';
     ki.dataset.masked = c.hasKey ? '1' : '';
@@ -818,19 +1917,30 @@
         nm.appendChild(ni);
       }
       head.appendChild(nm);
-      // 「拉模型」按钮（1013：原来在「默认渠道/模型」那一行，那行删了 → 挪到每张渠道卡自己头上）。
-      // 内置两家（万有引力/Waw）和自定义 cc_* 都是动态渠道：模型靠「拉取模型」从 /v1/models 拿，没有静态表。
-      // 1107：改成文字按钮（原刷新图标 SVG 没设宽高，行内渲染不可见）；拉回来的列表只留 LLM（isChatModel 过滤）
-      if (!c.builtin || /^cc_/.test(id) || id === 'wanyin' || id === 'waw') {
-        const rb = document.createElement('span'); rb.className = 'cpxbtn'; rb.textContent = '拉模型'; rb.title = '拉取该渠道的对话（LLM）模型列表';
-        rb.addEventListener('click', () => pullModels(id));
+
+
+      if (!c.builtin || /^cc_/.test(id) || id === 'momo' || id === 'xcode') {
+
+
+        const rb = document.createElement('span'); rb.className = 'cpx cppull'; rb.title = '从这个渠道读取它有哪些对话模型';
+        rb.innerHTML = ICO.refresh + '<span>拉取模型</span>';
+        rb.setAttribute('data-pass', '');
+        rb.addEventListener('click', async () => {
+          if (rb.dataset.busy) return; rb.dataset.busy = '1';
+          const lab = rb.querySelector('span'); lab.textContent = '拉取中…';
+
+          let r = null;
+          try { r = await pullModels(id); } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
+          lab.textContent = r && r.ok ? ('已拉取 ' + r.models.length + ' 个') : ('没拉到：' + String((r && r.error) || '未知原因').slice(0, 40));
+          setTimeout(() => { lab.textContent = '拉取模型'; delete rb.dataset.busy; }, 3000);
+        });
         head.appendChild(rb);
       }
       const badge = document.createElement('span'); badge.className = 'cpbadge' + (c.hasKey ? ' cpok' : '');
       badge.textContent = badgeText(c);
       head.appendChild(badge);
       if (!c.builtin) {
-        const x = document.createElement('span'); x.className = 'cpx'; x.textContent = '✕'; x.title = '删除该渠道';
+        const x = document.createElement('span'); x.className = 'cpx ico-btn ico-del'; x.textContent = '✕'; x.title = '删除该渠道';
         x.addEventListener('click', async () => {
           if (!cpDelArm || cpDelArm.id !== id) {
             if (cpDelArm) clearTimeout(cpDelArm.t);
@@ -851,8 +1961,8 @@
         bi.addEventListener('input', () => cpSave(id, { base: bi.value.trim() }));
         row.appendChild(bi);
       }
-      // Key 行 + 小眼睛（1013 用户要求）：睁眼=输入框明文（打字时看得见自己在贴什么），闭眼=圆点
-      // 注意：页面本就只拿得到掩码（明文从不发给渲染进程），所以"闭眼"看到的是掩码不是圆点
+
+
       const kRow = document.createElement('div'); kRow.className = 'cpkeyrow';
       const ki = document.createElement('input'); ki.type = 'password'; ki.dataset.cpf = id + ':key'; ki.spellcheck = false; ki.autocomplete = 'off';
       showKeyMask(ki, c);
@@ -860,11 +1970,11 @@
       ki.addEventListener('input', () => { const v = ki.value.trim(); if (v) cpSave(id, { key: v }); });
       ki.addEventListener('blur', () => { const cc = CP[id] || c; showKeyMask(ki, cc); });
       const kEye = document.createElement('span');
-      kEye.className = 'cpkeyeye'; kEye.title = '睁眼 = 明文显示；闭眼 = 圆点';
-      // ⚠ 用内联 SVG，别取 window.ORANGE_ICONS.eye —— 那个 eye 在 PLIB_ICONS 里（分组图标集），
-      //   ORANGE_ICONS 里没有它，取回来是 undefined，会被当文字插进去显示成 "undefined"（1013 踩过）
+      kEye.className = 'cpkeyeye ico-btn'; kEye.title = '睁眼 = 明文显示；闭眼 = 圆点';
+
+
       kEye.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
-      kEye.addEventListener('mousedown', (e) => e.preventDefault());   // 别把输入框的焦点抢走
+      kEye.addEventListener('mousedown', (e) => e.preventDefault());
       kEye.addEventListener('click', () => {
         const on = ki.type === 'password';
         ki.type = on ? 'text' : 'password';
@@ -886,7 +1996,7 @@
     const el = cpList.querySelector('[data-cpf="' + id + ':base"]'); if (el) el.focus();
   });
 
-  // ---- 角色 ----
+
   function renderRoles() {
     const row = $('roleRow');
     row.innerHTML = '';
@@ -896,7 +2006,7 @@
       p.innerHTML = '<span class="bstar">★</span>';
       p.appendChild(document.createTextNode(b.name));
       p.title = '内置角色（默认）';
-      p.addEventListener('click', () => selectRole(b.id));
+      p.addEventListener('click', () => selectRole(b.id, true));
       row.appendChild(p);
     });
     customs.forEach((c) => {
@@ -908,11 +2018,11 @@
       del.style.cssText = 'opacity:.7;cursor:pointer;';
       del.addEventListener('click', (e) => { e.stopPropagation(); delRole(c.name, del); });
       p.appendChild(nm); p.appendChild(del);
-      p.addEventListener('click', () => selectRole(c.name));
+      p.addEventListener('click', () => selectRole(c.name, true));
       row.appendChild(p);
     });
   }
-  // 删除自定义角色：二段确认（✕变红"确认"再点才删）
+
   let delArm = null;
   function delRole(name, el) {
     if (!delArm || delArm.name !== name) {
@@ -924,20 +2034,21 @@
     clearTimeout(delArm.t); delArm = null;
     customs = customs.filter((c) => c.name !== name);
     window.orange.setConfig({ chat: { presets: customs } });
-    if (currentRole === name) selectRole(FALLBACK_ROLE);
+    if (currentRole === name) selectRole(FALLBACK_ROLE, true);
     else renderRoles();
   }
-  // 内置角色的提示词区：hidden 角色**可见但不可读**（1011 用户裁定 A）——语料工法全文不进渲染进程；
-  // Life 分支恢复的「来福」人设是可见角色，文本随角色表下发、界面可读（沿用旧版行为）。
-  // hidden 的 sysTa 只读 + 面具文案 = 用户知道"有这么个内置角色"，却看不到工法全文。
-  // 要改内容就另存为自定义角色（那是用户自己的，当然可读可改）。
-  const HIDDEN_MASK = '（内置角色：工法文本不在界面展示，模型实际会按它作答。想自定义请「另存为」新角色）';
-  function selectRole(id) {
+
+
+
+
+
+  const HIDDEN_MASK = '（内置角色：工法文本不在界面展示，模型实际会按它作答。想用自己的语料，就在上面起个名字点「添加」新建一个角色，自己写提示词）';
+  function selectRole(id, userPick) {
     currentRole = id;
     const b = builtins.find((x) => x.id === id);
     if (b) {
-      // 内置角色：hidden 显示面具文案；可见人设显示原文。发送时主进程按 id 自行解析提示词
-      sysTa.value = b.hidden ? HIDDEN_MASK : b.prompt;
+
+      sysTa.value = HIDDEN_MASK;
       sysTa.readOnly = true;
       window.orange.setConfig({ chat: { currentPreset: id } });
     } else {
@@ -945,6 +2056,14 @@
       sysTa.value = (c && c.prompt) || '';
       sysTa.readOnly = false;
       window.orange.setConfig({ chat: { systemPrompt: sysTa.value, currentPreset: id } });
+    }
+
+
+
+    if (userPick && corpusData.chat !== id) {
+      corpusData.chat = id;
+      window.orange.setConfig({ chat: { corpus: corpusData } });
+      refreshChip();
     }
     renderRoles();
     renderCaps();
@@ -956,7 +2075,7 @@
     customs.push({ name, prompt: sysTa.readOnly ? '' : sysTa.value });
     window.orange.setConfig({ chat: { presets: customs } });
     $('roleName').value = '';
-    selectRole(name);
+    selectRole(name, true);
   });
   let sysTimer = null;
   sysTa.addEventListener('input', () => {
@@ -969,11 +2088,13 @@
     }, 500);
   });
 
-  // ---- 其它功能的模型 + 语料（1011 建模型槽位 / 1013 加 AI对话 行与三个语料格 / 1013 删角色专属模型）----
-  // 配置存 config.chat.caps = { chat:{provider,model}, json:{...}, ask:{...} }，空=跟随
-  //      config.chat.corpus = { chat:'__builtin__', json:'__builtin__', ask:'__builtin__' }
-  //          值 = 具体角色名，或 '__builtin__'（内置语料）。**没有"跟随当前角色"那一档**（1013 第三轮）。
-  // ⚠自动修图识图不在这里：它有自己的 autofix.det（卡面选 + 配方可存），两处入口会互相打架。
+
+
+
+
+
+
+
   let capsData = { chat: {}, json: {}, ask: {} };
   let corpusData = { chat: '', json: '', ask: '__builtin__' };
   const CAP_KEYS = {
@@ -981,21 +2102,21 @@
     json: ['capJsonProv', 'capJsonModel'],
     ask: ['capAskProv', 'capAskModel'],
   };
-  // 语料下拉（1013 第四轮，用户裁定）：⚠「橙子语料」和「内置语料」是**两个东西**，别混：
-  //   橙子语料   = 内置角色（src/roles/corpus-20260726.txt），值 'b_corpus' → AI对话 / 转JSON 的默认
-  //   内置语料   = 半合成卡写死的那套看图用词（不是角色、没有文件），值 '__none__' → 半合成识图 的默认，
-  //                语义是"不叠加角色语料"（那套词已经在它自己的提示词里了，再叠会顶掉/串味）
-  //   其余 = 用户自建角色名。**没有"跟随当前角色"这一档**（第三轮已删）。
+
+
+
+
+
   const CORPUS_NONE = '__none__';
   function fillCorpusSelect(sel, want) {
     sel.innerHTML = '';
     const mk = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
-    // 内置角色用**它自己的名字**（橙子语料）——别再给它另起"内置语料"这种会跟半合成那档撞车的名字
+
     for (const b of builtins) mk(b.id, b.name);
-    if (!builtins.some((b) => b.id === 'b_corpus')) mk('b_corpus', '来福语料（阉割版）');   // 角色表万一没加载出来也要有它
+    if (!builtins.some((b) => b.id === 'b_corpus')) mk('b_corpus', '来福语料');
     mk(CORPUS_NONE, '内置语料');
     for (const c of customs) mk(c.name, c.name + '（自定义）');
-    // 悬空值（角色已删）→ 落回该格的功能默认（chat/json=橙子语料；ask=内置）
+
     const first = sel.options[0].value;
     const fallback = (sel.id === 'capAskCorpus') ? CORPUS_NONE : 'b_corpus';
     if (![...sel.options].some((o) => o.value === want)) sel.value = ([...sel.options].some((o) => o.value === fallback)) ? fallback : first;
@@ -1007,20 +2128,31 @@
       const [pid, mid] = CAP_KEYS[key];
       const psel = $(pid), msel = $(mid);
       fillProvSelect(psel, key !== 'chat');
-      psel.value = (capsData[key] && capsData[key].provider) || '';
+      const have = (capsData[key] && capsData[key].provider) || '';
+      if (key === 'chat' && !have) {
+
+        const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '请选择渠道'; psel.insertBefore(o0, psel.firstChild);
+      }
+      psel.value = have;
       const prov = psel.value;
       if (!prov) {
-        // 留空 = 跟随：AI对话 跟随渠道兜底（原「默认」那套），其余跟随 AI对话
-        msel.innerHTML = '<option value="">' + (key === 'chat' ? '跟随渠道兜底' : '跟随 AI对话') + '</option>';
+
+        msel.innerHTML = '<option value="">' + (key === 'chat' ? '先选渠道' : '跟随 AI对话') + '</option>';
         msel.disabled = true;
       } else {
         msel.disabled = false;
         const want = (capsData[key] && capsData[key].model) || '';
         fillModelSelect(msel, prov, want);
-        // 存的模型名不在该渠道的模型表里（渠道换过表 / 模型下架 / 手填的网关模型名）——**只提示，绝不改**。
-        // ⚠这里踩过一次：第一版写的是"就地对齐并落库"，把用户明确选过的 claude-opus-5 直接改成表里第一个
-        //   gpt-5.6-sol。用户选过的东西被静默改写，比留一个过期名字危险得多（后者顶多报错，前者是悄悄换模型跑钱）。
-        //   所以只在界面上把话说清楚，改不改由用户自己决定。
+
+
+        if (!want && msel.options.length && msel.options[0].value) {
+          const o1 = document.createElement('option'); o1.value = ''; o1.textContent = '请选择模型';
+          msel.insertBefore(o1, msel.firstChild); msel.value = '';
+        }
+
+
+
+
         if (want && msel.value && msel.value !== want) {
           const o = document.createElement('option');
           o.value = want; o.textContent = want + '（不在该渠道模型表里，可能已下架）';
@@ -1028,20 +2160,20 @@
           msel.value = want;
         }
       }
-      // 动态渠道（没拉过模型列表）给个提示，免得用户对着空的模型下拉发愣
+
       if (prov && !msel.options.length) roleHint('该渠道还没有模型列表，点渠道卡上的 ↻ 拉取');
     }
     fillCorpusSelect($('capChatCorpus'), corpusData.chat);
     fillCorpusSelect($('capJsonCorpus'), corpusData.json);
-    fillCorpusSelect($('capAskCorpus'), corpusData.ask);
   }
-  function saveCap(key) {
+  function saveCap(key, provChanged) {
     const [pid, mid] = CAP_KEYS[key];
     const prov = $(pid).value;
-    capsData[key] = prov ? { provider: prov, model: $(mid).value } : { provider: '', model: '' };
+
+    capsData[key] = prov ? { provider: prov, model: provChanged ? '' : $(mid).value } : { provider: '', model: '' };
     window.orange.setConfig({ chat: { caps: capsData } });
     renderCaps();
-    refreshChip();   // 徽标显示"当前实际会用哪个模型"，改完立刻跟
+    refreshChip();
   }
   function saveCorpus(key, val) {
     corpusData[key] = val || '';
@@ -1050,14 +2182,19 @@
   }
   for (const key of Object.keys(CAP_KEYS)) {
     const [pid, mid] = CAP_KEYS[key];
-    $(pid).addEventListener('change', () => saveCap(key));
-    $(mid).addEventListener('change', () => saveCap(key));
+    $(pid).addEventListener('change', () => saveCap(key, true));
+    $(mid).addEventListener('change', () => saveCap(key, false));
   }
-  $('capChatCorpus').addEventListener('change', () => saveCorpus('chat', $('capChatCorpus').value));
-  $('capJsonCorpus').addEventListener('change', () => saveCorpus('json', $('capJsonCorpus').value));
-  $('capAskCorpus').addEventListener('change', () => saveCorpus('ask', $('capAskCorpus').value));
+  $('capChatCorpus').addEventListener('change', () => {
+    const v = $('capChatCorpus').value;
+    saveCorpus('chat', v);
 
-  // 设置视图初始化：无角色记录→默认「橙子」并落库
+    if (v !== currentRole && (isBuiltinId(v) || customs.some((c) => c.name === v))) selectRole(v);
+  });
+  $('capJsonCorpus').addEventListener('change', () => saveCorpus('json', $('capJsonCorpus').value));
+
+
+
   (async () => {
     const [cfg, br] = await Promise.all([window.orange.getConfig(), window.orange.chatBuiltinRoles()]);
     await reloadCP();
@@ -1065,90 +2202,102 @@
     customs = (cfg.chat && cfg.chat.presets) || [];
     renderCpList();
     const cp = (cfg.chat && cfg.chat.currentPreset) || '';
-    // 功能槽位 + 语料（1013）：老配置没有 corpus 字段 → chat/json 空串=跟随当前角色（老行为），
-    //   ask 空=内置语料（半合成原来没有系统提示词，这才是"不改变行为"）
+
+
     capsData = (cfg.chat && cfg.chat.caps) || { chat: {}, json: {}, ask: {} };
-    for (const k of ['chat', 'json', 'ask']) if (!capsData[k]) capsData[k] = {};
+    for (const k of Object.keys(CAP_KEYS)) if (!capsData[k]) capsData[k] = {};
+
+
     corpusData = (cfg.chat && cfg.chat.corpus) || {};
     const CORPUS_DEF = { chat: 'b_corpus', json: 'b_corpus', ask: CORPUS_NONE };
     for (const k of ['chat', 'json', 'ask']) {
       if (typeof corpusData[k] !== 'string' || !corpusData[k]) corpusData[k] = CORPUS_DEF[k];
     }
-    if (cp && (isBuiltinId(cp) || customs.some((c) => c.name === cp))) {
-      currentRole = cp;
-      const b = builtins.find((x) => x.id === cp);
-      sysTa.value = b ? (b.hidden ? HIDDEN_MASK : b.prompt)
-        : ((customs.find((c) => c.name === cp) || {}).prompt || (cfg.chat && cfg.chat.systemPrompt) || '');
+
+    const chatRole = corpusData.chat;
+    const cpEff = (chatRole && (isBuiltinId(chatRole) || customs.some((c) => c.name === chatRole))) ? chatRole : cp;
+    if (cpEff !== cp) window.orange.setConfig({ chat: { currentPreset: cpEff } });
+    if (cpEff && (isBuiltinId(cpEff) || customs.some((c) => c.name === cpEff))) {
+      currentRole = cpEff;
+      const b = builtins.find((x) => x.id === cpEff);
+      sysTa.value = b ? HIDDEN_MASK
+        : ((customs.find((c) => c.name === cpEff) || {}).prompt || (cfg.chat && cfg.chat.systemPrompt) || '');
       sysTa.readOnly = !!b;
       renderRoles();
     } else {
-      // 没有任何有效角色记录 → 落回默认语料角色（「来福」人设可在角色列表点选）
+
       selectRole(FALLBACK_ROLE);
     }
-    // ⚠顺序要紧：角色/自定义列表上一步才齐，语料下拉要照着它们画（早画=下拉是空的）
+
     renderCaps();
   })();
 
-  // ---------- 模型徽标：显示当前对话实际会用的渠道/模型（AI对话行 > 渠道兜底），设置改了实时跟 ----------
+
+
+
+
+
   async function refreshChip() {
     try {
       const [cfg, d] = await Promise.all([window.orange.getConfig(), window.orange.chatProviders()]);
       const c = cfg.chat || {};
       const conf = (d && d.conf) || {};
-      // 1013 第二轮：角色专属那一层已删，徽标口径跟着简化——只剩「AI对话行 > 渠道兜底」。
-      // ⚠主进程 resolveChat 的兜底还留着 channels 里的 model 名对齐，这里必须照抄同一套判定，
-      //   否则徽标显示的和实际跑的不是一个东西（铁律22）。
+
+
       const cap = (c.caps && c.caps.chat) || {};
-      const capOk = !!(cap.provider && conf[cap.provider]);
-      const prov = capOk ? cap.provider : (c.provider || '');
+      const prov = (cap.provider && conf[cap.provider]) ? cap.provider : '';
       const meta = conf[prov] || {};
-      const list = meta.models || [];
-      // 模型名与主进程 resolveChat **同一套规矩**：填了就用填的（哪怕不在表里——自定义网关可手填），
-      // 只有空着才回落到全局 model / 表里第一个。两边对不上=徽标骗人（铁律22）。
-      let mid = capOk ? (cap.model || '') : '';
-      if (!mid) {
-        const alive = list.filter((x) => !x.dead).map((x) => x.id);
-        mid = (c.model && alive.includes(c.model)) ? c.model : (alive[0] || '');
+      const mid = prov ? (cap.model || '') : '';
+      modelChip.replaceChildren();
+      for (const [provider, data] of Object.entries(conf)) {
+        const group = document.createElement('optgroup'); group.label = data.label || provider;
+        for (const model of data.models || []) {
+          const option = document.createElement('option');
+          option.value = JSON.stringify([provider, model.id]); option.textContent = model.name || model.id;
+          group.appendChild(option);
+        }
+        modelChip.appendChild(group);
       }
-      const m = list.find((x) => x.id === mid);
-      modelChip.textContent = (meta.label || prov || '') + ' · ' + ((m && m.name) || mid || '未选模型');
+      const selected = JSON.stringify([prov, mid]);
+      if (![...modelChip.options].some(option => option.value === selected)) {
+        const option = document.createElement('option'); option.value = selected; option.textContent = mid || '选择模型'; option.disabled = true; modelChip.prepend(option);
+      }
+      modelChip.value = selected;
+      $('modelName').textContent = modelChip.selectedOptions[0]?.textContent || '选择模型';
+      modelChip.title = (meta.label || prov || '未选渠道') + ' · ' + (modelChip.selectedOptions[0]?.textContent || '选择模型');
     } catch {}
   }
   refreshChip();
-  // 设置卡改动即推送刷新（chat-vars广播），不再定时轮询
-  if (window.orange.onChatVars) window.orange.onChatVars(() => { refreshChip(); });
 
-  // ---------- 初始化：一次性组帧插入历史，瞬时定位到底部 ----------
+  if (window.orange.onChatVars) window.orange.onChatVars(() => {
+    refreshChip();
+  });
+
+
+
   (async () => {
-    const history = await window.orange.chatGetHistory();
-    if (history && history.length > 0) {
-      // 时间正序装入，最后一条锚定到可视区顶部（旧的向上翻）
-      const frag = document.createDocumentFragment();
-      let last = null;
-      for (const h of history) {
-        rendered.add(msgKey(h));
-        last = buildMsg(h.role, h.content, h.ts, false, h.img);
-        frag.appendChild(last);
-      }
-      msgs.insertBefore(frag, typing);
-      latestNode = last;
-      anchorTo(last, true);
-    } else {
-      showEmpty();
+    await refreshTasks();
+    const v = window.orange.taskOpen ? await window.orange.taskOpen(curTask) : null;
+    if (v && v.ok) { curTask = v.id; renderTask(v); renderTaskList(); }
+    else {
+      const history = await window.orange.chatGetHistory();
+      renderTask({ msgs: history || [], steps: [] });
     }
   })();
 
-  // ---------- 广播兜底：别的窗口发起的对话也同步进来（去重后） ----------
+
   if (window.orange.onChatMessage) {
     window.orange.onChatMessage((m) => {
       if (!m || m.role !== 'assistant') return;
+      if (m.task && m.task !== curTask) { refreshTasks(); return; }
       const k = msgKey(m);
       if (rendered.has(k)) return;
       rendered.add(k);
-      addMessage('assistant', m.content, m.ts);
+      addMessage('assistant', m.content, m.ts, { usage: m.usage });
     });
   }
 </script>
 <script src="glass.js"></script>
+<script src="prompt-motion.js" data-items="#atPop > .ai"></script>
 </body>
 </html>

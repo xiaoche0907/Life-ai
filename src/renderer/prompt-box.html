@@ -15,13 +15,11 @@
     color: var(--text);
   }
   #head {
-    display: flex; align-items: center; gap: 8px;
-    padding: 12px 14px 8px;
+    flex: none; display: flex; align-items: center; gap: 7px;
+    padding: 10px 16px;
     cursor: grab;
   }
   #head:active { cursor: grabbing; }
-  #head .title { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: #fff; }
-  #head .title svg { width: 16px; height: 16px; color: var(--accent-text); }
   #head .sp { flex: 1; }
   .hbtn {
     -webkit-app-region: no-drag;
@@ -32,43 +30,142 @@
   }
   .hbtn:hover { background: var(--btn-bg-hover); }
 
-  #body { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 0 14px 12px; }
+  #body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 0 14px 12px; }
   #prompt {
-    flex: 1; width: 100%; resize: none; min-height: 60px;
-    border: 1px solid var(--inset-border);
-    border-radius: 14px;
-    background: var(--inset-bg);
+    flex: 1; width: 100%; resize: none; min-height: 0;
+    border: 0;
+    border-radius: 0;
+    background: rgba(0,0,0,.22);
+    box-shadow: inset 0 1px 0 color-mix(in srgb,var(--text) 9%,transparent), inset 0 -1px 0 color-mix(in srgb,var(--text) 9%,transparent);
     color: var(--text); font-size: 13px; line-height: 1.55;
     padding: 10px 12px; outline: none;
     user-select: text;
   }
+  #faceF { container: editor / size; }
+  #faceF:has(#promptSuggestions:not([hidden])) { gap: 0; background: rgba(0,0,0,.16); }
+  #prompt:has(+ #promptSuggestions:not([hidden])) { background: none; box-shadow: none; }
+  #promptSuggestions:not([hidden]) {
+    --row: 36px; --rows: 3; --gap: 6px; --pad: 7px;
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); grid-auto-rows: var(--row);
+    gap: var(--gap) 12px; flex: none; isolation: isolate;
+    padding: var(--pad) 9px; overflow: hidden auto; overscroll-behavior: contain;
+    max-height: calc((var(--row) + var(--gap)) * var(--rows) - var(--gap) + 2 * var(--pad));
+    scroll-snap-type: y proximity; scroll-padding: var(--pad);
+    animation: revealPresets .16s ease-out;
+  }
+  #promptSuggestions::-webkit-scrollbar { width: 3px; }
+  #promptSuggestions::-webkit-scrollbar-track { margin-block: 10px; }
+  #promptSuggestions::-webkit-scrollbar-thumb { border-radius: 4px; background: color-mix(in srgb,var(--text) 24%,transparent); }
+  @keyframes revealPresets { from { opacity: .1; transform: translateY(5px); } }
+  #promptSuggestions button {
+    display: flex; align-items: center; text-align: left; cursor: pointer;
+    position: relative; isolation: isolate; scroll-snap-align: start;
+    color: var(--text); border: none; white-space: nowrap;
+    padding: 0 12px; border-radius: 9px; font-size: clamp(12px,calc(13px * var(--fz,1)),16px);
+    background: linear-gradient(125deg,color-mix(in srgb,var(--text) 8%,transparent),transparent 88%),
+      color-mix(in srgb,var(--option-bg) 67%,transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--text) 12%,transparent),0 2px 6px #0001;
+    scale: var(--pick-scale,1); --pick-glint: rgb(255 255 255 / .24);
+  }
+  #promptSuggestions button:is(.active,:focus-visible) { z-index: 2; }
+  #promptSuggestions button:is(.active,:focus-visible):not([data-prompt-glass]) { background-color: var(--accent-soft); }
+  #promptSuggestions button:active { scale: .98; }
+  #promptSuggestions span {
+    display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+    font-weight: 520; line-height: 1.35;
+  }
+  #promptSuggestions mark { background: none; color: var(--accent-text); font-weight: 650; }
+  @container editor (max-width: 330px) { #promptSuggestions:not([hidden]) { grid-template-columns: minmax(0,1fr); } }
+  @container editor (max-height: 249px) { #promptSuggestions:not([hidden]) { --rows: 2; --row: 36px; } }
+  @container editor (max-height: 179px) {
+    #promptSuggestions:not([hidden]) { --rows: 2; --row: 33px; --gap: 5px; --pad: 5px; }
+    #promptSuggestions button { padding-inline: 9px; border-radius: 8px; }
+  }
+  @container editor (max-height: 131px) { #promptSuggestions:not([hidden]) { --rows: 1; } }
+  @container editor (max-height: 89px) {
+    #promptSuggestions:not([hidden]) { --row: 26px; --pad: 2px; }
+    #prompt:has(+ #promptSuggestions:not([hidden])) { padding-block: 3px; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    #promptSuggestions:not([hidden]) { animation: none; }
+    #promptSuggestions button { scale: none; }
+  }
   #prompt:focus { border-color: var(--accent-border); }
-  #foot { display: flex; align-items: center; gap: 8px; }
+  #footAct select, .run-pill[hidden] { display: none; }
+  .run-pill {
+    min-width: 0; max-width: 100%; height: 25px; padding: 0 6px; border: 1px solid var(--glass-border); border-radius: 5px;
+    display: inline-flex; justify-content: center; align-items: center; gap: 7px;
+    appearance: none; background: var(--btn-bg); color: var(--text); font-size: calc(11px * var(--fz, 1)); cursor: pointer;
+  }
+  .run-pill > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .run-pill::after { content: ''; width: 5px; height: 5px; flex: none; margin: -3px 1px 0 0;
+    border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); color: var(--text-dim); }
+  .run-pill:is([aria-expanded="true"], :focus-visible) { border-color: var(--accent); color: var(--accent-text); }
+  #runSource { padding-top: 4px; color: var(--text-dim); font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #foot { flex: none; display: flex; flex-direction: column; gap: 6px; }
+  #foot .frow { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  #foot #footAct { flex-wrap: nowrap; gap: 5px; justify-content: flex-end; }
+  #footAct .run-pill { flex: 0 1 auto; }
+  #footAct #returnText { flex: none; min-width: 36px; white-space: nowrap; color: var(--accent-text); }
+  #returnText::after { display: none; }
+  #returnText:disabled { opacity: .5; cursor: default; }
+  @media (max-width: 430px) {
+    #foot #footAct:has(:is(#imageSourceTrigger, #textReturnTrigger):not([hidden])) { gap: 2px; }
+    #footAct:has(:is(#imageSourceTrigger, #textReturnTrigger):not([hidden])) .run-pill { padding-inline: 3px; gap: 3px; }
+    #footAct:has(:is(#imageSourceTrigger, #textReturnTrigger):not([hidden])) .card-generate { flex-basis: 14%; }
+    #footAct:has(:is(#imageSourceTrigger, #textReturnTrigger):not([hidden])) .run-pill[data-short]::before { content: attr(data-short); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #footAct:has(:is(#imageSourceTrigger, #textReturnTrigger):not([hidden])) .run-pill[data-short] > span { display: none; }
+  }
+  #foot button, #count { flex: none; }
+  #count { white-space: nowrap; }
+  #foot .sp { min-width: 0; }
+  #jstat, #genStatus { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #genStatus { color: var(--text-dim); font-size: 10px; }
+  #genStatus.err { color: var(--err); }
+  #genStatus:empty, #jstat:empty, #jstat:not(:empty) + #genStatus { display: none; }
+  #body:has(#faceF.hidden) #foot #btnShot,
+  #body:has(#faceF.hidden) #foot #btnJson,
+  #body:has(#faceF.hidden) #foot #btnSwap { visibility: hidden; }
+  #genBar { border: 0; display: block; min-width: 0; flex: 1; height: 26px; }
+  #genModels { display: none; }
+  #card > #genModels.show { display: block; position: absolute; z-index: 20;
+    left: 12px; right: 12px; top: var(--gen-menu-top); bottom: auto;
+    max-height: min(220px, calc(100% - var(--gen-menu-top) - 6px)); overflow: auto;
+    border-radius: 9px; background: var(--option-bg); box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+  #genModels .mi { padding: 6px 10px; cursor: pointer; font-size: 12px; overflow-wrap: anywhere; }
+  #genModels .mi:hover { background: var(--accent-soft); }
+  #genModels .pull { color: var(--accent-text); }
+  @media (max-width: 300px) {
+    #foot .frow { gap: 2px; flex-wrap: wrap; justify-content: flex-end; }
+    #foot .frow #count { margin-right: auto; }
+    #foot .sp { display: none; }
+  }
   #count { font-size: 10.5px; color: var(--text-dim); }
   .sp { flex: 1; }
-  /* 转JSON/清空图标化（0904用户裁定：按钮一律线描logo不用文字/emoji） */
+
+
   #btnClear {
     width: 26px; height: 26px; padding: 0; flex: none;
     border: none; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
-    background: var(--btn-bg); color: var(--text);
     cursor: pointer;
   }
-  #btnClear:hover { background: var(--btn-bg-hover); color: var(--err); }
   #btnClear svg { width: 13px; height: 13px; }
   #btnJson {
-    width: 26px; height: 26px; padding: 0; flex: none;
+    height: 26px; padding: 0 9px; flex: none;
+    border: none; border-radius: 13px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    font-size: 10.5px; font-weight: 700; letter-spacing: .6px;
+    transition: opacity 0.15s, color 0.2s;
+  }
+  #btnJson.busy { opacity: 0.45; cursor: default; animation: jsonPulse 1s ease-in-out infinite; }
+  @keyframes jsonPulse { 50% { opacity: 0.9; } }
+  #btnShot { width: 26px; height: 26px; padding: 0; flex: none;
     border: none; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
-    background: var(--accent); color: #fff;
-    cursor: pointer;
-    transition: filter 0.15s, opacity 0.15s;
-  }
-  #btnJson svg { width: 14px; height: 14px; }
-  #btnJson:hover { filter: brightness(1.15); }
-  #btnJson.busy { opacity: 0.55; cursor: default; }
-  #btnJson.busy svg { animation: jsonSpin 0.9s linear infinite; }
-  @keyframes jsonSpin { to { transform: rotate(360deg); } }
+    cursor: pointer; }
+  #btnShot svg { width: 14px; height: 14px; }
   #btnSwap {
     display: none;
     height: 26px; padding: 0 12px;
@@ -82,9 +179,9 @@
   #jstat.err { color: #ff9a9a; }
   #jstat.ok { color: var(--accent-text); }
 
-  /* ---------- 翻牌：正面=提示词编辑，背面=滑块/填空控件（提示词带正则控件时可翻） ----------
-     ⚠不用3D翻转：透明窗口上常驻preserve-3d双合成层会持续闪烁+吃满GPU（实测卡死电脑），
-     改用瞬时2D压扁-弹开动效，动完隐藏面display:none，稳态就是普通单层页面 */
+
+
+
   #flip { flex: 1; min-height: 0; position: relative; }
   .face {
     position: absolute; inset: 0;
@@ -93,35 +190,52 @@
   .face.hidden { display: none; }
   .face.flipin { animation: flipin 0.22s ease-out; }
   @keyframes flipin {
-    0% { transform: scaleX(0.06); opacity: 0.4; }
-    100% { transform: scaleX(1); opacity: 1; }
+    0% { transform: perspective(750px) rotateY(-8deg) translateY(3px); opacity: .15; }
+    100% { transform: none; opacity: 1; }
   }
+  @media(prefers-reduced-motion:reduce){.face.flipin{animation:none}}
+  #body:has(#faceS:not(.hidden)) #foot,#card:has(#faceS:not(.hidden)) #head :is(#genBar,#btnFlip){display:none!important}
+  #card:has(#faceS:not(.hidden)) #head{min-height:0!important;height:29px!important;padding:7px 16px 5px;display:flex!important}
+  #card:has(#faceS:not(.hidden)) #head::before{content:"保存提示词";font-size:12px;font-weight:600;color:var(--text)}
+  #card:has(#faceS:not(.hidden)) #head::after{content:"选择分组";font-size:10px;color:var(--text-dim);margin-left:auto}
+  body.hide-notes #card:has(#faceS:not(.hidden)) #head::after{content:none}
+  #svGroups::-webkit-scrollbar{width:4px}
+  #svGroups::-webkit-scrollbar-thumb{background:#ffffff40;border-radius:3px}
+  #svGroups{scrollbar-color:#ffffff40 transparent}
+  #faceS{gap:6px;overflow:auto;scrollbar-width:thin}
+  #faceS #svGroups{grid-template-columns:repeat(auto-fill,minmax(min(51px,100%),1fr));grid-auto-rows:46px;align-content:start;min-height:48px;overflow:auto;scrollbar-width:thin;padding-right:2px}
+  #faceS .gpick svg{width:21px;height:21px}
+  #faceS .gplab{font-size:10px;line-height:13px}
+  #faceS .gpick{gap:4px}
+  #svBtns{flex-wrap:wrap;gap:6px}
+  #svFav{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--text);border:none;background:transparent!important;cursor:pointer;padding:4px 0}
+  #svFav i{width:26px;height:15px;border-radius:10px;background:rgb(255 255 255/.22);transition:background .18s}
+  #svFav i::before{content:'';display:block;margin:2px;width:11px;height:11px;border-radius:50%;background:white;transition:transform .2s ease-out}
+  #svFav[aria-checked=true] i{background:var(--accent)}
+  #svFav[aria-checked=true] i::before{transform:translateX(11px)}
+  #svFav[aria-checked=true]{color:var(--accent-text)}
+  #faceS #svHint{min-width:0;color:var(--accent-text);font-size:10px;text-align:right}
+  #faceS #svError{color:var(--err);font-size:11px;line-height:1.45;flex:none}
+  #svError:empty{display:none}
+  #svBtns .svbtn{padding:0 11px}
+  #svBtns .svbtn:disabled{opacity:.6;cursor:progress}
   #pcTitle { font-size: 10.5px; color: var(--text-dim); letter-spacing: 1px; padding: 0 2px; }
   #pcTitle .cnt { color: var(--accent-text); }
   #pcList { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: min-content; gap: 6px; }
   #pcList::-webkit-scrollbar { width: 6px; }
   #pcList::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 3px; }
-  /* 翻转钮：检测到控件才现身；在背面时点亮主题色 */
+
+
   #btnFlip { display: none; }
   #btnFlip.on { display: flex; }
   #btnFlip svg { width: 14px; height: 14px; }
-  #btnFlip.back { background: var(--accent-soft); color: var(--accent-text); }
-  /* 控件面右下：清除键（0906用户裁定：正则提示词翻卡后可一键清掉并翻回正面） */
-  #pcFoot { display: flex; align-items: center; flex-shrink: 0; }
-  #pcClear {
-    width: 26px; height: 26px; padding: 0; flex: none;
-    border: none; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    background: var(--btn-bg); color: var(--text);
-    cursor: pointer;
-  }
-  #pcClear:hover { background: var(--btn-bg-hover); color: var(--err); }
-  #pcClear svg { width: 13px; height: 13px; }
-  #btnSave svg { width: 13px; height: 13px; }
-  #btnSave.back { background: var(--accent-soft); color: var(--accent-text); }
+  #btnFlip.ico-btn.on { color: var(--text-dim); }
+  #btnFlip.ico-btn.on:hover, #btnFlip.ico-btn.back { color: var(--accent-text); }
 
-  /* ---------- 保存面（第三面）：命名 + 点分组logo归类 + 确定入库（0906用户裁定：保存=卡牌翻面） ----------
-     紧凑版（0906二审）：无标题无预览，分组格auto-fit自适应铺满剩余空间——卡拉多大格子跟着多大，全部按钮永远可见不滚动 */
+  #btnSave svg { width: 13px; height: 13px; }
+
+
+
   #svName {
     width: 100%; height: 30px; flex: none;
     border: 1px solid var(--inset-border); border-radius: 9px;
@@ -132,8 +246,7 @@
   #svGroups {
     flex: 1; min-height: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
-    grid-auto-rows: 1fr;
+    align-items: stretch;
     gap: 6px;
   }
   .gpick {
@@ -144,7 +257,7 @@
   }
   .gpick:hover { background: var(--btn-bg-hover); }
   .gpick.cur { background: var(--accent-soft); border-color: var(--accent-border); }
-  /* logo随格子长大：百分比宽+等比高，卡拉大按钮跟着大 */
+
   .gpick svg { width: 42%; max-width: 34px; min-width: 15px; height: auto; aspect-ratio: 1/1; color: var(--text); flex-shrink: 0; }
   .gpick.cur svg, .gpick.cur .gplab { color: var(--accent-text); }
   .gplab { font-size: 8.5px; color: var(--text-dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -164,55 +277,249 @@
 <body data-arm-id="prompt-box">
 <script src="icons.js"></script>
 <script src="param-controls.js"></script>
+<script src="pinyin-map.js"></script>
+<script src="pinyin.js"></script>
+<script src="prompt-suggestions.js"></script>
 <div id="card" class="lg">
   <div id="head">
-    <span class="title"><span id="ico"></span>提示词</span>
-    <div class="sp"></div>
-    <div class="hbtn" id="btnCopy" data-pass tabindex="-1" title="一键复制当前提示词"></div>
-    <div class="hbtn" id="btnSave" data-pass tabindex="-1" title="保存提示词：翻面命名+选分组，存进提示词库"></div>
-    <div class="hbtn" id="btnFlip" data-pass title="翻牌：提示词 ⇄ 滑块控件"></div>
+    <iframe id="genBar" src="ai-gen.html?view=toolbar" title="生图参数" data-pass></iframe>
+    <div class="hbtn ico-btn" id="btnFlip" data-pass title="翻牌：提示词 ⇄ 滑块控件"></div>
   </div>
   <div id="body">
     <div id="flip">
         <div class="face" id="faceF">
-          <textarea id="prompt" placeholder="描述你想生成的画面…（自动保存，生成时AI生图卡片会读取这里的内容）"></textarea>
-          <div id="foot">
-            <span id="count">0 字</span>
-            <span id="jstat"></span>
-            <span class="sp"></span>
-            <button id="btnSwap" tabindex="-1" title="在转换前的原文和转换后的JSON之间切换（两边都可编辑，各自记住）"></button>
-            <button id="btnJson" tabindex="-1" title="转JSON：把上面的自然语言需求转成JSON格式提示词（用AI对话配置的模型+内置语料工法）"></button>
-            <button id="btnClear" tabindex="-1" title="清空提示词"></button>
-          </div>
+          <textarea id="prompt" placeholder="描述你想生成的画面…（提示词会自动保存）"></textarea>
+          <div id="promptSuggestions" data-nodrag role="group" aria-label="匹配的提示词" hidden></div>
+          <span id="runSource" hidden></span>
         </div>
         <div class="face hidden" id="faceB">
           <div id="pcTitle">控件 <span class="cnt" id="pcCnt"></span> · 右上⇄翻回提示词</div>
           <div id="pcList"></div>
-          <div id="pcFoot">
-            <span class="sp"></span>
-            <button id="pcClear" data-pass tabindex="-1" title="清除提示词并翻回正面"></button>
-          </div>
         </div>
         <div class="face hidden" id="faceS">
           <input id="svName" data-nodrag placeholder="给它起个名字（留空=取内容前12字）" />
           <div id="svGroups" data-pass></div>
+          <div id="svError" role="alert"></div>
           <div id="svBtns">
-            <span id="svHint">保存提示词 · 点logo选分组</span>
+            <button type="button" role="switch" aria-checked="false" id="svFav" data-pass data-nodrag><i aria-hidden="true"></i>同时加入甄选</button>
+            <span id="svHint" aria-live="polite"></span>
             <button class="svbtn" id="svCancel" data-pass tabindex="-1">取消</button>
             <button class="svbtn accent" id="svOk" data-pass tabindex="-1">保存</button>
           </div>
         </div>
     </div>
+    <div id="foot">
+      <div class="frow">
+        <span id="count">0 字</span>
+        <span id="jstat"></span>
+        <span id="genStatus" aria-live="polite"></span>
+        <span class="sp"></span>
+        <button id="btnSwap" tabindex="-1" title="在转换前的原文和转换后的JSON之间切换（两边都可编辑，各自记住）"></button>
+        <button id="btnShot" class="ico-btn" tabindex="-1" title="截屏：在屏幕上拖一个框，可以改比例、挪位置，点确定才截。PS 开着 = 贴进当前文档正中；PS 没开 = 放进剪贴板"></button>
+        <button id="btnJson" class="ico-btn" tabindex="-1" title="转JSON：把上面的自然语言需求转成JSON格式提示词（用AI对话配置的模型+内置语料工法）">JSON</button>
+        <button type="button" id="btnCopy" class="hbtn ico-btn" data-pass aria-label="复制提示词" title="一键复制当前提示词"></button>
+        <button type="button" id="btnSave" class="hbtn ico-btn" data-pass aria-label="保存提示词" title="保存到提示词库"></button>
+        
+        <button id="btnClear" class="ico-btn ico-del" tabindex="-1" title="清空提示词"></button>
+      </div>
+      <div class="frow" id="footAct">
+        <select id="runMode" data-pass data-nodrag aria-label="跑图模式" hidden>
+          <option value="normal">正常跑图</option>
+          <option value="text" disabled>文生图</option>
+          <option value="split" data-short="拆分" disabled>拆分图层</option>
+          <option value="multi" data-short="多图">多图回图</option>
+          <option value="mask" disabled>蒙版跑图</option>
+          <option value="upscale" data-short="超分" disabled>超分放大</option>
+        </select>
+        <select id="thinkingLevel" data-pass data-nodrag aria-label="思考力度" title="思考力度" hidden>
+          <option value="auto" data-short="默认">思考 · 默认</option>
+          <option value="min" data-short="轻">思考 · 轻</option>
+          <option value="medium" data-short="中">思考 · 中</option>
+          <option value="high" data-short="高">思考 · 高</option>
+        </select>
+        <select id="textReturn" data-pass data-nodrag aria-label="回图位置" title="回图位置" hidden>
+          <option value="new" data-short="新文档">新建 PS 文档</option>
+          <option value="canvas" data-short="贴回">贴回当前画布</option>
+        </select>
+        <button type="button" id="returnText" class="pill run-pill" data-pass data-nodrag hidden disabled>回传</button>
+        <select id="imageSource" data-pass data-nodrag aria-label="源图" title="源图" hidden>
+          <option value="auto" data-short="选区优先" title="有选区用选区，无选区用全图">跟随 PS 选区</option>
+          <option value="layer" data-short="当前层">PS 当前图层</option>
+        </select>
+        <select id="splitFormat" data-pass data-nodrag aria-label="拆分结果" title="拆分结果" hidden>
+          <option value="layers" data-short="图层">PS 图层</option>
+          <option value="svg" data-short="SVG">可编辑 SVG</option>
+        </select>
+        <select id="upscaleSize" data-pass data-nodrag aria-label="目标分辨率" title="目标分辨率" hidden>
+          <option value="2K">2K</option><option value="4K">4K</option><option value="8K">8K</option>
+        </select>
+      </div>
+    </div>
   </div>
+  <div id="genModels" data-pass data-nodrag></div>
 </div>
+<script src="card-menu.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
-  $('ico').innerHTML = window.ORANGE_ICONS['prompt-box'];
 
   const ta = $('prompt');
+  const genModels = $('genModels');
+  new ResizeObserver(() => {
+    $('card').style.setProperty('--gen-menu-top', $('head').offsetHeight + 'px');
+  }).observe($('head'));
+  document.addEventListener('pointerdown', (e) => {
+    if (!genModels.contains(e.target)) genModels.classList.remove('show');
+  }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') genModels.classList.remove('show'); });
+  let promptRoute = null;
+  const runMode = $('runMode'), thinking = $('thinkingLevel');
+  const runPills = [runMode, thinking, $('textReturn'), $('imageSource'), $('splitFormat'), $('upscaleSize')].map((field) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = field.id + 'Trigger';
+    button.className = 'pill run-pill';
+    button.hidden = field.hidden;
+    button.dataset.pass = '';
+    button.setAttribute('aria-haspopup', 'menu');
+    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-controls', 'cardMenu');
+    const value = document.createElement('span');
+    button.append(value);
+    field.after(button);
+    button.addEventListener('click', () => window.showCardMenu(button, [...field.options].filter(option => !option.disabled).map((option) => ({
+      label: option.textContent, title: option.title, selected: option.selected, disabled: option.disabled,
+      run: () => {
+        if (option.disabled) return;
+        field.value = option.value;
+        field.dispatchEvent(new Event('change'));
+      },
+    }))));
+    return { field, button, value };
+  });
+  const sources = { split: 'auto', multi: 'auto', upscale: 'auto' };
+  const modeNames = { text: '文生图', split: '拆分图层', multi: '多图回图', mask: '蒙版跑图', upscale: '超分放大' };
+  const returnText = $('returnText');
+  let latestText = null, returningText = false;
+  function paintReturn() {
+    returnText.hidden = runMode.value !== 'text';
+    returnText.disabled = returningText || !latestText?.ready;
+    returnText.textContent = returningText ? '回传中' : '回传';
+    returnText.title = returningText ? '正在送到 PS'
+      : latestText?.ready ? '回传最近一批的 ' + latestText.ready + ' 张 · ' + (latestText.canvas ? '贴回生成时的画布' : '新建 PS 文档') + ' · 不重新生成'
+      : latestText?.running ? '等待文生图完成' : '最近一批没有待回传的图，其他批次可在进度卡回传';
+    returnText.setAttribute('aria-label', returnText.title);
+  }
+  window.orange.watchTextBatch(batch => { latestText = batch; paintReturn(); });
+  returnText.addEventListener('click', async () => {
+    if (returningText || !latestText?.ready) return;
+    const batch = latestText, status = $('genStatus');
+    returningText = true;
+    paintReturn();
+    status.classList.remove('err');
+    status.textContent = status.title = '正在回传到 PS…';
+    try {
+      const result = await window.orange.returnTextBatch(batch.key);
+      if (!result?.ok) throw new Error(result?.error || '回传失败，请重试');
+      if (latestText === batch) latestText = { ...batch, ready: 0 };
+      status.textContent = status.title = result.message;
+    } catch (e) {
+      status.classList.add('err');
+      status.textContent = status.title = e.message;
+    } finally { returningText = false; paintReturn(); }
+  });
+  let thinkingByModel = {};
+  const thinkingKey = () => [promptRoute?.provider, promptRoute?.model, runMode.value].join('/');
+  function updateRunControls() {
+    const actions = promptRoute?.actions;
+    for (const option of runMode.options) {
+      if (option.value === 'normal') continue;
+      option.disabled = !actions?.[option.value];
+    }
+    if (runMode.selectedOptions[0]?.disabled) runMode.value = 'normal';
+    runMode.hidden = !Object.keys(modeNames).some(key => actions?.[key]);
+    const mode = runMode.value;
+    $('textReturn').hidden = mode !== 'text';
+    paintReturn();
+    $('imageSource').hidden = !Object.hasOwn(sources, mode);
+    if (sources[mode]) $('imageSource').value = sources[mode];
+    $('splitFormat').hidden = mode !== 'split' || !actions?.svg;
+    if (!actions?.svg) $('splitFormat').value = 'layers';
+    $('upscaleSize').hidden = mode !== 'upscale';
+    const hint = mode === 'mask' ? (actions.mask === 'local' ? 'PS 本地蒙版 · 2K' : 'Google 硬蒙版 · PS 选区 · 2K')
+      : mode === 'upscale' && promptRoute.provider === 'evolink' && $('upscaleSize').value === '8K' ? '小图先升 2K，再跑 8K，共两次'
+      : mode === 'multi' ? '一次请求，按模型实收张数回图'
+      : mode === 'split' && $('splitFormat').value === 'svg' ? '在进度卡右键结果可保存 SVG' : '';
+    $('runSource').textContent = hint;
+    $('runSource').title = hint;
+    $('runSource').hidden = !hint;
+    ta.hidden = mode === 'upscale';
+    ta.placeholder = mode === 'text' ? '描述想生成的画面，可在参考图卡添加主选图…' : mode === 'mask' ? '描述要在 PS 选区里做的修改…'
+      : mode === 'multi' ? '例如：分别输出深度图、线稿图、法线图，每种一张…'
+      : mode === 'split' ? '可填写想拆出的对象…' : '描述你想生成的画面…（提示词会自动保存）';
+    for (const option of thinking.options) option.disabled = option.value !== 'auto' && !actions?.thinking?.includes(option.value);
+    thinking.hidden = mode === 'upscale' || !actions?.thinking?.length;
+    const saved = thinkingByModel[thinkingKey()];
+    thinking.value = actions?.thinking?.includes(saved) ? saved : 'auto';
+    for (const { field, button, value } of runPills) {
+      const option = field.selectedOptions[0];
+      value.textContent = option?.textContent || '';
+      if (option?.dataset.short) button.dataset.short = option.dataset.short;
+      else delete button.dataset.short;
+      button.hidden = field.hidden;
+      button.title = field.getAttribute('aria-label') + ' · ' + value.textContent + (option?.title ? ' · ' + option.title : '');
+      button.setAttribute('aria-label', button.title);
+    }
+    window.refreshPromptGenerateButton?.();
+  }
+  window.__promptRouteChanged = (route) => {
+    if (route.provider !== promptRoute?.provider || route.model !== promptRoute?.model) window.closeCardMenu();
+    promptRoute = route;
+    updateRunControls();
+    $('genBar').contentWindow.__setPromptRunMode?.(runMode.value, $('splitFormat').value);
+  };
+  runMode.addEventListener('change', () => {
+    updateRunControls();
+    $('genBar').contentWindow.__setPromptRunMode?.(runMode.value, $('splitFormat').value);
+  });
+  $('imageSource').addEventListener('change', () => { sources[runMode.value] = $('imageSource').value; updateRunControls(); });
+  $('textReturn').addEventListener('change', () => {
+    updateRunControls();
+    $('genBar').contentWindow.cardOrange.setConfig({ gen: { textReturn: $('textReturn').value } });
+  });
+  $('upscaleSize').addEventListener('change', updateRunControls);
+  $('splitFormat').addEventListener('change', () => {
+    updateRunControls();
+    $('genBar').contentWindow.__setPromptRunMode?.(runMode.value, $('splitFormat').value);
+  });
+  function syncThinkingSettings(settings) {
+    thinkingByModel = settings?.thinkingByModel || {};
+    $('textReturn').value = settings?.textReturn === 'canvas' ? 'canvas' : 'new';
+    updateRunControls();
+  }
+  window.orange.getGenerationSettings('prompt-box').then(syncThinkingSettings);
+  window.orange.onGenerationSettings(({ id, settings }) => { if (id === 'prompt-box') syncThinkingSettings(settings); });
+  thinking.addEventListener('change', async () => {
+    thinkingByModel[thinkingKey()] = thinking.value;
+    updateRunControls();
+    await $('genBar').contentWindow.cardOrange.setConfig({ thinkingLevel: thinking.value, thinkingMode: runMode.value });
+  });
+  window.__getGenPayload = async () => {
+    await pcMemory.settled();
+    const mode = runMode.value;
+    if (mode !== 'normal' && !promptRoute?.actions?.[mode]) throw new Error('当前渠道和模型未接入此模式，请切换模式或模型');
+    const options = { runMode: mode, thinking: thinking.hidden ? undefined : thinking.value };
+    if (mode === 'text') options.textReturn = $('textReturn').value;
+    if (sources[mode]) options.imageSource = sources[mode];
+    if (mode === 'split') options.splitFormat = $('splitFormat').value;
+    if (mode === 'upscale') options.upscaleSize = $('upscaleSize').value;
+    const payload = await $('genBar').contentWindow.__getGenPayload?.(mode === 'upscale' ? '' : ta.value);
+    if (!payload) return payload;
+    return { ...payload, ...options };
+  };
+
   function updateCount() { $('count').textContent = ta.value.length + ' 字'; }
 
-  // ---------- 一键复制提示词（复制成功按钮短暂变√）----------
+
   const btnCopy = $('btnCopy');
   const I_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
   const I_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><polyline points="20 6 9 17 4 12"/></svg>';
@@ -222,7 +529,7 @@
     const text = ta.value;
     if (!text) { jmsg('提示词是空的', 'err'); setTimeout(() => jmsg(''), 1500); return; }
     try { await navigator.clipboard.writeText(text); } catch (e) {
-      // 剪贴板API偶发被焦点策略拒绝：退回execCommand老路
+
       try { ta.select(); document.execCommand('copy'); window.getSelection().removeAllRanges(); } catch (_) {}
     }
     btnCopy.innerHTML = I_CHECK;
@@ -230,40 +537,39 @@
     copyBackTimer = setTimeout(() => { btnCopy.innerHTML = I_COPY; }, 1200);
   });
 
-  // ---------- 翻牌控件面：@param滑块/【填空】在本卡背面（Beta反馈P1第6条+翻牌交互） ----------
-  // 与独立滑块卡写的是同一份config.gen.ctl（两卡同开时后写者胜）
+
+
   const pcList = $('pcList'), pcCnt = $('pcCnt');
   const flip = $('flip'), btnFlip = $('btnFlip');
   btnFlip.innerHTML = window.ORANGE_ICONS.params;
   let pcCtl = { params: {}, blanks: {} };
   let pcSig = null;
   let pcCount = 0;
-  let pcSaveTimer = null;
-  function pcSave() {
-    clearTimeout(pcSaveTimer);
-    pcSaveTimer = setTimeout(() => window.orange.setConfig({ gen: { ctl: pcCtl } }), 300);
-  }
+  let pcWidget;
+  const pcMemory = window.ORANGE_PARAM_CTL.memory(() => pcWidget?.sync());
+  window.__pcState = () => ({ ctl: pcCtl, pending: pcMemory.pending, keys: window.ORANGE_PARAM_CTL.keysOf(ta.value) });
   let flipped = false;
-  let pasteForce = false;   // 本次改动是粘贴引起的→放行一次自动翻面（见 renderControls 注释）
+  let pasteForce = false;
   function setFlipped(on) {
     on = !!on && pcCount > 0;
     if (on === flipped && !svOpen) return;
     flipped = on;
     btnFlip.classList.toggle('back', on);
-    if (svOpen) { svOpen = false; btnSaveEl.classList.remove('back'); }   // 控件翻面顶掉保存面
+    if (svOpen) { svOpen = false; btnSaveEl.classList.remove('back'); }
     const showEl = on ? $('faceB') : $('faceF');
     showFace(showEl);
-    if (on) ta.blur();   // 翻到背面时正面输入框不能还握着焦点（不然打字打进看不见的框）
+    if (on) ta.blur();
   }
   btnFlip.addEventListener('click', () => { if (!flipped) closeSaveFace(); setFlipped(!flipped); });
 
-  // ---------- 保存面：命名+分组入库（复用压扁-弹开翻面；分组logo与提示词库同一套PLIB_ICONS） ----------
+
   const btnSaveEl = $('btnSave');
   btnSaveEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>';
   const PI = window.PLIB_ICONS || {};
   let svOpen = false, svGid = null, svGroupsCache = [];
   function faceEl() { return svOpen ? $('faceS') : (flipped ? $('faceB') : $('faceF')); }
   function showFace(el) {
+    if (el !== $('faceF')) suggestions.hide();
     for (const f of [$('faceF'), $('faceB'), $('faceS')]) if (f !== el) f.classList.add('hidden');
     el.classList.remove('hidden');
     el.classList.remove('flipin');
@@ -290,11 +596,23 @@
       box.appendChild(el);
     });
   }
+  function hintRefs(g) {
+    const n=g?.refs?.length || 0;
+    $('svHint').textContent=n ? '含 '+n+' 张参考图' : '';
+  }
+  $('svFav').addEventListener('click',()=>{
+    const on=$('svFav').getAttribute('aria-checked')!=='true';
+    $('svFav').setAttribute('aria-checked',String(on));
+    window.orange.setConfig({ui:{promptSaveFav:on}});
+  });
   async function openSaveFace() {
     const text = ta.value.trim();
     if (!text) { jmsg('提示词是空的，没东西可存', 'err'); setTimeout(() => jmsg(''), 2000); return; }
-    const lib = await window.orange.plibGet();
-    svGroupsCache = (lib.groups || []).filter((g) => g.id !== 'forge');   // F组=Forge预设专属，普通词条不进
+    const [lib,cfg]=await Promise.all([window.orange.plibGet(), window.orange.getConfig()]);
+    $('svFav').setAttribute('aria-checked',String(cfg.ui?.promptSaveFav===true));
+    $('svError').textContent='';
+    hintRefs(cfg.gen);
+    svGroupsCache = (lib.groups || []).filter((g) => g.id !== 'forge');
     if (!svGroupsCache.length) svGroupsCache = [{ id: 'other', name: '其他', icon: 'other' }];
     if (!svGid || !svGroupsCache.find((g) => g.id === svGid)) svGid = (svGroupsCache.find((g) => g.id === 'other') || svGroupsCache[0]).id;
     $('svName').value = '';
@@ -317,18 +635,27 @@
   $('svOk').addEventListener('click', async () => {
     const text = ta.value.trim();
     if (!text) { closeSaveFace(); return; }
-    // 取最新库再写（plibSet=整库替换，拿旧快照写会吞掉别的卡刚保存的词条）
-    const lib = await window.orange.plibGet();
-    const gid = lib.groups.find((g) => g.id === svGid) ? svGid : 'other';
-    lib.prompts.push({
-      id: 'p' + Date.now(),
-      name: $('svName').value.trim() || text.slice(0, 12),
-      text, group: gid, fav: false, ts: Date.now(),
-    });
-    await window.orange.plibSet(lib);
-    const gname = (lib.groups.find((g) => g.id === gid) || {}).name || gid;
+
+    if ($('svOk').disabled) return;
+    const controls=[$('svOk'),$('svCancel'),$('svFav'),$('svName')];
+    controls.forEach(el=>el.disabled=true);
+    $('svError').textContent='';
+    $('svOk').textContent='保存中';
+    let result;
+    try {
+      result=await window.orange.plibSaveCurrent({
+        text,group:svGid,name:$('svName').value,fav:$('svFav').getAttribute('aria-checked')==='true'
+      });
+      if (!result.ok) throw Error(result.error);
+    } catch(error) {
+      $('svError').textContent=error.message || '保存失败，请重试';
+      return;
+    } finally {
+      controls.forEach(el=>el.disabled=false);
+      $('svOk').textContent='保存';
+    }
     closeSaveFace();
-    jmsg('✓ 已存入「' + gname + '」', 'ok');
+    jmsg('✓ 已存入「' + result.label + '」'+(result.fav?' · 已甄选':'')+(result.count?' · '+result.count+' 图':''), 'ok');
     setTimeout(() => jmsg(''), 3000);
     try {
       const lg = document.querySelector('.lg');
@@ -337,48 +664,82 @@
       ring.classList.remove('once'); void ring.offsetWidth; ring.classList.add('once');
     } catch (_) {}
   });
-  // autoFlip=true：外部填入带控件的提示词时自动翻到控件面（正在打字时不抢）
-  // 粘贴放行（1011用户反馈①）：粘贴的内容带控件就直接翻到滑块面——用户刚灌进一份带 @param
-  // 的 JSON，想看/调的必然是滑块，让他再手动点一次 ⇄ 是纯多余。粘贴完输入框正好握着焦点，
-  // 而下面那句防打字抢翻面的守卫会把它当掉，所以由 pasteForce 开一次性放行。
-  function renderControls(text, autoFlip) {
-    const fromPaste = pasteForce;
-    pasteForce = false;   // ⚠先消费再判断：粘的是纯文字（没控件）也得把这标用掉，
-                          // 否则它会一直挂着，等下次手打出一个控件时"诈尸"翻面
+
+
+
+
+
+  function renderControls(text, autoFlip, force) {
+    const fromPaste = pasteForce || !!force;
+    pasteForce = false;
+
+    pcCtl = pcMemory.select(text);
     const sig = window.ORANGE_PARAM_CTL.signature(text);
     if (sig !== pcSig) {
       pcSig = sig;
-      pcCount = window.ORANGE_PARAM_CTL.render(pcList, text, pcCtl, pcSave).count;
+      pcWidget = window.ORANGE_PARAM_CTL.render(pcList, text, pcCtl, pcMemory.edit);
+      pcCount = pcWidget.count;
       btnFlip.classList.toggle('on', pcCount > 0);
       pcCnt.textContent = pcCount ? pcCount + '个' : '';
       if (!pcCount) setFlipped(false);
     }
-    // ⚠判"用户正在这个框里打字"只认 activeElement，别用 document.hasFocus()：
-    //   本卡是 focusable:false 的调色板窗，鼠标点进来时 hasFocus 常为假，靠它会把手打也当掉→自己翻面
+
+
     const typing = document.activeElement === ta;
     if (autoFlip && pcCount > 0 && (!typing || fromPaste)) setFlipped(true);
   }
 
-  // 输入防抖自动保存到 config.gen.prompt（AI生图卡生成时实时读取）
+
   let saveTimer = null;
-  // 粘贴放行（1011用户反馈①）：paste 事件的 inputType 认得出粘贴（含 Ctrl+V/右键粘贴/拖入文字），
-  // 由它给下面这次 renderControls 开一次性放行→粘贴的提示词带 @param 时卡牌自己翻到滑块面。
-  // ⚠标在 input 之前、由 input 消费：粘贴也可能一次触发多次 input，多余的标在下一次输入里自然作废
+  let draftPending = false;
+  let receivedPrompt = false;
+  async function saveDraft() {
+    saveTimer = null;
+    const text = ta.value;
+    await window.orange.setConfig({ gen: { prompt: text } });
+    if (ta.value === text) draftPending = false;
+    if (pair) savePair();
+  }
+
+
+
   ta.addEventListener('paste', () => { pasteForce = true; });
   ta.addEventListener('input', (e) => {
+    receivedPrompt = true;
     updateCount();
-    // 手打字符一律不许因为带控件就翻面（那是"打字打字突然翻过去"，用户没提过要）
-    if (e && e.inputType && e.inputType !== 'insertFromPaste') pasteForce = false;
-    renderControls(ta.value, true);   // 控件集合变了才重建（签名跳过）；带控件且非打字（或本次是粘贴）才翻
-    if (pair) pair[pmode] = ta.value;   // 编辑同步进当前显示的那个版本
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      window.orange.setConfig({ gen: { prompt: ta.value } });
-      if (pair) savePair();
-    }, 300);
-  });
 
-  $('btnClear').addEventListener('click', () => {
+    if (e && e.inputType && e.inputType !== 'insertFromPaste') pasteForce = false;
+    renderControls(ta.value, true);
+    if (pair) pair[pmode] = ta.value;
+    draftPending = true;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveDraft, 300);
+  });
+  const suggestions = window.mountPromptSuggestions(ta, $('promptSuggestions'), async id => {
+
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    draftPending = false;
+    const before = ta.value;
+    try {
+      const r = await window.orange.plibUse(id);
+      if (!r?.ok) throw Error(r?.error || '词条载入失败');
+    } catch (err) {
+      if (ta.value === before) await saveDraft();
+      jmsg(err.message, 'err');
+      setTimeout(() => { if (jstat.textContent === err.message) jmsg(''); }, 2800);
+    }
+  });
+  function flushDraft() {
+    if (draftPending && saveTimer) { clearTimeout(saveTimer); saveDraft(); }
+  }
+  ta.addEventListener('blur', flushDraft);
+  window.addEventListener('pagehide', flushDraft);
+
+  $('btnClear').addEventListener('click', async () => {
+    receivedPrompt = true;
+    clearTimeout(saveTimer); draftPending = false;
+    suggestions.hide();
     ta.value = '';
     updateCount();
     renderControls('');
@@ -386,29 +747,31 @@
     clearPair();
   });
 
-  // 控件面右下的清除键：清提示词+翻回正面（正则/滑块预设用完一键收场，0906用户裁定）
-  $('pcClear').innerHTML = window.ORANGE_ICONS.trash;
-  $('pcClear').addEventListener('click', () => {
-    ta.value = '';
-    updateCount();
-    renderControls('');   // 控件清零→setFlipped(false)在renderControls里自动翻回正面
-    window.orange.setConfig({ gen: { prompt: '' } });
-    clearPair();
+
+
+
+
+  const btnJson = $('btnJson'), btnSwap = $('btnSwap'), jstat = $('jstat');
+
+  const I_SCISSORS ='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.2" cy="6.2" r="2.6"/><circle cx="6.2" cy="17.8" r="2.6"/><path d="M8.3 7.9 20 17.6"/><path d="M8.3 16.1 20 6.4"/></svg>';
+  $('btnClear').innerHTML = window.ORANGE_ICONS.trash;
+  const btnShot = $('btnShot');
+  btnShot.innerHTML = I_SCISSORS;
+  btnShot.addEventListener('click', async () => {
+    try { await window.orange.shotRun(); } catch (e) { jmsg('截屏失败：' + (e && e.message || e), 'err'); setTimeout(() => jmsg(''), 2500); }
   });
 
-  // ---------- 转JSON：框里的自然语言→语料工法JSON提示词→原地替换（走AI对话配置的渠道模型） ----------
-  // 转换后保留"原文↔JSON"双版本，⇄按钮快速切换，两边各自可编辑各自记住
-  const btnJson = $('btnJson'), btnSwap = $('btnSwap'), jstat = $('jstat');
-  // 按钮图标化（0904用户裁定）：转JSON=花括号，转换中=旋转弧；清空=垃圾桶
-  const I_JSON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H7a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h1"/><path d="M16 3h1a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-1"/></svg>';
-  const I_SPIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg>';
-  btnJson.innerHTML = I_JSON;
-  $('btnClear').innerHTML = window.ORANGE_ICONS.trash;
-  let pair = null;      // {src:原文, json:成品}
-  let pmode = 'json';   // 当前显示的是哪一边
+  let pair = null;
+  let pmode = 'json';
   function jmsg(text, cls) {
     jstat.textContent = text || '';
     jstat.className = cls || '';
+  }
+
+
+  function jsonFail(detail) {
+    jmsg('出错啦，请看生图日志报错', 'err');
+    try { window.orange.ologWrite && window.orange.ologWrite('转JSON失败：' + String(detail || '未知错误'), 'err'); } catch (_) {}
   }
   function syncSwapBtn() {
     btnSwap.classList.toggle('on', !!pair);
@@ -426,10 +789,11 @@
     try { window.orange.glassLog('[jswap] 点击 pair=' + !!pair + ' pmode=' + pmode); } catch (_) {}
     if (!pair) return;
     pmode = pmode === 'json' ? 'src' : 'json';
+    suggestions.hide();
     ta.value = pair[pmode];
     updateCount();
     renderControls(ta.value);
-    window.orange.setConfig({ gen: { prompt: ta.value } });   // 显示哪边，生成就用哪边
+    window.orange.setConfig({ gen: { prompt: ta.value } });
     syncSwapBtn();
     savePair();
   });
@@ -438,102 +802,123 @@
     const raw = ta.value.trim();
     if (!raw) { jmsg('先写一句自然语言需求', 'err'); setTimeout(() => jmsg(''), 2500); return; }
     btnJson.classList.add('busy');
-    btnJson.innerHTML = I_SPIN;
     jmsg('按语料工法转换中，稍等…');
     try {
       const r = await window.orange.chatToJson(raw);
       if (r.ok && r.prompt) {
         pair = { src: raw, json: r.prompt };
         pmode = 'json';
+        suggestions.hide();
         ta.value = r.prompt;
         updateCount();
-        renderControls(r.prompt, true);   // 转出的JSON带控件→自动翻到控件面
+        renderControls(r.prompt, true);
         window.orange.setConfig({ gen: { prompt: r.prompt } });
         syncSwapBtn();
         savePair();
         jmsg('✓ 转换完成（' + r.prompt.length + '字）', 'ok');
         setTimeout(() => jmsg(''), 4000);
       } else {
-        jmsg('✗ ' + (r.error || '转换失败'), 'err');
+        jsonFail(r.error || '转换失败');
       }
     } catch (e) {
-      jmsg('✗ ' + (e.message || String(e)), 'err');
+      jsonFail(e.message || String(e));
     } finally {
       btnJson.classList.remove('busy');
-      btnJson.innerHTML = I_JSON;
     }
   });
 
   (async () => {
     const cfg = await window.orange.getConfig();
-    ta.value = (cfg.gen && cfg.gen.prompt) || '';
+    if (!receivedPrompt) ta.value = (cfg.gen && cfg.gen.prompt) || '';
     updateCount();
-    // 内联控件：已调值从config恢复后首渲
-    pcCtl = (cfg.gen && cfg.gen.ctl) || { params: {}, blanks: {} };
-    if (!pcCtl.params) pcCtl.params = {};
-    if (!pcCtl.blanks) pcCtl.blanks = {};
-    renderControls(ta.value, true);   // 启动时提示词已带控件→直接亮控件面
-    // 恢复上次的原文↔JSON双版本
+
+
+    renderControls(ta.value, true);
+
     const jp = cfg.gen && cfg.gen.jsonPair;
     if (jp && jp.src != null && jp.json != null) {
       pair = { src: jp.src, json: jp.json };
       pmode = (jp.mode === 'src') ? 'src' : 'json';
-      // 当前内容和记录的哪边都对不上=已被外部改写，双版本作废
+
       if (ta.value !== pair.src && ta.value !== pair.json) pair = null;
       syncSwapBtn();
     }
   })();
 
-  // 提示词库来源标记（0904机制）：库里点击的填入，带控件就优先翻到滑块/正则面
-  let libFillAt = 0;
+
+  let libFillAt = 0, handledLibStamp = 0;
   if (window.orange.onPromptLibFill) window.orange.onPromptLibFill(() => { libFillAt = Date.now(); });
 
-  // 进度卡/提示词库/甄选"点击填入"等外部改动实时同步进来
-  // 注意：activeElement在窗口失焦后仍指向输入框，必须配合hasFocus判断，否则同步被永久跳过
+
+
   if (window.orange.onGenVars) {
     window.orange.onGenVars((g) => {
-      if (g && typeof g.prompt === 'string' && g.prompt !== ta.value
-          && !(document.hasFocus() && document.activeElement === ta)) {
-        ta.value = g.prompt;
-        updateCount();
-        // 提示词库点击（0904用户裁定）：带滑块/正则控件的预设优先翻控件面直接调参；
-        // 其他外部来源（进度卡/聊天贴回/甄选）维持坑49裁定停正面，看得见"到货"
-        const fromLib = Date.now() - libFillAt < 1500;
-        libFillAt = 0;
-        renderControls(g.prompt, fromLib);
-        if (!fromLib) setFlipped(false);
+      if (svOpen) hintRefs(g);
+      if (g?.prompt === ta.value) receivedPrompt = true;
+
+
+
+
+
+      const stamp = Number(g && g.libFillAt) || 0;
+      const fromLib = (Date.now() - libFillAt < 1500) || (stamp && stamp !== handledLibStamp && Date.now() - stamp < 1500);
+      if (fromLib) { libFillAt = 0; handledLibStamp = stamp; }
+      if (fromLib) {
+        suggestions.hide();
+        if (pair) clearPair();
+        receivedPrompt = true;
+        draftPending = false;
+
+
+        clearTimeout(saveTimer);
+        if (typeof g.prompt === 'string' && g.prompt !== ta.value) { ta.value = g.prompt; updateCount(); }
+        renderControls(ta.value, true, true);
         try {
           const lg = document.querySelector('.lg');
           let ring = lg.querySelector(':scope > .glowring:not(.loop)');
           if (!ring) { ring = document.createElement('div'); ring.className = 'glowring'; lg.appendChild(ring); }
           ring.classList.remove('once'); void ring.offsetWidth; ring.classList.add('once');
         } catch (_) {}
-        // 外部填入（提示词库/聊天贴回等）：与双版本任一边都不同=换了内容，双版本作废
+        return;
+      }
+      if (!draftPending && g && typeof g.prompt === 'string' && g.prompt !== ta.value
+          && !(document.hasFocus() && document.activeElement === ta)) {
+        receivedPrompt = true;
+        suggestions.hide();
+        ta.value = g.prompt;
+        updateCount();
+
+        renderControls(g.prompt, false);
+        setFlipped(false);
+        try {
+          const lg = document.querySelector('.lg');
+          let ring = lg.querySelector(':scope > .glowring:not(.loop)');
+          if (!ring) { ring = document.createElement('div'); ring.className = 'glowring'; lg.appendChild(ring); }
+          ring.classList.remove('once'); void ring.offsetWidth; ring.classList.add('once');
+        } catch (_) {}
+
         if (pair) {
           if (g.prompt === pair.src) { pmode = 'src'; syncSwapBtn(); }
           else if (g.prompt === pair.json) { pmode = 'json'; syncSwapBtn(); }
           else clearPair();
         }
       }
-      // 独立滑块卡也在写ctl：不在本卡输入时跟随最新值（自己写入的回声无害——对象内容一致）
-      if (g && g.ctl && !(document.hasFocus() && pcList.contains(document.activeElement))) {
-        pcCtl = g.ctl;
-        if (!pcCtl.params) pcCtl.params = {};
-        if (!pcCtl.blanks) pcCtl.blanks = {};
-        pcSig = null;   // 强制重渲，控件值刷新为最新
-        renderControls(ta.value);
-      }
+
+
     });
   }
 
-  // 0919 进度卡/聊天等"点击填入提示词"专用强制信号：无视焦点状态、无视门禁，直接覆盖
-  // （用户主动点击=明确意图，优先级最高；修复"打开别的图时点进度卡提示词填不进去"）
+
+
   if (window.orange.onPromptForceFill) {
     window.orange.onPromptForceFill((txt) => {
+      suggestions.hide();
+      receivedPrompt = true;
+      clearTimeout(saveTimer); draftPending = false;
       if (typeof txt === 'string' && txt !== ta.value) {
         ta.value = txt;
         updateCount();
-        renderControls(txt, false);   // 不翻控件面，停正面看"到货"
+        renderControls(txt, false);
         setFlipped(false);
         try {
           const lg = document.querySelector('.lg');
@@ -546,16 +931,14 @@
           else if (txt === pair.json) { pmode = 'json'; syncSwapBtn(); }
           else clearPair();
         }
-        // 强制填入也要写回 config，保持账实一致（进度卡已写过一次，这里再写无害——对象内容相同）
-        clearTimeout(saveTimer);
-        saveTimer = setTimeout(() => {
-          window.orange.setConfig({ gen: { prompt: txt } });
-          if (pair) savePair();
-        }, 300);
+
+        if (pair) savePair();
       }
     });
   }
 </script>
+<script src="card-generate.js"></script>
 <script src="glass.js"></script>
+<script src="prompt-motion.js" data-items="#svGroups > .gpick, #promptSuggestions > button"></script>
 </body>
 </html>

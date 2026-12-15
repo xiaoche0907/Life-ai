@@ -1,0 +1,75 @@
+#water{height:33px;margin-right:6px}
+#water.active:after{content:'';width:6px;height:6px;background:var(--accent);border-radius:50%}
+.waterOverlay{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+#paper .cell.sel{z-index:auto}
+#modal.wmDialog{width:min(1210px,95vw);max-width:96vw;max-height:96vh;overflow:hidden}
+.wmDialog #inside{padding:18px 22px}
+.wmDialog .dialogHead{margin:0 0 14px}
+.wmBody{display:grid;grid-template-columns:minmax(0,1fr) 325px;height:min(72vh,705px);min-height:370px;gap:22px}
+.wmLeft,.wmSide{min-height:0;min-width:0;display:flex;flex-direction:column}
+#wmZone{display:grid;place-items:center;background-color:#131417;background-image:radial-gradient(#ffffff13 1px,transparent 1px);background-size:18px 18px;border:1px solid var(--line);border-radius:10px;min-height:0;flex:1;overflow:hidden}
+#wmPreview{touch-action:none;cursor:grab;box-shadow:0 8px 30px #0004;max-width:100%;max-height:100%}
+#wmPreview:active{cursor:grabbing}
+.wmTools{margin:9px 0 2px}
+#wmFeedback{font-size:12px;color:var(--muted);min-height:25px}
+#wmFeedback.warn{color:#ffc36c}
+.wmSeg{display:flex;gap:3px;background:#151619;border-radius:9px;padding:3px}
+.wmSeg button{flex:1;border:none;background:transparent;height:31px;color:#aeb0bc;font-size:13px;border-radius:7px}
+.wmSeg button.active,.wmSeg button.selected{background:#37383f;color:#ffbc70;box-shadow:0 1px 4px #0002}
+.wmTabs{flex:none;margin-right:9px}
+.wmTabs button{height:36px;font-weight:550}
+.wmTabs i{border-radius:50%;width:6px;height:6px;background:#5c5f67}
+.wmTabs .lit i{background:var(--accent)}
+#wmSettings{overflow:auto;min-height:0;margin-right:-5px;padding:11px 12px 5px 2px;scrollbar-gutter:stable}
+#wmSettings label{font-size:13px;gap:5px;margin:0;cursor:pointer}
+#wmSettings input[type=checkbox]{margin:0;width:15px;height:15px}
+.wmSwitch{margin-bottom:9px}
+.wmSwitch button,#wmCenter{font-size:12px}
+#wmText{width:100%;height:66px;resize:vertical;max-height:120px;border-radius:8px;background:#16171a;border:1px solid var(--line);padding:9px 11px;color:#f4f4f5;font:14px/1.6 "Microsoft YaHei UI",sans-serif;outline:0}
+#wmText:focus{border-color:var(--ring)}
+.wmFont{margin-top:7px}
+.wmFont select{height:31px}
+#wmColor,.wmFont button{height:25px;width:25px;padding:0;cursor:pointer;border:2px solid #383a41;border-radius:50%;outline:1px solid #ffffff28;overflow:hidden}
+#wmColor{border:none;background:conic-gradient(#ff7373,#ffcc5d,#a6ed66,#5adbd1,#769dff,#e58eff,#ff7373);padding:3px;margin-right:3px}
+#wmColor::-webkit-color-swatch-wrapper{padding:0}
+#wmColor::-webkit-color-swatch{border-radius:50%;border:2px solid #23242a}
+#wmColor::-webkit-color-swatch{border:0}
+.wmFont button.wmWhite{background:#fff}
+.wmFont button.wmBlack{background:#111}
+.wmChecks{margin:12px 0;gap:20px}
+#wmUpload{width:100%;height:90px;color:var(--accent);background:#ffab450c;border:1px dashed #ffab4555;gap:14px}
+#wmUpload img{width:68px;height:62px;object-fit:contain;border-radius:6px}
+#wmUpload .info{text-align:left}
+#wmUploadNote{display:block;margin-top:5px}
+.wmCaption{margin:13px 0 7px;color:var(--muted);font-size:12px}
+#wmStyle.muted{opacity:.66}
+#wmRanges{margin-top:18px}
+.wmRange,.wmAnchorPanel{gap:12px;margin-top:10px}
+.wmRange>label:first-child,.wmAnchorPanel>span{width:56px;flex:none}
+#wmSettings .wmValue{background:#141518;border:1px solid var(--line);border-radius:7px;gap:0;width:61px;height:29px;padding-right:6px;color:#a3a5af;font-size:12px}
+#wmSettings .wmValue input{border:none;background:none;text-align:center;flex:1;height:26px;padding:0 0 0 3px;outline:none}
+.wmValue:focus-within{outline:1px solid var(--ring)}
+
+#wmAnchors{display:grid;gap:3px;grid-template-columns:repeat(3,1fr)}
+.wmAnchor{height:22px;padding:0;width:27px;border-radius:5px;color:#aeafb6}
+.wmAnchor i{background:currentColor;border-radius:50%;width:5px;height:5px}
+.wmAnchorPanel{margin-top:15px}
+.wmFoot{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.wmFoot button.flat{padding:0 6px}
+.wmDrop{outline:1px dashed var(--accent);outline-offset:4px}
+@media(max-width:1120px){
+ header #water{margin-right:1px;padding:0 7px}
+ header #templates{margin-right:3px;padding:0 4px}
+ #directPS #sendPS{padding:0 9px}
+ header .vline{margin-inline:1px}
+ .wmBody{grid-template-columns:minmax(0,1fr) 292px;gap:14px}
+}
+@media(max-height:760px){
+ .wmBody{height:calc(93vh - 140px)}
+ .wmDialog #inside{padding:12px 18px}
+ .wmDialog .dialogHead{margin-bottom:10px}
+ .wmFoot{margin-top:10px;padding-top:9px}
+ .wmChecks,.wmRange{margin-block:8px}
+ .wmCaption{margin-top:9px}
+}
+

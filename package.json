@@ -1,7 +1,7 @@
 {
   "name": "life-ai",
   "productName": "Life-ai测试版",
-  "version": "6.0.45",
+  "version": "6.0.47",
   "description": "来福 Life-ai Photoshop AI 桌面助手测试版",
   "author": "oranG / Life UI customization",
   "main": "src/index.js",
@@ -11,12 +11,20 @@
     "dev": "electron . --dev",
     "check": "node scripts/check-source.cjs",
     "test:bridge": "node scripts/test-bridge-queue.cjs && powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test-bridge-install.ps1",
-    "build": "electron-builder --win nsis --x64 --publish never"
+    "build": "electron-builder --win nsis --x64 --publish never",
+    "prebuild": "node scripts/check-vendor.cjs"
   },
   "dependencies": {
     "ag-psd": "31.0.2",
     "koffi": "3.2.1",
-    "ws": "8.21.3"
+    "ws": "8.21.3",
+    "jpeg-js": "0.4.4",
+    "node-webpmux": "3.2.1",
+    "onnxruntime-node": "1.22.0",
+    "pngjs": "7.0.0",
+    "sharp": "0.34.5",
+    "stream-json": "1.9.1",
+    "three": "0.170.0"
   },
   "devDependencies": {
     "electron": "33.4.11",
@@ -29,11 +37,20 @@
     "asar": true,
     "asarUnpack": [
       "src/factory_quick_presets/**",
-      "src/factory_forge_presets/**"
+      "src/factory_forge_presets/**",
+      "node_modules/onnxruntime-node/**",
+      "src/native/**",
+      "src/core/collage/demo/**",
+      "src/core/collage/ps/**",
+      "src/core/reel/demo.jpg",
+      "src/core/reel/ps/**"
     ],
     "files": [
       "src/**",
-      "package.json"
+      "package.json",
+      "THIRD-PARTY-NOTICES.txt",
+      "!src/roles/corpus-20260726.txt",
+      "!src/renderer/chat-settings.html"
     ],
     "extraResources": [
       {
@@ -43,19 +60,35 @@
       {
         "from": "bridge-machine-install.ps1",
         "to": "bridge-machine-install.ps1"
+      },
+      {
+        "from": "vendor/live2d",
+        "to": "compare"
+      },
+      {
+        "from": "vendor/libraw",
+        "to": "libraw"
+      },
+      {
+        "from": "vendor/rife",
+        "to": "rife"
+      },
+      {
+        "from": "vendor/split-models",
+        "to": "split-models"
       }
     ],
     "directories": {
       "output": "dist",
       "buildResources": "build"
     },
-    "compression": "maximum",
+    "compression": "normal",
     "win": {
       "target": [
         "nsis"
       ],
       "icon": "build/icon.ico",
-      "artifactName": "Life-ai测试版-安装包.exe"
+      "artifactName": "Life-ai-${version}-setup.exe"
     },
     "nsis": {
       "oneClick": false,

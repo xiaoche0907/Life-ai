@@ -33,7 +33,7 @@ async function generate(sender, request) {
     if (!current.sizes.includes(size)) throw Error('当前模型不支持所选分辨率');
     if (!current.ratios.includes(ratio)) throw Error('请选择支持的出图比例');
     const gen = ctx.config.gen || {};
-    ctx.showCard('progress');
+    ctx.openCard('progress');
     const result = await ctx.runBatch({
       provider: current.provider, model: current.model, size, ratio, prompt,
       antiMode: Number(gen.antiMode) || 0, chartOn: !!gen.chartOn, refs: gen.refs || [],

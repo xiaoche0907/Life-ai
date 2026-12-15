@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; cursor: crosshair; font: 12px "Segoe UI", "Microsoft YaHei", sans-serif; }
+
+
+  #sel { position: absolute; display: none; border: 1.5px solid #fff; box-shadow: 0 0 0 9999px rgba(0,0,0,0); transition: box-shadow .22s ease; cursor: move; }
+  #sel.dim { box-shadow: 0 0 0 9999px rgba(0,0,0,.4); }
+  #sel::before, #sel::after { content: ''; position: absolute; pointer-events: none; border: 0 solid rgba(255,255,255,.28); }
+  #sel::before { left: 33.333%; right: 33.333%; top: 0; bottom: 0; border-left-width: 1px; border-right-width: 1px; }
+  #sel::after { top: 33.333%; bottom: 33.333%; left: 0; right: 0; border-top-width: 1px; border-bottom-width: 1px; }
+  .hd { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; border: 1.5px solid rgba(0,0,0,.55); }
+  .hd[data-h="nw"] { left: 0; top: 0; cursor: nwse-resize; }
+  .hd[data-h="n"] { left: 50%; top: 0; cursor: ns-resize; }
+  .hd[data-h="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
+  .hd[data-h="e"] { left: 100%; top: 50%; cursor: ew-resize; }
+  .hd[data-h="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
+  .hd[data-h="s"] { left: 50%; top: 100%; cursor: ns-resize; }
+  .hd[data-h="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
+  .hd[data-h="w"] { left: 0; top: 50%; cursor: ew-resize; }
+  body.drawing .hd, body.drawing #bar { display: none; }
+  #tip { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 7px 16px; border-radius: 9px; background: rgba(18,18,20,.86); color: rgba(255,255,255,.92); white-space: nowrap; pointer-events: none; }
+  body.has #tip { display: none; }
+  #bar { position: absolute; display: none; align-items: center; gap: 4px; padding: 5px 6px; border-radius: 11px; background: rgba(18,18,20,.94); border: 1px solid rgba(255,255,255,.10); color: #fff; cursor: default; white-space: nowrap; }
+  body.has #bar { display: flex; }
+  #bar { width: max-content; max-width: calc(100vw - 12px); }
+  #bar #chips { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: 2px; }
+  #bar .chip { height: 24px; padding: 0 9px; border-radius: 7px; display: flex; align-items: center; color: rgba(255,255,255,.66); cursor: pointer; }
+  #bar .chip:hover { background: rgba(255,255,255,.10); color: #fff; }
+  #bar .chip.on { background: #fff; color: #111; font-weight: 600; }
+  #bar .sep { width: 1px; height: 16px; margin: 0 4px; background: rgba(255,255,255,.14); }
+  #bar #size { min-width: 86px; padding: 0 6px; text-align: center; color: rgba(255,255,255,.8); font-variant-numeric: tabular-nums; }
+  #bar .act { width: 30px; height: 24px; border-radius: 7px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: rgba(255,255,255,.8); }
+  #bar .act:hover { background: rgba(255,255,255,.12); color: #fff; }
+  #bar #ok { width: auto; padding: 0 12px; gap: 5px; background: #fff; color: #111; font-weight: 600; }
+  #bar #ok:hover { background: #e9e9e9; color: #000; }
+  #bar svg { width: 14px; height: 14px; }
+</style>
+</head>
+<body>
+<div id="sel">
+  <i class="hd" data-h="nw"></i><i class="hd" data-h="n"></i><i class="hd" data-h="ne"></i><i class="hd" data-h="e"></i>
+  <i class="hd" data-h="se"></i><i class="hd" data-h="s"></i><i class="hd" data-h="sw"></i><i class="hd" data-h="w"></i>
+</div>
+<div id="bar">
+  <span id="chips"></span>
+  <span class="sep"></span>
+  <span id="size"></span>
+  <span class="sep"></span>
+  <span class="act" id="no" title="不截了（Esc / 右键）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></span>
+  <span class="act" id="ok" title="确定（回车 / 双击框内）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12.5 10 17.5 19 7"/></svg>确定</span>
+</div>
+<div id="tip">拖动框选 · 右键或 Esc 取消</div>
+<script src="../image-options.js"></script>
+<script>
+(function () {
+  const sel = document.getElementById('sel');
+  const bar = document.getElementById('bar');
+  const chips = document.getElementById('chips');
+  const sizeTag = document.getElementById('size');
+  let sent = false;
+  function done(r) { if (sent) return; sent = true; try { window.orange.shotDone(r); } catch (e) {} }
+  function lock(on) { try { if (window.orange.shotState) window.orange.shotState({ locked: !!on }); } catch (e) {} }
+
+
+  const RATIOS = [['自由', 0], ...window.imageOptions.bananaRatios.map(name => {
+    const [w, h] = name.split(':').map(Number);
+    return [name, w / h];
+  })];
+  let ratio = 0;
+  try { const k = localStorage.getItem('shot.ratio'); const hit = RATIOS.find((x) => x[0] === k); if (hit) ratio = hit[1]; } catch (e) {}
+  for (const [name, v] of RATIOS) {
+    const c = document.createElement('span');
+    c.className = 'chip' + (v === ratio ? ' on' : '');
+    c.textContent = name;
+    c.dataset.r = String(v);
+    chips.appendChild(c);
+  }
+
+  const MIN = 8;
+  let box = null;
+  let act = null;
+  const W = () => innerWidth, H = () => innerHeight;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  function paint() {
+    if (!box) { sel.style.display = 'none'; sel.classList.remove('dim'); document.body.classList.remove('has'); return; }
+    if (sel.style.display !== 'block') { sel.style.display = 'block'; requestAnimationFrame(() => requestAnimationFrame(() => { if (box) sel.classList.add('dim'); })); }
+    sel.style.left = box.x + 'px'; sel.style.top = box.y + 'px';
+    sel.style.width = box.w + 'px'; sel.style.height = box.h + 'px';
+    const dpr = window.devicePixelRatio || 1;
+    sizeTag.textContent = Math.round(box.w * dpr) + ' × ' + Math.round(box.h * dpr);
+    const has = !act || act.kind !== 'draw';
+    document.body.classList.toggle('has', has);
+    document.body.classList.toggle('drawing', !!act && act.kind === 'draw');
+    if (has) {
+
+      const bw = bar.offsetWidth || 420, bh = bar.offsetHeight || 36;
+      let bx = clamp(box.x + box.w / 2 - bw / 2, 6, W() - bw - 6);
+      let by = box.y + box.h + 10;
+      if (by + bh > H() - 6) by = box.y - bh - 10;
+      if (by < 6) by = clamp(box.y + box.h - bh - 10, 6, H() - bh - 6);
+      bar.style.left = Math.round(bx) + 'px'; bar.style.top = Math.round(by) + 'px';
+    }
+  }
+
+
+  function fromAnchor(ax, ay, x, y) {
+    x = clamp(x, 0, W()); y = clamp(y, 0, H());
+    let w = Math.abs(x - ax), h = Math.abs(y - ay);
+    if (ratio > 0) {
+      if (w / Math.max(1e-6, h) > ratio) w = h * ratio; else h = w / ratio;
+      const maxW = x >= ax ? W() - ax : ax, maxH = y >= ay ? H() - ay : ay;
+      const k = Math.min(1, maxW / Math.max(1e-6, w), maxH / Math.max(1e-6, h));
+      w *= k; h *= k;
+    }
+    return { x: x >= ax ? ax : ax - w, y: y >= ay ? ay : ay - h, w, h };
+  }
+
+  function fromEdge(b0, hd, x, y) {
+    let { x: bx, y: by, w, h } = b0;
+    const r = bx + w, bt = by + h;
+    if (hd === 'e') w = clamp(x, bx + MIN, W()) - bx;
+    else if (hd === 'w') { const nx = clamp(x, 0, r - MIN); w = r - nx; bx = nx; }
+    else if (hd === 's') h = clamp(y, by + MIN, H()) - by;
+    else { const ny = clamp(y, 0, bt - MIN); h = bt - ny; by = ny; }
+    if (ratio > 0) {
+      if (hd === 'e' || hd === 'w') {
+        let nh = w / ratio;
+        const cy = b0.y + b0.h / 2, maxH = 2 * Math.min(cy, H() - cy);
+        if (nh > maxH) { nh = maxH; const nw = nh * ratio; if (hd === 'w') bx = r - nw; w = nw; }
+        h = nh; by = cy - nh / 2;
+      } else {
+        let nw = h * ratio;
+        const cx = b0.x + b0.w / 2, maxW = 2 * Math.min(cx, W() - cx);
+        if (nw > maxW) { nw = maxW; const nh = nw / ratio; if (hd === 'n') by = bt - nh; h = nh; }
+        w = nw; bx = cx - nw / 2;
+      }
+    }
+    return { x: bx, y: by, w, h };
+  }
+
+  function applyRatio() {
+    if (!box || !(ratio > 0)) return;
+    const cx = box.x + box.w / 2, cy = box.y + box.h / 2, area = box.w * box.h;
+    let w = Math.sqrt(area * ratio), h = w / ratio;
+    const k = Math.min(1, W() / w, H() / h);
+    w *= k; h *= k;
+    box = { x: clamp(cx - w / 2, 0, W() - w), y: clamp(cy - h / 2, 0, H() - h), w, h };
+  }
+
+  window.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || sent) return;
+    if (e.target.closest('#bar')) return;
+    e.preventDefault();
+    lock(true);
+    const hd = e.target.closest('.hd');
+    if (hd && box) {
+      const k = hd.dataset.h;
+      if (k.length === 2) {
+
+        const ax = k[1] === 'w' ? box.x + box.w : box.x, ay = k[0] === 'n' ? box.y + box.h : box.y;
+        act = { kind: 'draw2', ax, ay };
+      } else act = { kind: 'size', hd: k, b0: Object.assign({}, box) };
+    } else if (box && e.target.closest('#sel')) {
+      act = { kind: 'move', dx: e.clientX - box.x, dy: e.clientY - box.y, sx: e.clientX, sy: e.clientY };
+    } else {
+      act = { kind: 'draw', ax: clamp(e.clientX, 0, W()), ay: clamp(e.clientY, 0, H()), old: box };
+      box = { x: act.ax, y: act.ay, w: 0, h: 0 };
+    }
+    paint();
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!act) return;
+    if (act.kind === 'draw' || act.kind === 'draw2') box = fromAnchor(act.ax, act.ay, e.clientX, e.clientY);
+    else if (act.kind === 'size') box = fromEdge(act.b0, act.hd, e.clientX, e.clientY);
+    else if (act.kind === 'move') box = { x: clamp(e.clientX - act.dx, 0, W() - box.w), y: clamp(e.clientY - act.dy, 0, H() - box.h), w: box.w, h: box.h };
+    paint();
+  });
+  const up = () => {
+    if (!act) return;
+    const a = act; act = null;
+    if (box && (box.w < MIN || box.h < MIN)) {
+
+      box = a.kind === 'draw' ? (a.old || null) : box;
+      if (box && (box.w < MIN || box.h < MIN)) box = null;
+    }
+    if (!box) lock(false);
+    paint();
+  };
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
+
+  function confirmBox() {
+    if (!box || box.w < MIN || box.h < MIN) return;
+    done({ x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.w), h: Math.round(box.h) });
+  }
+  chips.addEventListener('click', (e) => {
+    const c = e.target.closest('.chip');
+    if (!c) return;
+    ratio = Number(c.dataset.r) || 0;
+    chips.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c));
+    try { localStorage.setItem('shot.ratio', c.textContent); } catch (err) {}
+    applyRatio();
+    paint();
+  });
+  document.getElementById('ok').addEventListener('click', confirmBox);
+  document.getElementById('no').addEventListener('click', () => done(null));
+  sel.addEventListener('dblclick', (e) => { if (!e.target.closest('.hd')) confirmBox(); });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') done(null);
+    else if (e.key === 'Enter') confirmBox();
+  });
+  window.addEventListener('contextmenu', (e) => { e.preventDefault(); done(null); });
+  window.addEventListener('resize', () => {
+    if (box) { box.w = Math.min(box.w, W()); box.h = Math.min(box.h, H()); box.x = clamp(box.x, 0, W() - box.w); box.y = clamp(box.y, 0, H() - box.h); paint(); }
+  });
+
+  window.__shot = {
+    state: () => ({ box, ratio, has: document.body.classList.contains('has'), bar: bar.getBoundingClientRect().toJSON(), chips: [...chips.querySelectorAll('.chip')].map((c) => c.textContent), on: (chips.querySelector('.chip.on') || {}).textContent }),
+    set: (b) => { box = b; lock(true); paint(); },
+    ratio: (name) => { const c = [...chips.querySelectorAll('.chip')].find((x) => x.textContent === name); if (c) c.click(); },
+    ok: confirmBox, cancel: () => done(null),
+  };
+})();
+</script>
+</body>
+</html>

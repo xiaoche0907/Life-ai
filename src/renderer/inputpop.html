@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<style>
+
+
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  :root { --ip-accent: #ff9f0a; }
+  body.blindmode [data-note] { display: none !important; }
+  #panel {
+    position: absolute; inset: 12px;
+    border-radius: 12px; padding: 8px;
+    background: rgba(22, 22, 26, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+    display: flex; flex-direction: column; justify-content: center; gap: 4px;
+  }
+  #row { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+  #in {
+    flex: 1; min-width: 0; height: 30px; padding: 0 10px;
+    border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06); color: #fff; font-size: 12px;
+    outline: none; user-select: text;
+    transition: border-color .15s;
+  }
+  #in:focus { border-color: var(--ip-accent); }
+  #in.bad { border-color: #ff6b6b; }
+  #in::placeholder { color: rgba(255, 255, 255, 0.35); }
+
+  #ok {
+    flex: none; height: 30px; padding: 0 12px; border-radius: 8px;
+    display: flex; align-items: center; font-size: 12px; cursor: pointer;
+    color: var(--ip-accent); background: color-mix(in srgb, var(--ip-accent) 18%, transparent);
+  }
+  #ok:hover { background: color-mix(in srgb, var(--ip-accent) 30%, transparent); }
+  #hint { font-size: 10px; color: rgba(255, 255, 255, 0.4); padding-left: 2px; }
+
+  #icoLbl { display: none; font-size: 10px; color: rgba(255, 255, 255, 0.5); padding: 2px 2px 0; }
+  #icons { display: none; grid-template-columns: repeat(var(--cols, 8), 1fr); gap: 2px; }
+  body.hasico #icoLbl { display: block; }
+  body.hasico #icons { display: grid; }
+  body.hasico #panel { justify-content: flex-start; }
+  #icons .ic { height: calc(var(--cell, 28px) - 2px); border-radius: 7px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: rgba(255, 255, 255, 0.55); }
+  #icons .ic svg { width: 15px; height: 15px; }
+  #icons .ic:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+  #icons .ic.sel { color: var(--ip-accent); background: color-mix(in srgb, var(--ip-accent) 18%, transparent); box-shadow: inset 0 0 0 1px var(--ip-accent); }
+</style>
+</head>
+<body>
+<div id="panel">
+  <div id="row"><input id="in" spellcheck="false" autocomplete="off" /><div id="ok">保存</div></div>
+  <div id="hint" data-note>回车保存 · Esc 或点外面取消</div>
+  <div id="icoLbl">图标</div>
+  <div id="icons"></div>
+</div>
+<script>
+  const inp = document.getElementById('in');
+  let badTimer = null, pickedIcon;
+  function submit() {
+    if (!inp.value.trim()) {
+      inp.classList.add('bad'); clearTimeout(badTimer); badTimer = setTimeout(() => inp.classList.remove('bad'), 600);
+      inp.focus();
+      return;
+    }
+    window.orange.inputPopDone({ text: inp.value, icon: pickedIcon });
+  }
+  inp.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    if (e.key === 'Enter') { e.preventDefault(); submit(); }
+    else if (e.key === 'Escape') { e.preventDefault(); window.orange.inputPopDone({ cancel: true }); }
+  });
+  document.getElementById('ok').addEventListener('click', submit);
+  document.getElementById('icons').addEventListener('click', (e) => {
+    const d = e.target.closest('.ic'); if (!d) return;
+    pickedIcon = d.dataset.k;
+    for (const x of document.querySelectorAll('#icons .ic')) x.classList.toggle('sel', x === d);
+    inp.focus();
+  });
+  window.orange.onInputPopData((d) => {
+    if (d.accent) { try { document.documentElement.style.setProperty('--ip-accent', d.accent); } catch (e) {} }
+    document.body.classList.toggle('blindmode', !!d.blind);
+    inp.placeholder = d.placeholder || '';
+    if (d.maxLength) inp.maxLength = d.maxLength;
+    inp.value = d.value || '';
+    if (Array.isArray(d.icons) && d.icons.length) {
+      document.body.classList.add('hasico');
+      const box = document.getElementById('icons');
+      box.style.setProperty('--cols', String(d.cols || 8)); box.style.setProperty('--cell', (d.cell || 28) + 'px');
+      box.innerHTML = '';
+      for (const it of d.icons) {
+        const c = document.createElement('div');
+        c.className = 'ic' + (it.k === d.icon ? ' sel' : '');
+        c.dataset.k = it.k;
+        c.innerHTML = it.svg;
+        box.appendChild(c);
+      }
+    }
+    inp.focus();
+    inp.select();
+  });
+</script>
+</body>
+</html>

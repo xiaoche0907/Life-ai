@@ -1,0 +1,19 @@
+*{box-sizing:border-box;margin:0;padding:0}html,body{width:100%;height:100%;overflow:hidden;background:transparent;font-family:"Segoe UI","Microsoft YaHei",sans-serif;user-select:none}
+#card{position:absolute;inset:12px;border-radius:16px;display:flex;flex-direction:column;overflow:hidden;color:var(--text)}
+#head{height:28px;flex:none;display:flex;justify-content:flex-end;padding:3px 8px;pointer-events:none}#head .lg-return{pointer-events:auto}
+#refsRow{display:flex;align-items:center;gap:8px;min-width:0;min-height:0;overflow:auto;padding:8px;flex:1;scrollbar-width:thin;scrollbar-color:var(--accent-border) transparent}
+.slot{position:relative;flex:none;width:var(--slot-side,72px);height:var(--slot-side,72px);border:1px solid var(--accent-border);border-radius:10px;overflow:hidden;background:var(--btn-bg);color:var(--text);cursor:pointer}
+.slot img{display:block;width:100%;height:100%;object-fit:cover}.slot:hover{background:var(--btn-bg-hover)}
+#btnAddRef{display:grid;place-items:center;font:300 32px "Segoe UI";border-style:dashed}#btnAddRef:disabled{opacity:.5;cursor:wait}
+.ref-remove{position:absolute;right:3px;top:3px;width:20px;height:20px;border:0;border-radius:50%;background:#0009!important;color:white;font:16px "Segoe UI";cursor:pointer;z-index:7}
+.slot:focus-visible,.ref-remove:focus-visible{outline:2px solid var(--accent-text);outline-offset:-3px}
+#status{font-size:10px;color:var(--text-dim);min-height:18px;text-align:center;padding:0 8px 3px;flex:none}
+body.hide-notes #status:not(.error){display:none}
+
+body.drawer #card{inset:4px;border-radius:14px}body.drawer #refsRow{padding:8px;flex-wrap:nowrap;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+body.drawer.vertical #refsRow{flex-direction:column;overflow-x:hidden;overflow-y:auto}
+body.drawer #status{display:none}body.drawer #status.error{display:block;position:absolute;inset:auto 2px 2px;z-index:10;background:var(--option-bg);padding:5px;border-radius:7px;color:var(--text);pointer-events:none}
+body.drawer #card{--slide-x:0px;--slide-y:-10px}body.drawer.reveal #card{animation:referenceSlide .16s ease-out}
+body.drawer[data-side=top] #card{--slide-y:10px}body.drawer[data-side=right] #card{--slide-x:-10px;--slide-y:0px}body.drawer[data-side=left] #card{--slide-x:10px;--slide-y:0px}
+@keyframes referenceSlide{from{opacity:0;transform:translate(var(--slide-x),var(--slide-y))}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){body.drawer #card{animation:none}}

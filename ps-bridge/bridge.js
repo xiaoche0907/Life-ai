@@ -1,6 +1,6 @@
-// 来福桥接件：连接来福软件的本地WS，收到命令 -> batchPlay执行 -> 回执
-// manifest里 host.data.loadEvent="startup" = PS开机就加载本插件（Adobe第一方插件同款字段，
-// 实测第三方manifest v6也认，PS2026冷启动14秒握手）；没有它UXP只在面板被打开时才跑JS
+
+
+
 const photoshop = require('photoshop');
 const { app, core, action } = photoshop;
 
@@ -8,14 +8,32 @@ const WS_URL = 'ws://127.0.0.1:40125';
 const statusEl = document.getElementById('status');
 let ws = null;
 let retryTimer = null;
+const maskSession = Date.now() + '-' + Math.random().toString(36).slice(2);
+const maskedPlacements = new Map();
 
 function setStatus(connected) {
   statusEl.textContent = connected ? '● 已连接来福软件' : '● 未连接来福软件（自动重连中…）';
   statusEl.className = connected ? 'on' : 'off';
 }
 
-// ---------- 选区读取（两条路：DOM API优先，batchPlay后备；数值兼容裸数字/{_value}两种格式） ----------
+
 const uv = (x) => (x && x._value !== undefined) ? x._value : x;
+
+function getOperationPixels(doc, options) {
+
+  if (doc.bitsPerChannel !== photoshop.constants.BitsPerChannelType.SIXTEEN) options.componentSize = 8;
+  return photoshop.imaging.getPixels({ ...options, documentID: doc.id, colorSpace: 'RGB', colorProfile: 'sRGB IEC61966-2.1' });
+}
+
+async function operationBytes(image) {
+  const raw = await image.getData({ chunky: true, fullRange: false });
+  if (raw instanceof Uint8Array) return raw;
+  if (!(raw instanceof Uint16Array)) throw new Error('Photoshop 返回了无法转换的像素位深');
+
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = Math.min(255, Math.round(raw[i] * 255 / 32768));
+  return bytes;
+}
 
 function readSelectionDOM() {
   try {
@@ -34,7 +52,7 @@ async function readSelectionBP() {
       _target: [{ _property: 'selection' }, { _ref: 'document', _enum: 'ordinal', _value: 'targetEnum' }],
     }], {});
     const s = r && r[0] && r[0].selection;
-    if (s && s.left !== undefined) {   // 注意不能用 if(s.top)——top=0是合法值
+    if (s && s.left !== undefined) {
       const sel = { left: uv(s.left), top: uv(s.top), right: uv(s.right), bottom: uv(s.bottom) };
       if ([sel.left, sel.top, sel.right, sel.bottom].every((n) => typeof n === 'number' && !isNaN(n))) return sel;
     }
@@ -46,26 +64,26 @@ async function readSelection() {
   return readSelectionDOM() || (await readSelectionBP());
 }
 
-// ---------- 贴回对位（1010 定案：【逐轴精确配准】，零裁切零位移） ----------
-// 目标：图上任意一点，贴回后必须落在它原本的位置——不是"差不多居中"，是精确配准。
-// 做法：kx = sw/lw、ky = sh/lh 各轴独立，transform 锚 QCSCorner0（左上角不动），
-//   再把图层左上角 move 到选区左上角。两步都是精确值 → 映射成立方图恒等，误差 0px。
-//
-// ⚠两次翻车的完整账（别再走回头路）：
-//   ①旧写法 kx/ky 独立系数、但**从不 move**：placeEvent 是把图层居中放下的，左上角本来就不在选区左上角，
-//     缩放锚在图层自身左上角 → 那个初始偏移被原样留下，图上越靠右下错得越多（用户报"轻度位移"根因之一）。
-//   ②0910 改成 k=max(sw/lw,sh/lh) 等比盖满 + 居中裁剪：不再变形了，但**位移没消失只是换了形状**——
-//     真机实测画布 6336×9504（r=0.66667）、渠道回 1696×2528（r=0.67089）差 0.633%，
-//     k=3.75949 → 宽 6376 对画布 6336，左右各裁 20px：中心不动，但边缘物体整体挪了约 20px。
-//     用户第二次报"还是会出现位移"，就是这 20px。
-//   结论：**裁剪治不了位移，只有逐轴精确配准能**。0.633% 的非等比拉伸人眼不可见，
-//   20px 的边缘位移肉眼可见——宁可 0.63% 的形变，不要 20px 的错位（用户 1010 裁定）。
-async function fitLayerToSel(layer, sel, notes) {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+async function fitLayerToSel(layer, sel, notes, maskBounds) {
   const T = [{ _ref: 'layer', _enum: 'ordinal', _value: 'targetEnum' }];
   const sw = sel.right - sel.left, sh = sel.bottom - sel.top;
   if (!(sw > 0 && sh > 0)) return;
   await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'layer', _id: layer.id }], makeVisible: false }], {});
-  // 读"不含效果"的边界：图层若带投影/描边，bounds 会外扩，拿它配准必然偏
+
   const readB = async (prop) => {
     try {
       const r = await action.batchPlay([{ _obj: 'get', _target: [{ _property: prop }, ...T] }], {});
@@ -78,50 +96,86 @@ async function fitLayerToSel(layer, sel, notes) {
     const d = layer.bounds;
     return { left: d.left, top: d.top, right: d.right, bottom: d.bottom };
   };
-  // 收敛判据：尺寸 = 选区（容差 1px 吸收百分比取整）+ 左上角 = 选区左上角（容差 1px）
+
+
+
+
+
+  const EPS = 0.35;
   const converged = (b) => {
     const lw = b.right - b.left, lh = b.bottom - b.top;
-    if (!(lw > 0 && lh > 0)) return true;
-    return Math.abs(lw - sw) < 1 && Math.abs(lh - sh) < 1
-      && Math.abs(b.left - sel.left) < 1 && Math.abs(b.top - sel.top) < 1;
+    if (!(lw > 0 && lh > 0)) return false;
+    return Math.abs(lw - sw) <= EPS && Math.abs(lh - sh) <= EPS
+      && Math.abs(b.left - sel.left) <= EPS && Math.abs(b.top - sel.top) <= EPS;
   };
   let b = await readB('boundsNoEffects');
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass < 4; pass++) {
     if (converged(b)) break;
     const lw = b.right - b.left, lh = b.bottom - b.top;
     if (!(lw > 0 && lh > 0)) break;
-    // 各轴独立系数（>1=放大，<1=缩小）；QCSCorner0 使左上角在缩放中保持不动，下一步只需平移
+
     const kx = sw / lw, ky = sh / lh;
-    if (Math.abs(kx - 1) > 0.0005 || Math.abs(ky - 1) > 0.0005) {
-      await action.batchPlay([{
+    const needScale = Math.abs(lw - sw) > EPS || Math.abs(lh - sh) > EPS;
+
+    const mx = sel.left - b.left, my = sel.top - b.top;
+    const needMove = Math.abs(mx) > EPS || Math.abs(my) > EPS;
+    const ds = [];
+    if (needScale) {
+      ds.push({
         _obj: 'transform', _target: T,
         freeTransformCenterState: { _enum: 'quadCenterState', _value: 'QCSCorner0' },
         width: { _unit: 'percentUnit', _value: kx * 100 },
         height: { _unit: 'percentUnit', _value: ky * 100 },
         interfaceIconFrameDimmed: { _enum: 'interpolationType', _value: 'bicubicAutomatic' },
-      }], {});
-      b = await readB('boundsNoEffects');
+      });
     }
-    // 配准：把图层左上角精确挪到选区左上角（不是"居中对齐"——居中只在比例相同时才等价于配准）
-    const mx = sel.left - b.left, my = sel.top - b.top;
-    if (Math.abs(mx) > 0.5 || Math.abs(my) > 0.5) {
-      await action.batchPlay([{
+
+
+    if (needMove) {
+      ds.push({
         _obj: 'move', _target: T,
-        to: { _obj: 'offset', horizontal: { _unit: 'pixelsUnit', _value: Math.round(mx) }, vertical: { _unit: 'pixelsUnit', _value: Math.round(my) } },
-      }], {});
-      b = await readB('boundsNoEffects');
+        to: { _obj: 'offset', horizontal: { _unit: 'pixelsUnit', _value: mx }, vertical: { _unit: 'pixelsUnit', _value: my } },
+      });
     }
+    if (!ds.length) break;
+    await action.batchPlay(ds, {});
+    b = await readB('boundsNoEffects');
   }
   if (!converged(b)) {
+
+
+    if (maskBounds && b.right > b.left && b.bottom > b.top &&
+        ['left', 'top', 'right', 'bottom'].every(edge => Math.abs(b[edge] - sel[edge]) <= 1) &&
+        b.left <= maskBounds.left && b.top <= maskBounds.top &&
+        b.right >= maskBounds.left + maskBounds.width && b.bottom >= maskBounds.top + maskBounds.height) return;
     const lw = b.right - b.left, lh = b.bottom - b.top;
     notes.push('对位残差 宽' + Math.round(lw) + '/' + Math.round(sw) + ' 高' + Math.round(lh) + '/' + Math.round(sh)
       + ' 偏移' + Math.round(b.left - sel.left) + ',' + Math.round(b.top - sel.top));
   }
 }
 
-// ---------- 命令执行器：后续所有模块（校色/特效/放大）都注册到这里 ----------
+
 const handlers = {
-  // demo命令：新建图层
+  async inspectRecolorDocument() { return require('./recolor.host').inspect(); },
+  async placeRecolorLayers(params) { return require('./recolor.host').place(params); },
+  async readMaskGroup(params) { return require('./recolor.host').read(params || {}); },
+  async placeSkinMatchLayers(params) { return require('./skinmatch.host').place(params); },
+  async placeProportionLayer(params) { return require('./proportion.host').place(params); },
+  async placeWhiteBgLayer(params) { return require('./whitebg.host').place(params); },
+  async placeShineRemoveLayer(params) { return require('./shineremove.host').place(params); },
+  async placeShadowLayer(params) { return require('./shadow.host').place(params); },
+  async placeToneUnifyLayer(params) { return require('./toneunify.host').place(params); },
+  async placeEdgeCleanLayer(params) { return require('./edgeclean.host').place(params); },
+  async placeProductAlign(params) { return require('./productalign.host').place(params); },
+  async placeWrinkleLayer(params) { return require('./wrinkle.host').place(params); },
+  async placeSkinTextureLayer(params) { return require('./skintexture.host').place(params); },
+  async placeMaterialLayer(params) { return require('./material.host').place(params); },
+  async listLayerBBoxes(params) { return require('./productalign.host').listLayerBBoxes(params); },
+  async placeDefectCleanLayer(params) { return require('./defectclean.host').place(params); },
+  async captureGarmentRetouch() { return require('./garment-retouch.host').capture(readSelection); },
+  async placeGarmentRetouch(params) { return require('./garment-retouch.host').place(params); },
+
+
   async createLayer(params) {
     if (!app.activeDocument) throw new Error('没有打开的文档');
     let layerName = null;
@@ -132,33 +186,36 @@ const handlers = {
     return { layerName };
   },
 
-  // 读取生成上下文：当前文档ID + 选区坐标 + 选区内容截图(base64, img2img输入)
-  // 无选区时只返回文档ID（纯文生图）
-  // 列出PS当前打开的全部文档（批处理用）
+
+
+
   async listDocs() {
     return { docs: app.documents.map((d) => ({ id: d.id, name: d.title || ('文档' + d.id) })) };
   },
 
-  // 只读：整个图层栈（含组内，带深度与父名）。1013 加给"色卡曲线剪贴到哪层"这类排查用
-  // —— 只用 DOM 只读属性，不改任何东西。
+
+
   async listLayerStack() {
     const doc = app.activeDocument;
     if (!doc) return { ok: false, error: '没有打开的文档' };
     const out = [];
-    const walk = (layers, depth, parent) => {
+    const walk = (layers, depth, parent, pvis) => {
       for (const L of layers) {
         let kind = '';
         try { kind = String(L.kind); } catch (e) {}
-        out.push({ id: L.id, name: L.name || '', kind: kind, depth: depth, parent: parent, clipped: !!L.isClippingMask });
-        try { if (L.layers && L.layers.length) walk(L.layers, depth + 1, L.name || ''); } catch (e) {}
+
+        let vis = true;
+        try { vis = !!L.visible; } catch (e) {}
+        out.push({ id: L.id, name: L.name || '', kind: kind, depth: depth, parent: parent, clipped: !!L.isClippingMask, visible: vis && pvis });
+        try { if (L.layers && L.layers.length) walk(L.layers, depth + 1, L.name || '', vis && pvis); } catch (e) {}
       }
     };
-    walk(doc.layers, 0, '');
+    walk(doc.layers, 0, '', true);
     return { ok: true, docId: doc.id, count: out.length, layers: out };
   },
 
-  // 只读：当前选中层在**它自己所在父集合**里的下一层（=剪贴/蒙版目标）。
-  // 色卡结算靠 groupEvent 把曲线剪贴到选中层；打组贴回时图在组里，必须按同一父集合找兄弟。
+
+
   async chartDebugClip() {
     const doc = app.activeDocument;
     if (!doc) return { ok: false, error: '没有打开的文档' };
@@ -180,8 +237,8 @@ const handlers = {
       clipTargetIsImage: !!(next && String(next.kind || '') === 'pixel') };
   },
 
-  // 自动对齐：选中图层(上=返图)与其下一层(下=原图)跑PS官方「自动对齐图层」内容引擎；
-  // 下层锁定=对齐参考基准（PS规则：锁定层不动,其余向它对齐）,只有上层被位移/缩放/透视校正
+
+
   async alignLayers() {
     let msg = '';
     await core.executeAsModal(async () => {
@@ -190,7 +247,7 @@ const handlers = {
       const tops = [];
       for (const l of doc.layers) tops.push(l);
       if (tops.length < 2) throw new Error('至少需要两个图层（上=返图，下=原图）');
-      // 选中层可能在组里（生成贴回默认打组）——一路上溯到它所属的顶层条目
+
       let cur = (doc.activeLayers && doc.activeLayers.length) ? doc.activeLayers[0] : null;
       let upper = null;
       while (cur) {
@@ -208,8 +265,8 @@ const handlers = {
       if (typeof uid !== 'number' || typeof lid !== 'number') {
         throw new Error('图层id读取异常（上=' + upper.name + '/' + uid + ' 下=' + lower.name + '/' + lid + '）');
       }
-      // 锁定走applyLocking真通道——DOM的allLocked赋值在代理对象上静默无效（假成功），
-      // 锁没锁上=对齐自由发挥连下层一起挪（下层是组时表现为"全动了"）
+
+
       const prevLock = !!lower.allLocked;
       const lockLower = (on) => action.batchPlay([
         { _obj: 'select', _target: [{ _ref: 'layer', _id: lid }], makeVisible: false },
@@ -234,7 +291,7 @@ const handlers = {
     return { msg };
   },
 
-  // 读PS界面明暗档位（「跟随PS」主题用）：四档灰度枚举，只读不改
+
   async getUIPrefs() {
     const r = await action.batchPlay([{
       _obj: 'get',
@@ -246,53 +303,39 @@ const handlers = {
     return { brightness: String(lvl || '') };
   },
 
-  async inspectRecolorDocument() { return require('./recolor.host').inspect(); },
-  async placeRecolorLayers(params) { return require('./recolor.host').place(params); },
-  async readMaskGroup(params) { return require('./recolor.host').read(params || {}); },
-  async placeSkinMatchLayers(params) { return require('./skinmatch.host').place(params); },
-  async placeProportionLayer(params) { return require('./proportion.host').place(params); },
-  async placeWhiteBgLayer(params) { return require('./whitebg.host').place(params); },
-  async placeShineRemoveLayer(params) { return require('./shineremove.host').place(params); },
-  async placeShadowLayer(params) { return require('./shadow.host').place(params); },
-  async placeToneUnifyLayer(params) { return require('./toneunify.host').place(params); },
-  async placeEdgeCleanLayer(params) { return require('./edgeclean.host').place(params); },
-  async placeProductAlign(params) { return require('./productalign.host').place(params); },
-  async placeWrinkleLayer(params) { return require('./wrinkle.host').place(params); },
-  async placeSkinTextureLayer(params) { return require('./skintexture.host').place(params); },
-  async placeMaterialLayer(params) { return require('./material.host').place(params); },
-  async listLayerBBoxes(params) { return require('./productalign.host').listLayerBBoxes(params); },
-  async placeDefectCleanLayer(params) { return require('./defectclean.host').place(params); },
-  async captureGarmentRetouch() { return require('./garment-retouch.host').capture(readSelection); },
-  async placeGarmentRetouch(params) { return require('./garment-retouch.host').place(params); },
   async captureInput(params) {
     if (!app.activeDocument && !(params && params.docId)) throw new Error('没有打开的文档');
-    // 用户点生成那一刻看着的文档=采集目标（命令已串行化，此刻没有我们自己的模态在切文档）
+
     let doc = app.activeDocument;
     let sel = null;
     let image = null;
     let note = '';
-    // ⚠必须声明在 executeAsModal 回调外面：v56 把它写在回调里、return 却在外面引用 → 每次 captureInput 都抛
-    //   "fullMode is not defined"，有没有选区都采不到（0912 用户实报"识别不到选区、重启也没用"，v5.18.39~42 全中招）
+
+
     let fullMode = false;
+
+
+    let srgb = false;
+    let profile = '';
     await core.executeAsModal(async () => {
-      // 批处理：先激活指定文档再读它的选区。v54：切换失败改成报错——原来只记 note 继续在当前文档上采集，
-      // 返回的 docId 也是当前文档的 → 两张图的任务都记成同一个文档，回图全贴进一张图（批处理错位根因之一）
+
+
       if (params && params.docId) {
         await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'document', _id: params.docId }] }], {});
         doc = app.activeDocument;
         if (!doc || doc.id !== params.docId) throw new Error('切换到文档 ' + params.docId + ' 失败（当前=' + (doc ? doc.id : '无') + '）');
       } else if (doc && app.activeDocument && app.activeDocument.id !== doc.id) {
-        // 选区/像素都从"当前文档"读，必须与 doc 同一张
+
         await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'document', _id: doc.id }] }], {});
       }
       if (!doc) { note = note || '没有打开的文档'; return; }
       sel = await readSelection();
-      // 全图比例兜底（0911 用户裁定）：没框选区就按**整幅画布的比例**跑（防蠢设计）——
-      // 原来只把选区当全图、比例仍走 Auto（交给渠道自定），横版画布常被网关出成竖版或者反过来，
-      // 贴回端是"非等比拉伸填满全图"，回来就是变形。这里直接带上整幅画布的宽高，软件端按它吸附到受支持比例。
+
+
+
       if (!sel) {
         note = '未检测到选区';
-        // fullMode 回给软件端：这张是"没框选区、按整幅画布跑"的图 → 软件端把比例锁成原图比例（不受卡上比例影响）
+
         if (params && params.fullIfNoSel) {
           sel = { left: 0, top: 0, right: Math.round(doc.width), bottom: Math.round(doc.height) };
           fullMode = true;
@@ -300,13 +343,18 @@ const handlers = {
         }
       }
 
+      if (params?.metadataOnly && sel) {
+        srgb = true;
+        try { profile = String(doc.colorProfileName || ''); } catch {}
+        return;
+      }
       if (sel) {
         const imaging = require('photoshop').imaging;
         const sw = sel.right - sel.left, sh = sel.bottom - sel.top;
-        // 长边压到多少：默认 1568（控制云端生图的请求体积，老插件同思路）。
-        // 0916 用户报"镜头色散清晰度很低"——辉光是**纯本地处理、根本不发网络**，这个上限对它纯属白丢画质
-        //（实测辉光/色散层都是 1568×882，贴回 6000×4000 的 RAW 被拉 3.8 倍）。所以开成可传参：
-        // 调用方给 params.maxEdge（辉光传大值），不给就还是 1568，生图那条链一点不受影响。
+
+
+
+
         const cap = (params && Number(params.maxEdge) > 0) ? Number(params.maxEdge) : 1568;
         const scale = Math.min(1, cap / Math.max(sw, sh));
         const opts = {
@@ -315,17 +363,32 @@ const handlers = {
           applyAlpha: true,
         };
         if (scale < 1) opts.targetSize = { width: Math.round(sw * scale), height: Math.round(sh * scale) };
-        // 16/32位文档必须转8位取像素——JPEG只吃8位（Only 8 bit image data can be encoded as jpeg）；
-        // 个别PS版本不认componentSize选项→去掉重试（校色模块同款兜底）
+
+
         opts.componentSize = 8;
+
+
+
+        try {
+
+          const pr = await action.batchPlay([{ _obj: 'get', _target: [{ _property: 'profile' }, { _ref: 'document', _id: doc.id }] }], {});
+          profile = String((pr && pr[0] && pr[0].profile) || '');
+        } catch (eP) {}
+        opts.colorSpace = 'RGB';
+        opts.colorProfile = 'sRGB IEC61966-2.1';
         try {
           let px;
-          try { px = await imaging.getPixels(opts); }
-          catch (e8) { delete opts.componentSize; px = await imaging.getPixels(opts); }
+          try { px = await imaging.getPixels(opts); srgb = true; }
+          catch (eS) {
+            delete opts.colorProfile; delete opts.colorSpace;
+            note = (note ? note + '；' : '') + '转sRGB失败，按文档原色彩空间截图: ' + (eS.message || eS);
+            try { px = await imaging.getPixels(opts); }
+            catch (e8) { delete opts.componentSize; px = await imaging.getPixels(opts); }
+          }
           const antiMode = (params && params.antiMode) || 0;
           if (antiMode > 0) {
-            // 抗截断三模式：1=纯上下翻转 2=纯色相反转180° 3=色相+翻转；回图时反向还原
-            // 变换失败不丢图：自动降级为原图直发（note记录原因）
+
+
             try {
               const doFlip = (antiMode === 1 || antiMode === 3);
               const doHue = (antiMode === 2 || antiMode === 3);
@@ -337,7 +400,7 @@ const handlers = {
                 for (let i = 0; i < w * h; i++) {
                   const o = i * comp;
                   const r = buf[o], g = buf[o + 1], b = buf[o + 2];
-                  buf[o]     = cl(-0.574 * r + 1.430 * g + 0.144 * b);   // hueRotate(180)标准色彩矩阵
+                  buf[o]     = cl(-0.574 * r + 1.430 * g + 0.144 * b);
                   buf[o + 1] = cl(0.426 * r + 0.430 * g + 0.144 * b);
                   buf[o + 2] = cl(0.426 * r + 1.430 * g - 0.856 * b);
                 }
@@ -371,10 +434,14 @@ const handlers = {
         }
       }
     }, { commandName: '来福：读取选区' });
-    return { docId: doc ? doc.id : null, selection: sel, fullMode, image, mime: 'image/jpeg', note };
+    const bits = doc?.bitsPerChannel;
+    let historyId;
+    try { historyId = doc.activeHistoryState.id; } catch {}
+    return { docId: doc ? doc.id : null, selection: sel, fullMode, image, mime: 'image/jpeg', note, srgb, profile, historyId,
+      depth: bits === photoshop.constants.BitsPerChannelType.SIXTEEN ? 16 : bits === photoshop.constants.BitsPerChannelType.THIRTYTWO ? 32 : 8 };
   },
 
-  // 复原选区：在原文档里重建当初生成时的矩形选区
+
   async restoreSelection(params) {
     await core.executeAsModal(async () => {
       if (params.docId) {
@@ -401,20 +468,220 @@ const handlers = {
     return {};
   },
 
-  // 批量回图（魔改版逻辑移植）：整批依次贴入原文档原选区（间隔60ms）。
-  // params.group=true（自动回传整批）→ 打进"来福 生成组"（标红/移顶/组上白蒙版/展开）；
-  // 不带group（进度卡手动单张贴回）→ 免打组，每张图层独立+各自白蒙版（用户裁定）
+
+
+
+  async captureMaskedInput(params) {
+    const { imaging } = photoshop;
+    const storage = require('uxp').storage;
+    const requestedDoc = app.activeDocument?.id;
+    let result;
+    await core.executeAsModal(async () => {
+      const doc = app.activeDocument;
+      if (doc?.id !== requestedDoc) throw new Error('读取选区前 Photoshop 已切换文档，请在目标文档重试');
+      const sel = doc && await readSelection();
+      if (!sel) throw new Error('请先在 Photoshop 圈选修改区域');
+      const docW = Math.round(doc.width), docH = Math.round(doc.height);
+      const rect = {
+        left: Math.max(0, Math.floor(sel.left)), top: Math.max(0, Math.floor(sel.top)),
+        right: Math.min(docW, Math.ceil(sel.right)), bottom: Math.min(docH, Math.ceil(sel.bottom)),
+      };
+      if (rect.right <= rect.left || rect.bottom <= rect.top) throw new Error('选区在画布外');
+      const margin = Math.max(32, Math.min(256, Math.round(Math.max(rect.right - rect.left, rect.bottom - rect.top) * 0.16)));
+      const crop = {
+        left: Math.max(0, rect.left - margin), top: Math.max(0, rect.top - margin),
+        right: Math.min(docW, rect.right + margin), bottom: Math.min(docH, rect.bottom + margin),
+      };
+      const cw = crop.right - crop.left, ch = crop.bottom - crop.top;
+      const scale = Math.min(1, 2048 / Math.max(cw, ch));
+      const width = Math.max(1, Math.round(cw * scale)), height = Math.max(1, Math.round(ch * scale));
+
+      const mask = await imaging.getSelection({ documentID: doc.id, sourceBounds: rect });
+      let maskBounds;
+      try {
+        const { imageData } = mask;
+        const raw = await operationBytes(imageData);
+        if (imageData.components !== 1 || !raw.some((v) => v > 0)) throw new Error('读取选区灰度失败');
+        const b = mask.sourceBounds || rect;
+        maskBounds = { left: b.left, top: b.top, width: imageData.width, height: imageData.height };
+        const entry = await storage.localFileSystem.getEntryWithUrl('file:' + params.maskPath.replace(/\\/g, '/'));
+        await entry.write(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), { format: storage.formats.binary });
+      } finally { mask.imageData.dispose(); }
+
+      const pixels = await getOperationPixels(doc, { sourceBounds: crop, targetSize: { width, height }, applyAlpha: true });
+      const data = pixels.imageData;
+      let image;
+      try {
+        if (data.width === width && data.height === height && data.componentSize === 8) {
+          image = await imaging.encodeImageData({ imageData: data, base64: true });
+        } else {
+          if (data.components !== 3) throw new Error('当前底图无法转换为不透明 RGB');
+          const rgb = new Uint8Array(width * height * 3).fill(255);
+          const input = await operationBytes(data);
+          const step = 2 ** (pixels.level || 0);
+          const b = pixels.sourceBounds || { left: crop.left / step, top: crop.top / step };
+          const dx = Math.round((b.left * step - crop.left) * width / cw);
+          const dy = Math.round((b.top * step - crop.top) * height / ch);
+          for (let y = Math.max(0, -dy); y < Math.min(data.height, height - dy); y++) {
+            const start = Math.max(0, -dx), end = Math.min(data.width, width - dx);
+            if (end > start) rgb.set(input.subarray((y * data.width + start) * 3, (y * data.width + end) * 3), ((y + dy) * width + dx + start) * 3);
+          }
+          const padded = await imaging.createImageDataFromBuffer(rgb, { width, height, colorSpace: 'RGB', colorProfile: 'sRGB IEC61966-2.1', components: 3, chunky: true });
+          try { image = await imaging.encodeImageData({ imageData: padded, base64: true }); }
+          finally { padded.dispose(); }
+        }
+      } finally { data.dispose(); }
+      result = { docId: doc.id, docName: doc.name, docW, docH, session: maskSession, crop, maskBounds, width, height, image };
+    }, { commandName: '来福：读取蒙版选区' });
+    return result;
+  },
+
+  async captureOperationImage(params) {
+    const { imaging } = photoshop, storage = require('uxp').storage;
+    const requested = app.activeDocument?.id;
+    let result;
+    await core.executeAsModal(async () => {
+      const doc = app.activeDocument;
+      if (!doc || doc.id !== requested || (params.docId && doc.id !== params.docId)) throw new Error('Photoshop 原取图文档已切换或关闭');
+      const docW = Math.round(doc.width), docH = Math.round(doc.height);
+      if (params.historyId != null && doc.activeHistoryState.id !== params.historyId) throw new Error('抓取期间文档已修改，已停止本批以避免拼接错误');
+      const layer = params.source === 'layer' ? doc.activeLayers[0] : null;
+      if (params.source === 'layer' && !layer) throw new Error('请先选中一个 Photoshop 图层');
+      if (layer && /group/i.test(String(layer.kind || ''))) throw new Error('请选择组内图层，或改用可见画面');
+      const area = layer ? (layer.boundsNoEffects || layer.bounds) : params.selection || { left: 0, top: 0, right: docW, bottom: docH };
+      const crop = { left: Math.max(0, Math.floor(area.left)), top: Math.max(0, Math.floor(area.top)),
+        right: Math.min(docW, Math.ceil(area.right)), bottom: Math.min(docH, Math.ceil(area.bottom)) };
+      const cw = crop.right - crop.left, ch = crop.bottom - crop.top;
+      if (cw < 1 || ch < 1) throw new Error('来源在画布中没有像素');
+      if (!params.maxEdge && (Math.max(cw, ch) > 16384 || cw * ch > 8192 ** 2)) throw new Error('源图超过超分接口的尺寸上限，请选择较小图层');
+      const scale = params.maxEdge ? Math.min(1, params.maxEdge / Math.max(cw, ch)) : 1;
+      const width = Math.max(1, Math.round(cw * scale)), height = Math.max(1, Math.round(ch * scale));
+      const px = await getOperationPixels(doc, { ...(layer ? { layerID: layer.id } : {}), sourceBounds: crop,
+        ...(scale < 1 ? { targetSize: { width, height } } : {}), applyAlpha: false });
+      const image = px.imageData;
+      try {
+        if (image.components !== 3 && image.components !== 4) throw new Error('无法读取来源的 RGB 像素');
+        const buffer = params.nativeDepth ? await image.getData({chunky:true,fullRange:true}) : await operationBytes(image);
+        if (!(buffer instanceof Uint8Array || buffer instanceof Uint16Array)) throw new Error('原图位深不支持无损读取');
+        const file = await storage.localFileSystem.getEntryWithUrl('file:' + params.rawPath.replace(/\\/g, '/'));
+        const payload = buffer.byteOffset === 0 && buffer.byteLength === buffer.buffer.byteLength
+          ? buffer.buffer : buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+        await file.write(payload, { format: storage.formats.binary });
+        const step = 2 ** (px.level || 0);
+        const bounds = px.sourceBounds || { left: crop.left / step, top: crop.top / step };
+        result = { docId: doc.id, docName: doc.name, docW, docH, session: maskSession, crop, width, height, components: image.components, depth: buffer.BYTES_PER_ELEMENT * 8,
+          srcWidth: image.width, srcHeight: image.height,
+          x: Math.round((bounds.left * step - crop.left) * width / cw), y: Math.round((bounds.top * step - crop.top) * height / ch),
+          sourceLabel: layer ? layer.name : '可见画面' };
+      } finally { image.dispose(); }
+    }, { commandName: '来福：读取源图' });
+    return result;
+  },
+
+  async placeMaskedGeneration(params) {
+    return handlers.placeOperationImages({ ...params, items: [{ path: params.path, bounds: params.crop, name: '来福 蒙版跑图' }] });
+  },
+
+  async placeOperationImages(params) {
+    const { imaging } = photoshop;
+    const storage = require('uxp').storage, lfs = storage.localFileSystem;
+    if (params.session !== maskSession) throw new Error('Photoshop 会话已经变化，图保留在进度卡');
+    const selectDoc = async (id) => {
+      if (app.activeDocument?.id !== id) await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'document', _id: id }] }], {});
+      if (app.activeDocument?.id !== id) throw new Error('切换到原文档失败');
+    };
+    let result;
+    await core.executeAsModal(async (ec) => {
+      if (maskedPlacements.has(params.placementId)) { result = maskedPlacements.get(params.placementId); return; }
+      const doc = app.documents.find((d) => d.id === params.docId);
+      if (!doc) throw new Error('原文档已关闭，图保留在进度卡');
+      if (Math.round(doc.width) !== params.docW || Math.round(doc.height) !== params.docH) throw new Error('原文档画布尺寸已经变化，图保留在进度卡');
+      const open = (file) => lfs.getEntryWithUrl('file:' + String(file).replace(/\\/g, '/'));
+      const b = params.maskBounds;
+      let gray;
+      if (params.maskPath) {
+        const maskEntry = await open(params.maskPath);
+        gray = new Uint8Array(await maskEntry.read({ format: storage.formats.binary }));
+        if (!b || gray.length !== b.width * b.height) throw new Error('原选区蒙版文件尺寸不正确');
+      }
+      if (!Array.isArray(params.items) || !params.items.length) throw new Error('没有可贴回的图层');
+      const current = app.activeDocument?.id;
+      let history = null, committed = false;
+      try {
+        await selectDoc(doc.id);
+        history = await ec.hostControl.suspendHistory({ documentID: doc.id, name: params.groupName || params.items[0].name });
+        const ids = [];
+        for (const item of params.items) {
+          const image = await open(item.path);
+          const front = doc.layers[0];
+          if (front) await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'layer', _id: front.id }], makeVisible: false }], {});
+          const previous = doc.activeLayers[0]?.id;
+          const placed = await action.batchPlay([{
+            _obj: 'placeEvent', null: { _path: lfs.createSessionToken(image), _kind: 'local' },
+            freeTransformCenterState: { _enum: 'quadCenterState', _value: 'QCSAverage' },
+            _options: { dialogOptions: 'dontDisplay' },
+          }], {});
+          const layer = doc.activeLayers[0];
+          if (placed?.some((x) => x?._obj === 'error') || !layer || layer.id === previous) throw new Error('未能新建结果图层');
+          if (front && doc.layers[0]?.id !== layer.id) await layer.move(front, photoshop.constants.ElementPlacement.PLACEBEFORE);
+          if (item.bounds) {
+            const notes = [];
+            await fitLayerToSel(layer, item.bounds, notes, gray ? b : null);
+            if (notes.length) throw new Error(notes.join('；'));
+          } else layer.visible = false;
+          layer.name = item.name;
+          if (gray) {
+            const made = await action.batchPlay([{ _obj: 'make', new: { _class: 'channel' },
+              at: { _ref: 'channel', _enum: 'channel', _value: 'mask' },
+              using: { _enum: 'userMaskEnabled', _value: 'hideAll' } }], {});
+            if (made?.some((x) => x?._obj === 'error')) throw new Error('创建黑色图层蒙版失败');
+            const mask = await imaging.createImageDataFromBuffer(gray, { width: b.width, height: b.height, components: 1, chunky: true, colorSpace: 'Grayscale', colorProfile: 'Gray Gamma 2.2' });
+            try { await imaging.putLayerMask({ documentID: doc.id, layerID: layer.id, kind: 'user', imageData: mask, replace: false, targetBounds: { left: b.left, top: b.top } }); }
+            finally { mask.dispose(); }
+          }
+          ids.push(layer.id);
+        }
+        if (params.groupName) {
+          const grouped = await action.batchPlay([
+            { _obj: 'select', _target: ids.map((id) => ({ _ref: 'layer', _id: id })), selectionModifier: { _enum: 'selectionModifierType', _value: 'replaceSelection' }, makeVisible: false },
+            { _obj: 'make', _target: [{ _ref: 'layerSection' }], from: { _ref: 'layer', _enum: 'ordinal', _value: 'targetEnum' },
+              using: { _obj: 'layerSection', name: params.groupName }, name: params.groupName },
+          ], {});
+          if (grouped?.some((x) => x?._obj === 'error')) throw new Error('拆分结果打组失败');
+        }
+        await ec.hostControl.resumeHistory(history, true);
+        committed = true;
+        result = { placed: ids.length, layerIds: ids, docId: doc.id };
+        maskedPlacements.set(params.placementId, result);
+        if (maskedPlacements.size > 200) maskedPlacements.delete(maskedPlacements.keys().next().value);
+      } finally {
+        try { if (!committed && history != null) await ec.hostControl.resumeHistory(history, false); }
+        finally { if (current && current !== doc.id && app.documents.some((d) => d.id === current)) await selectDoc(current).catch(() => {}); }
+      }
+    }, { commandName: '来福：图层结果贴回' });
+    return result;
+  },
+
   async placeBatch(params) {
     const notes = [];
     const lfs = require('uxp').storage.localFileSystem;
     const layerIds = [];
-    // 用户此刻正看着的文档：贴完切回去（v54）。原来贴完就停在目标文档——用户在 B 图上框选时 A 图跑完把 PS 切到 A，
-    // 用户没察觉继续点生成 = 采到 A 的选区/像素，"A 的图跑到 B、B 的跑到 A"就是这么串的
+
+    const perPath = [];
+    let placedDoc = null;
+
+
     const origId = app.activeDocument ? app.activeDocument.id : null;
-    await core.executeAsModal(async () => {
-      // 切到目标文档（发起时记录的docId）。⚠找不到（用户已把原图关了/换了文档）时原来悄悄落到"当前文档"——
-      // 图就贴进另一张图的同坐标处=用户看到的"没放在原先框选的地方"（0909）。自动回传（group）改成明确报错、任务留在进度卡；
-      // 进度卡手动点图（不带group）=用户明知故贴，允许落当前文档但 note 说明
+
+    const tm = { place: 0, fit: 0, so: 0, mask: 0, group: 0 };
+    const tAll = Date.now();
+    const fast = !!params.fast && !(params.antiMode > 0);
+
+    const soOff = params.so === false;
+    await core.executeAsModal(async (executionContext) => {
+
+
+
       if (params.docId) {
         const targetDoc = app.documents.find((d) => d.id === params.docId);
         if (targetDoc) {
@@ -427,23 +694,35 @@ const handlers = {
         }
       }
       if (!app.activeDocument) throw new Error('没有打开的文档');
+      placedDoc = app.activeDocument.id;
+
+
+      let suspensionID = null;
+      try {
+        if (executionContext && executionContext.hostControl && executionContext.hostControl.suspendHistory) {
+          suspensionID = await executionContext.hostControl.suspendHistory({ documentID: app.activeDocument.id, name: '来福 回图 ' + ((params.paths || []).length) + ' 张' });
+        }
+      } catch (eH) { notes.push('历史合并失败(不影响贴回): ' + (eH.message || eH)); }
+      try {
 
       let sel = params.selection || null;
       if (!sel) sel = await readSelection();
 
       for (const p of (params.paths || [])) {
+        const nBefore = layerIds.length;
         try {
           const entry = await lfs.getEntryWithUrl('file:' + p.replace(/\\/g, '/'));
           const token = lfs.createSessionToken(entry);
-          // 退出编组上下文再置入
+
           try {
             await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'layer', _enum: 'ordinal', _value: 'front' }], makeVisible: false }], {});
           } catch (e) {}
-          // 老插件同款守卫：记下置入前的活动图层id——placeEvent 在部分PS版本会静默失败且不新建图层，
-          // 不校验的话后面的缩放/位移会直接打在用户原图层上（毁伤性拉伸）
+
+
           let prevId = null;
           try { prevId = app.activeDocument.activeLayers[0].id; } catch (e) {}
           let placeErr = '';
+          const tP = Date.now();
           try {
             await action.batchPlay([{
               _obj: 'placeEvent',
@@ -455,7 +734,7 @@ const handlers = {
           } catch (ePlace) { placeErr = ePlace.message || String(ePlace); }
           let layer = app.activeDocument.activeLayers[0];
           if (!layer || layer.id === prevId) {
-            // 降级（老插件同款）：临时打开该文件→把图层复制进目标文档→关临时文档→切回目标文档
+
             const targetId = app.activeDocument.id;
             const tmpDoc = await app.open(entry);
             await action.batchPlay([{ _obj: 'duplicate', _target: [{ _ref: 'layer', _enum: 'ordinal', _value: 'targetEnum' }], to: { _ref: 'document', _id: targetId } }], {});
@@ -466,13 +745,15 @@ const handlers = {
             if (!layer || layer.id === prevId) throw new Error('置入失败：placeEvent 与临时文档法均未新建图层（' + (placeErr || '无返回信息') + '）');
             notes.push('placeEvent未新建图层(' + (placeErr || '静默') + ')，已走临时文档复制法');
           }
+          tm.place += Date.now() - tP;
           if (sel && layer) {
+            const tF = Date.now();
             try { await fitLayerToSel(layer, sel, notes); }
             catch (eFit) {
-              // 描述符路径被拒（个别版本不认 transform 字段）→ 退回两步 DOM 法。
-              // 1010：同样改【逐轴精确配准】（与主路径同口径）。
-              //   DOM 的 scale 锚点不由我们控制，所以缩放后**重读 bounds 再按左上角平移**——
-              //   不依赖锚点在哪，配准结果一样精确。
+
+
+
+
               notes.push('transform对位失败，退回两步法: ' + (eFit.message || eFit));
               try {
                 const b = layer.bounds;
@@ -486,15 +767,38 @@ const handlers = {
                 }
               } catch (e2) { notes.push('两步法也失败: ' + (e2.message || e2)); }
             }
+            tm.fit += Date.now() - tF;
           }
-          if (layer) {
-            // 贴回图层一律转成「内嵌式智能对象」（=右键「转换为智能对象」那个操作）。
-            // ⚠0916 用户实报：双击贴回的图打开的是 Camera Raw 滤镜而不是新窗口。根因=placeEvent 置入的是
-            //   **文件外链式**智能对象（内容指向硬盘那个 jpg），PS 对 JPEG 的默认处理交给 Camera Raw 时双击就进 ACR。
-            //   原来这段转换被关在 `params.antiMode > 0` 分支里，抗截断默认关着 → 正常贴回从来不转换 → 病根回来。
-            //   现在栅格化+newPlacedLayer **无条件执行**：内容以 PSB 内嵌进文档，双击永远开新窗口，与 ACR 无关。
-            // 抗截断还原（1=翻转 2=色相 3=色相+翻转）仍只在 antiMode>0 时做变换；0905修的两条不变：
-            //   层id直选防targetEnum漂移；转智能对象无论前面成败都执行+重试一次（漏转=栅格层双击打不开，实测冤案）
+          if (layer && soOff) {
+            const tS = Date.now();
+            try {
+              await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'layer', _id: layer.id }], makeVisible: false }], {});
+              await action.batchPlay([{ _obj: 'rasterizeLayer', _target: [{ _ref: 'layer', _enum: 'ordinal', _value: 'targetEnum' }] }], {});
+              if (params.antiMode === 1 || params.antiMode === 3) {
+                await action.batchPlay([{ _obj: 'flip', _target: [{ _ref: 'layer', _enum: 'ordinal', _value: 'targetEnum' }], axis: { _enum: 'orientation', _value: 'vertical' } }], {});
+              }
+              if (params.antiMode === 2 || params.antiMode === 3) {
+                await action.batchPlay([{ _obj: 'hueSaturation', adjustment: [{ _obj: 'hueSatAdjustmentV2', hue: 180, saturation: 0, lightness: 0 }], colorize: false }], {});
+              }
+            } catch (e) { notes.push('栅格化' + (params.antiMode > 0 ? '/抗截断还原' : '') + '失败: ' + (e.message || e)); }
+            const al0 = app.activeDocument.activeLayers[0];
+            layerIds.push(al0 ? al0.id : layer.id);
+            tm.so += Date.now() - tS;
+          } else if (layer && fast) {
+
+
+
+
+            layerIds.push(layer.id);
+          } else if (layer) {
+            const tS = Date.now();
+
+
+
+
+
+
+
             const lid = layer.id;
             const selById = async () => {
               await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'layer', _id: lid }], makeVisible: false }], {});
@@ -522,15 +826,18 @@ const handlers = {
             }
             const al = app.activeDocument.activeLayers[0];
             layerIds.push(al ? al.id : layer.id);
+            tm.so += Date.now() - tS;
           }
         } catch (e) {
           notes.push('贴图失败: ' + (e.message || e));
         }
+        perPath.push(layerIds.length > nBefore ? layerIds[layerIds.length - 1] : null);
         await new Promise((r) => setTimeout(r, 60));
       }
 
-      // 每张置入图层各自加白蒙版（0908用户裁定：自动回传打组也要每图一蒙版，不是只给组一个）
-      // 先逐层加，再打组；打完组在组上也加一张（0908第16轮用户裁定：图层与文件夹两级都要白蒙版）
+
+
+      const tM = Date.now();
       for (const id of layerIds) {
         try {
           await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'layer', _id: id }], makeVisible: false }], {});
@@ -539,17 +846,19 @@ const handlers = {
           notes.push('加蒙版失败: ' + (e.message || e));
         }
       }
+      tm.mask = Date.now() - tM;
+      const tG = Date.now();
       if (layerIds.length && params.group) {
-        // 自动回传整批：打组（老插件createGroupAndMask移植：组名用顶层name参数，坑12）
+
         try {
           const targets = layerIds.map((id) => ({ _ref: 'layer', _id: id }));
           await action.batchPlay([{ _obj: 'select', _target: targets, selectionModifier: { _enum: 'selectionModifierType', _value: 'replaceSelection' }, makeVisible: false }], {});
-          // 组名：顶层 name 在 PS27/UXP 下不生效（0908 真机读回"组 1"），using.layerSection.name 生效；两种都带兼容老版本
+
           await action.batchPlay([{ _obj: 'make', _target: [{ _ref: 'layerSection' }], from: { _ref: 'layer', _enum: 'ordinal', _value: 'targetEnum' }, using: { _obj: 'layerSection', name: '来福 生成组' }, name: '来福 生成组' }], {});
           await action.batchPlay([{ _obj: 'set', _target: [{ _ref: 'layer', _enum: 'ordinal', _value: 'targetEnum' }], to: { _obj: 'layer', color: { _enum: 'color', _value: 'red' } } }], {});
           await action.batchPlay([{ _obj: 'move', _target: [{ _ref: 'layer', _enum: 'ordinal', _value: 'targetEnum' }], to: { _ref: 'layer', _enum: 'ordinal', _value: 'front' } }], {});
           await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'layer', _enum: 'ordinal', _value: 'targetEnum' }], makeVisible: false }], {});
-          // 组上白蒙版（第16轮）：与组内每层的蒙版并存
+
           try {
             await action.batchPlay([{ _obj: 'make', new: { _class: 'channel' }, at: { _ref: 'channel', _enum: 'channel', _value: 'mask' }, using: { _enum: 'userMaskEnabled', _value: 'revealAll' } }], {});
           } catch (eGm) { notes.push('组蒙版失败: ' + (eGm.message || eGm)); }
@@ -558,80 +867,498 @@ const handlers = {
           notes.push('打组失败: ' + (e.message || e));
         }
       }
-      // 自动回传（group）贴完切回用户发起时正看着的文档（v54）；进度卡手动点图=用户想看结果，停在目标文档；原文档已关则不切
+      tm.group = Date.now() - tG;
+      } finally {
+
+        if (suspensionID != null) {
+          try { await executionContext.hostControl.resumeHistory(suspensionID); } catch (eR) { notes.push('历史恢复失败: ' + (eR.message || eR)); }
+        }
+      }
+
       if (params.group && origId && params.docId && origId !== params.docId && app.documents.find((d) => d.id === origId)) {
         try { await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'document', _id: origId }] }], {}); }
         catch (e) { notes.push('切回原文档失败: ' + (e.message || e)); }
       }
     }, { commandName: '来福：批量回图' });
-    return { placed: layerIds.length, note: notes.join(' | ') };
+    notes.push('计时' + (soOff ? '(像素层)' : fast ? '(快速)' : '(原样)') + ' 置入' + tm.place + ' 对位' + tm.fit + (fast && !soOff ? '' : (soOff ? ' 栅格化' : ' 转智能对象') + tm.so) + ' 蒙版' + tm.mask + ' 打组' + tm.group + ' 共' + (Date.now() - tAll) + 'ms');
+    return { placed: layerIds.length, layerIds: perPath, docId: placedDoc, note: notes.join(' | ') };
   },
 
-  // 单张置入=单元素批量（点进度卡的图重贴时用，同样是 图片+蒙版 免打组）
+
   async placeImage(params) {
-    return handlers.placeBatch({ paths: [params.path], docId: params.docId, selection: params.selection, antiMode: params.antiMode || 0 });
+    return handlers.placeBatch({ paths: [params.path], docId: params.docId, selection: params.selection, antiMode: params.antiMode || 0, fast: !!params.fast, so: params.so });
   },
 
-  // 导入选框工具预设（老插件同款机制，跨PS版本稳定）：插件内 presets/marquee.tpl 里预存
-  // "来福预设_<比例>"16个固定比例工具预设，set toolPreset append:true 追加进PS（不覆盖用户已有）。
-  // ⚠桌面版此前从未移植这一步（只有"选用手录预设"），所以用户全走描述符直设=各版PS表现不一(1:0.001)。
-  // 幂等：重复导入只是同名预设再追加一份，PS按名select取第一份，无害；软件端每次连桥接只调一次。
-  async importMarqueePresets() {
+
+
+
+  async placeLayers(params) {
+    const notes = [];
     const lfs = require('uxp').storage.localFileSystem;
-    let tplFile = null;
-    try {
-      const pluginFolder = await lfs.getPluginFolder();
-      const dir = await pluginFolder.getEntry('presets');
-      tplFile = await dir.getEntry('marquee.tpl');
-    } catch (e) { return { ok: false, error: '插件内未找到 presets/marquee.tpl: ' + (e.message || e) }; }
-    const token = await lfs.createSessionToken(tplFile);
-    let result = null;
-    await core.executeAsModal(async () => {
-      result = await action.batchPlay([{
-        _obj: 'set',
-        _target: [
-          { _property: 'toolPreset', _ref: 'property' },
-          { _enum: 'ordinal', _ref: 'application', _value: 'targetEnum' },
-        ],
-        append: true,
-        to: { _kind: 'local', _path: token },
-      }], { synchronousExecution: true });
-    }, { commandName: '来福：导入选框工具预设' });
-    const err = Array.isArray(result) && result.find((x) => x && x._obj === 'error');
-    if (err) return { ok: false, error: err.message || '导入失败' };
-    return { ok: true, imported: true };
+    const ids = [];
+    let placedDoc = null;
+    await core.executeAsModal(async (executionContext) => {
+      if (params.docId) {
+        if (!app.documents.find((d) => d.id === params.docId)) throw new Error('要拆的那张图所在的文档已关闭');
+        await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'document', _id: params.docId }] }], {});
+        if (!app.activeDocument || app.activeDocument.id !== params.docId) throw new Error('切换到文档 ' + params.docId + ' 失败');
+      }
+      if (!app.activeDocument) throw new Error('没有打开的文档');
+      placedDoc = app.activeDocument.id;
+      let suspensionID = null;
+      try {
+        if (executionContext && executionContext.hostControl && executionContext.hostControl.suspendHistory) {
+          suspensionID = await executionContext.hostControl.suspendHistory({ documentID: placedDoc, name: '来福 拆分图层 ' + ((params.layers || []).length) + ' 件' });
+        }
+      } catch (eH) { notes.push('历史合并失败(不影响放置): ' + (eH.message || eH)); }
+      try {
+        for (const L of (params.layers || [])) {
+          try {
+            const entry = await lfs.getEntryWithUrl('file:' + String(L.path).replace(/\\/g, '/'));
+            const token = lfs.createSessionToken(entry);
+            try { await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'layer', _enum: 'ordinal', _value: 'front' }], makeVisible: false }], {}); } catch (e) {}
+            let prevId = null;
+            try { prevId = app.activeDocument.activeLayers[0].id; } catch (e) {}
+            let placeErr = '';
+            try {
+              await action.batchPlay([{
+                _obj: 'placeEvent',
+                null: { _path: token, _kind: 'local' },
+                freeTransformCenterState: { _enum: 'quadCenterState', _value: 'QCSAverage' },
+                offset: { _obj: 'offset', horizontal: { _unit: 'pixelsUnit', _value: 0 }, vertical: { _unit: 'pixelsUnit', _value: 0 } },
+                _options: { dialogOptions: 'dontDisplay' },
+              }], {});
+            } catch (ePlace) { placeErr = ePlace.message || String(ePlace); }
+            let layer = app.activeDocument.activeLayers[0];
+            if (!layer || layer.id === prevId) {
+
+              const targetId = app.activeDocument.id;
+              const tmpDoc = await app.open(entry);
+              await action.batchPlay([{ _obj: 'duplicate', _target: [{ _ref: 'layer', _enum: 'ordinal', _value: 'targetEnum' }], to: { _ref: 'document', _id: targetId } }], {});
+              await tmpDoc.closeWithoutSaving();
+              await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'document', _id: targetId }] }], {});
+              await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'layer', _enum: 'ordinal', _value: 'front' }], makeVisible: false }], {});
+              layer = app.activeDocument.activeLayers[0];
+              if (!layer || layer.id === prevId) throw new Error('置入失败（' + (placeErr || '无返回信息') + '）');
+            }
+            const rect = { left: Number(L.left), top: Number(L.top), right: Number(L.left) + Number(L.w), bottom: Number(L.top) + Number(L.h) };
+            if (L.w > 0 && L.h > 0) await fitLayerToSel(layer, rect, notes);
+            try { await action.batchPlay([{ _obj: 'rasterizeLayer', _target: [{ _ref: 'layer', _id: layer.id }] }], {}); } catch (eR) { notes.push('栅格化失败: ' + (eR.message || eR)); }
+            await action.batchPlay([{ _obj: 'set', _target: [{ _ref: 'layer', _id: layer.id }], to: { _obj: 'layer', name: String(L.name || '道具') } }], {});
+            ids.push(layer.id);
+          } catch (eL) { notes.push('「' + (L.name || '?') + '」放置失败: ' + (eL.message || eL)); }
+        }
+        if (ids.length) {
+          try {
+            const gname = String(params.groupName || '来福 拆分组');
+            await action.batchPlay([{ _obj: 'select', _target: ids.map((id) => ({ _ref: 'layer', _id: id })), selectionModifier: { _enum: 'selectionModifierType', _value: 'replaceSelection' }, makeVisible: false }], {});
+            await action.batchPlay([{ _obj: 'make', _target: [{ _ref: 'layerSection' }], from: { _ref: 'layer', _enum: 'ordinal', _value: 'targetEnum' }, using: { _obj: 'layerSection', name: gname }, name: gname }], {});
+            await action.batchPlay([{ _obj: 'set', _target: [{ _ref: 'layer', _enum: 'ordinal', _value: 'targetEnum' }], to: { _obj: 'layer', color: { _enum: 'color', _value: 'orange' } } }], {});
+            try { await action.batchPlay([{ _obj: 'move', _target: [{ _ref: 'layer', _enum: 'ordinal', _value: 'targetEnum' }], to: { _ref: 'layer', _enum: 'ordinal', _value: 'front' } }], {}); } catch (eF) {}
+            await action.batchPlay([{ _obj: 'set', _target: [{ _ref: 'layer', _enum: 'ordinal', _value: 'targetEnum' }], to: { _obj: 'layer', layerSectionExpanded: true } }], {});
+          } catch (eG) { notes.push('打组失败: ' + (eG.message || eG)); }
+          if (params.hideLayerId != null) {
+            try { await action.batchPlay([{ _obj: 'hide', null: [{ _ref: 'layer', _id: params.hideLayerId }] }], {}); } catch (eHd) { notes.push('隐藏原结果层失败: ' + (eHd.message || eHd)); }
+          }
+        }
+      } finally {
+        if (suspensionID != null) {
+          try { await executionContext.hostControl.resumeHistory(suspensionID); } catch (eR) { notes.push('历史恢复失败: ' + (eR.message || eR)); }
+        }
+      }
+    }, { commandName: '来福：拆分图层' });
+    return { placed: ids.length, layerIds: ids, docId: placedDoc, note: notes.join(' | ') };
   },
 
-  // 比例联动PS矩形选框工具：
-  // 1) 激活选框工具 → 2) 按名选工具预设（先"来福预设_<比例>"=tpl自带，再"来福选框_<比例>"=用户手录）
-  // 3) 都没有才走描述符直设（自发现键名→set→读回验证；无单位比例值优先）→ 4) 保底直接画该比例选区
-  // 每步结果进diag随结果返回（软件端落glass日志），失败也不抛错不阻塞生成
+
+
+
+  async layerPixels(params) {
+    const imaging = require('photoshop').imaging;
+    const storage = require('uxp').storage, lfs = storage.localFileSystem;
+    let out = null;
+    await core.executeAsModal(async () => {
+      const doc = app.activeDocument;
+      if (!doc) throw new Error('没有打开的文档');
+      const layer = doc.activeLayers && doc.activeLayers[0];
+      if (!layer) throw new Error('PS 里没有选中图层');
+      let kind = '';
+      try { kind = String(layer.kind); } catch (e) {}
+      if (/group/i.test(kind)) throw new Error('选中的是图层组，请选组里的某一层');
+      let b = null;
+      try {
+        const bb = layer.boundsNoEffects || layer.bounds;
+        b = { left: Math.max(0, Math.round(bb.left)), top: Math.max(0, Math.round(bb.top)),
+          right: Math.min(Math.round(doc.width), Math.round(bb.right)), bottom: Math.min(Math.round(doc.height), Math.round(bb.bottom)) };
+      } catch (e) {}
+      if (!b || b.right <= b.left || b.bottom <= b.top) throw new Error('选中的图层是空的（或整层在画布外）');
+      const sw = b.right - b.left, sh = b.bottom - b.top;
+      const cap = Number(params && params.maxEdge) > 0 ? Number(params.maxEdge) : 2048;
+      const scale = Math.min(1, cap / Math.max(sw, sh));
+      const opts = { documentID: doc.id, layerID: layer.id, sourceBounds: b, componentSize: 8, colorSpace: 'RGB', colorProfile: 'sRGB IEC61966-2.1' };
+      if (scale < 1) opts.targetSize = { width: Math.max(1, Math.round(sw * scale)), height: Math.max(1, Math.round(sh * scale)) };
+      let px, srgb = true;
+      try { px = await imaging.getPixels(opts); }
+      catch (eS) { srgb = false; delete opts.colorProfile; delete opts.colorSpace; px = await imaging.getPixels(opts); }
+      const img = px.imageData;
+      const raw = await img.getData({ chunky: true });
+      const w = img.width, h = img.height, comp = img.components;
+      const buf = (raw instanceof Uint8Array) ? raw : new Uint8Array(raw);
+      try { img.dispose(); } catch (e) {}
+
+
+      const url = 'file:' + String(params.outPath).replace(/\\/g, '/');
+      let f = null;
+      const wErr = [];
+      try { if (lfs.createEntryWithUrl) f = await lfs.createEntryWithUrl(url, { overwrite: true }); } catch (e) { wErr.push('createEntryWithUrl: ' + ((e && e.message) || e)); }
+      if (!f) {
+        try {
+          const p = String(params.outPath).replace(/\\/g, '/'), cut = p.lastIndexOf('/');
+          const dir = await lfs.getEntryWithUrl('file:' + p.slice(0, cut));
+          f = await dir.createFile(p.slice(cut + 1), { overwrite: true });
+        } catch (e) { wErr.push('createFile: ' + ((e && e.message) || e)); }
+      }
+      if (!f) { const df = await lfs.getDataFolder(); f = await df.createFile('orange_cut_layer.raw', { overwrite: true }); }
+      await f.write(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), { format: storage.formats.binary });
+      out = { ok: true, docId: doc.id, layerId: layer.id, layerName: layer.name || '', kind, bounds: b, width: w, height: h, comp, srgb,
+        path: f.nativePath || params.outPath, note: wErr.join(' | ') };
+    }, { commandName: '来福：读取图层' });
+    return out;
+  },
+
+
+
+
+
+  async learnPixels(params) {
+    const imaging = require('photoshop').imaging;
+    const storage = require('uxp').storage, lfs = storage.localFileSystem;
+    let out = null;
+    await core.executeAsModal(async () => {
+      const doc = params && params.docId ? app.documents.find((d) => d.id === params.docId) : app.activeDocument;
+      if (!doc) throw new Error('没有打开的文档');
+      const layerId = (params && params.layerId) || (doc.activeLayers && doc.activeLayers[0] && doc.activeLayers[0].id);
+      if (!layerId) throw new Error('PS 里没有选中图层');
+      const W = Math.round(doc.width), H = Math.round(doc.height);
+      const cap = Number(params && params.maxEdge) > 0 ? Number(params.maxEdge) : 320;
+      const k = Math.min(1, cap / Math.max(W, H));
+      const tw = Math.max(1, Math.round(W * k)), th = Math.max(1, Math.round(H * k));
+
+
+
+
+      const opts = { documentID: doc.id, sourceBounds: { left: 0, top: 0, right: W, bottom: H },
+        componentSize: 8, colorSpace: 'RGB', colorProfile: 'sRGB IEC61966-2.1', targetSize: { width: tw, height: th } };
+
+
+      let useMask = false;
+      let img = null, px = null;
+      if (params && params.useMask) {
+        try {
+          const mopts = { documentID: doc.id, layerID: layerId, kind: 'user', sourceBounds: { left: 0, top: 0, right: W, bottom: H }, targetSize: { width: tw, height: th } };
+          px = await imaging.getLayerMask(mopts);
+          img = px.imageData; useMask = true;
+        } catch (eM) { useMask = false; px = null; img = null; }
+      }
+      let srgb = true;
+      if (!img) {
+        try { px = await imaging.getPixels(opts); }
+        catch (eS) { srgb = false; delete opts.colorProfile; delete opts.colorSpace; px = await imaging.getPixels(opts); }
+        img = px.imageData;
+      }
+      const raw = await img.getData({ chunky: true });
+      const w = img.width, h = img.height, comp = img.components;
+      const buf = (raw instanceof Uint8Array) ? raw : new Uint8Array(raw);
+      try { img.dispose(); } catch (e) {}
+      const url = 'file:' + String(params.outPath).replace(/\\/g, '/');
+      let f = null;
+      const wErr = [];
+      try { if (lfs.createEntryWithUrl) f = await lfs.createEntryWithUrl(url, { overwrite: true }); } catch (e) { wErr.push('createEntryWithUrl: ' + ((e && e.message) || e)); }
+      if (!f) {
+        try {
+          const p = String(params.outPath).replace(/\\/g, '/'), cut = p.lastIndexOf('/');
+          const dir = await lfs.getEntryWithUrl('file:' + p.slice(0, cut));
+          f = await dir.createFile(p.slice(cut + 1), { overwrite: true });
+        } catch (e) { wErr.push('createFile: ' + ((e && e.message) || e)); }
+      }
+      if (!f) { const df = await lfs.getDataFolder(); f = await df.createFile('orange_learn_px.raw', { overwrite: true }); }
+      await f.write(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), { format: storage.formats.binary });
+      out = { ok: true, docId: doc.id, layerId, layerName: '', kind: useMask ? 'mask' : 'px', bounds: { left: 0, top: 0, right: W, bottom: H },
+        docW: W, docH: H, width: w, height: h, comp, srgb, path: f.nativePath || params.outPath, note: wErr.join(' | ') };
+    }, { commandName: '来福：读取图层(固定区)' });
+    return out;
+  },
+
+
+
+
+
+
+
+
+  async selectionFromMask(params) {
+    const imaging = require('photoshop').imaging;
+    const storage = require('uxp').storage, lfs = storage.localFileSystem;
+    const notes = [];
+    let how = '', refreshed = false;
+    const bpErr = (res) => (res || []).map((r) => (r && r._obj === 'error' ? (r.message || r.result || '出错') : '')).filter(Boolean).join('/');
+    const refreshAnts = async () => {
+      const N = '来福临时选区' + Date.now();
+      const res = await action.batchPlay([
+        { _obj: 'duplicate', _target: [{ _ref: 'channel', _property: 'selection' }], name: N },
+        { _obj: 'set', _target: [{ _ref: 'channel', _property: 'selection' }], to: { _ref: 'channel', _name: N } },
+        { _obj: 'delete', _target: [{ _ref: 'channel', _name: N }] },
+      ], {});
+      const err = bpErr(res);
+      if (!err) return true;
+      notes.push('蚂蚁线刷新出错: ' + err);
+      try { await action.batchPlay([{ _obj: 'delete', _target: [{ _ref: 'channel', _name: N }] }], {}); } catch (e) {}
+      return false;
+    };
+    await core.executeAsModal(async (ec) => {
+      if (params.docId) {
+        if (!app.documents.find((d) => d.id === params.docId)) throw new Error('抠图的那张图所在的文档已关闭');
+        if (!app.activeDocument || app.activeDocument.id !== params.docId) {
+          await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'document', _id: params.docId }] }], {});
+        }
+      }
+      const doc = app.activeDocument;
+      if (!doc) throw new Error('没有打开的文档');
+      const left = params.left | 0, top = params.top | 0, w = params.w | 0, h = params.h | 0;
+      let susp = null;
+      try { if (ec && ec.hostControl && ec.hostControl.suspendHistory) susp = await ec.hostControl.suspendHistory({ documentID: doc.id, name: '来福 抠图选区' }); } catch (e) {}
+      try {
+        if (!params.forceFallback) {
+          try {
+            const entry = await lfs.getEntryWithUrl('file:' + String(params.path).replace(/\\/g, '/'));
+            const gray = new Uint8Array(await entry.read({ format: storage.formats.binary }));
+            if (gray.length !== w * h) throw new Error('蒙版尺寸不对（' + gray.length + '≠' + w + '×' + h + '）');
+            const id = await imaging.createImageDataFromBuffer(gray, { width: w, height: h, components: 1, chunky: true, colorSpace: 'Grayscale', colorProfile: 'Gray Gamma 2.2' });
+            await imaging.putSelection({ documentID: doc.id, imageData: id, targetBounds: { left, top } });
+            try { id.dispose(); } catch (e) {}
+            how = 'putSelection';
+          } catch (eP) {
+            if (/蒙版尺寸不对/.test(String(eP && eP.message))) throw eP;
+            notes.push('putSelection 不可用: ' + ((eP && eP.message) || eP));
+            if (!params.pngPath) throw new Error('NO_PUTSELECTION');
+          }
+          if (how) { refreshed = await refreshAnts(); return; }
+        }
+        const prevSel = (doc.activeLayers || []).map((l) => l.id);
+        const entryP = await lfs.getEntryWithUrl('file:' + String(params.pngPath).replace(/\\/g, '/'));
+        const token = lfs.createSessionToken(entryP);
+        await action.batchPlay([{
+          _obj: 'placeEvent', null: { _path: token, _kind: 'local' },
+          freeTransformCenterState: { _enum: 'quadCenterState', _value: 'QCSAverage' },
+          offset: { _obj: 'offset', horizontal: { _unit: 'pixelsUnit', _value: 0 }, vertical: { _unit: 'pixelsUnit', _value: 0 } },
+          _options: { dialogOptions: 'dontDisplay' },
+        }], {});
+        const layer = doc.activeLayers[0];
+        if (!layer || prevSel.includes(layer.id)) throw new Error('置入蒙版失败');
+        await fitLayerToSel(layer, { left, top, right: left + w, bottom: top + h }, notes);
+        await action.batchPlay([{ _obj: 'rasterizeLayer', _target: [{ _ref: 'layer', _id: layer.id }] }], {});
+        await action.batchPlay([{ _obj: 'set', _target: [{ _ref: 'channel', _property: 'selection' }], to: { _ref: 'channel', _enum: 'channel', _value: 'transparencyEnum' } }], {});
+        await action.batchPlay([{ _obj: 'delete', _target: [{ _ref: 'layer', _id: layer.id }] }], {});
+        if (prevSel.length) { try { await action.batchPlay([{ _obj: 'select', _target: prevSel.map((id) => ({ _ref: 'layer', _id: id })), makeVisible: false }], {}); } catch (e) {} }
+        how = 'transparency';
+        refreshed = true;
+      } finally {
+        if (susp != null) { try { await ec.hostControl.resumeHistory(susp); } catch (e) {} }
+      }
+    }, { commandName: '来福：抠图选区' });
+    return { ok: true, how, refreshed, note: notes.join(' | ') };
+  },
+
+
+
+  async placeFxLayer(params) {
+    const lfs = require('uxp').storage.localFileSystem;
+    const notes = [];
+    let newId = null, docId = null;
+    await core.executeAsModal(async (ec) => {
+      if (params.docId) {
+        if (!app.documents.find((d) => d.id === params.docId)) throw new Error('那张图所在的文档已关闭');
+        if (!app.activeDocument || app.activeDocument.id !== params.docId) await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'document', _id: params.docId }] }], {});
+      }
+      const doc = app.activeDocument;
+      if (!doc) throw new Error('没有打开的文档');
+      docId = doc.id;
+      let susp = null;
+      try { if (ec && ec.hostControl && ec.hostControl.suspendHistory) susp = await ec.hostControl.suspendHistory({ documentID: doc.id, name: String(params.name || '来福 景深虚化') }); } catch (e) {}
+      try {
+
+        if (params.sourceLayerId != null) {
+          try { await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'layer', _id: params.sourceLayerId }], makeVisible: false }], {}); } catch (e) { notes.push('原图层没找到，贴在当前选中层上方'); }
+        }
+        const prevId = (doc.activeLayers && doc.activeLayers[0]) ? doc.activeLayers[0].id : null;
+        const entry = await lfs.getEntryWithUrl('file:' + String(params.path).replace(/\\/g, '/'));
+        const token = lfs.createSessionToken(entry);
+        await action.batchPlay([{
+          _obj: 'placeEvent', null: { _path: token, _kind: 'local' },
+          freeTransformCenterState: { _enum: 'quadCenterState', _value: 'QCSAverage' },
+          offset: { _obj: 'offset', horizontal: { _unit: 'pixelsUnit', _value: 0 }, vertical: { _unit: 'pixelsUnit', _value: 0 } },
+          _options: { dialogOptions: 'dontDisplay' },
+        }], {});
+        const layer = doc.activeLayers[0];
+        if (!layer || layer.id === prevId) throw new Error('置入虚化层失败');
+        const L = Number(params.left), T = Number(params.top);
+        await fitLayerToSel(layer, { left: L, top: T, right: L + Number(params.w), bottom: T + Number(params.h) }, notes);
+        try { await action.batchPlay([{ _obj: 'rasterizeLayer', _target: [{ _ref: 'layer', _id: layer.id }] }], {}); } catch (eR) { notes.push('栅格化失败: ' + (eR.message || eR)); }
+        await action.batchPlay([{ _obj: 'set', _target: [{ _ref: 'layer', _id: layer.id }], to: { _obj: 'layer', name: String(params.name || '来福 景深虚化') } }], {});
+        newId = layer.id;
+      } finally {
+        if (susp != null) { try { await ec.hostControl.resumeHistory(susp); } catch (e) {} }
+      }
+    }, { commandName: '来福：景深虚化' });
+    return { ok: true, layerId: newId, docId, note: notes.join(' | ') };
+  },
+
+
+
+  async hazeLayer(params) {
+    const imaging = require('photoshop').imaging;
+    const storage = require('uxp').storage, lfs = storage.localFileSystem;
+    const notes = [];
+    let newId = null, docId = null;
+    await core.executeAsModal(async (ec) => {
+      if (params.docId) {
+        if (!app.documents.find((d) => d.id === params.docId)) throw new Error('那张图所在的文档已关闭');
+        if (!app.activeDocument || app.activeDocument.id !== params.docId) await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'document', _id: params.docId }] }], {});
+      }
+      const doc = app.activeDocument;
+      if (!doc) throw new Error('没有打开的文档');
+      docId = doc.id;
+      const left = params.left | 0, top = params.top | 0, w = params.w | 0, h = params.h | 0;
+      let susp = null;
+      try { if (ec && ec.hostControl && ec.hostControl.suspendHistory) susp = await ec.hostControl.suspendHistory({ documentID: doc.id, name: String(params.name || '来福 空气透视') }); } catch (e) {}
+      try {
+        if (params.sourceLayerId != null) {
+          try { await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'layer', _id: params.sourceLayerId }], makeVisible: false }], {}); } catch (e) { notes.push('原图层没找到，建在当前选中层上方'); }
+        }
+        const entry = await lfs.getEntryWithUrl('file:' + String(params.maskPath).replace(/\\/g, '/'));
+        const gray = new Uint8Array(await entry.read({ format: storage.formats.binary }));
+        if (gray.length !== w * h) throw new Error('雾蒙版尺寸不对（' + gray.length + '≠' + w + '×' + h + '）');
+        const id = await imaging.createImageDataFromBuffer(gray, { width: w, height: h, components: 1, chunky: true, colorSpace: 'Grayscale', colorProfile: 'Gray Gamma 2.2' });
+        await imaging.putSelection({ documentID: doc.id, imageData: id, targetBounds: { left, top } });
+        try { id.dispose(); } catch (e) {}
+        const c = params.color || {};
+        const res = await action.batchPlay([{
+          _obj: 'make', _target: [{ _ref: 'contentLayer' }],
+          using: { _obj: 'contentLayer', name: String(params.name || '来福 空气透视'), opacity: { _unit: 'percentUnit', _value: Math.max(0, Math.min(100, Number(params.opacity) || 50)) },
+            type: { _obj: 'solidColorLayer', color: { _obj: 'RGBColor', red: Number(c.r) || 0, grain: Number(c.g) || 0, blue: Number(c.b) || 0 } } },
+        }], {});
+        const bad = (res || []).find((x) => x && x._obj === 'error');
+        if (bad) throw new Error('建雾层失败：' + (bad.message || bad.result || ''));
+        newId = (doc.activeLayers && doc.activeLayers[0]) ? doc.activeLayers[0].id : null;
+        await action.batchPlay([{ _obj: 'set', _target: [{ _ref: 'channel', _property: 'selection' }], to: { _enum: 'ordinal', _value: 'none' } }], {});
+      } finally {
+        if (susp != null) { try { await ec.hostControl.resumeHistory(susp); } catch (e) {} }
+      }
+    }, { commandName: '来福：空气透视' });
+    return { ok: true, layerId: newId, docId, note: notes.join(' | ') };
+  },
+
+
+
+
+  async replacePlaced(params) {
+    const lfs = require('uxp').storage.localFileSystem;
+    const notes = [];
+    let why = '';
+    let done = false;
+    let oldAlive = false;
+    if (params.docId == null || params.layerId == null) why = '没有记录贴在哪一层';
+    else if (!app.documents.find((d) => d.id === params.docId)) why = '原文档已关闭';
+    else {
+      await core.executeAsModal(async (executionContext) => {
+        if (!app.activeDocument || app.activeDocument.id !== params.docId) {
+          await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'document', _id: params.docId }] }], {});
+        }
+        let d = null;
+        try { d = (await action.batchPlay([{ _obj: 'get', _target: [{ _ref: 'layer', _id: params.layerId }, { _ref: 'document', _id: params.docId }] }], {}))[0]; } catch (e) {}
+        if (!d || d.layerID !== params.layerId) { why = '原图层已不在'; return; }
+        oldAlive = true;
+        if (params.antiMode > 0) { why = '抗截断模式'; return; }
+        const sz = d.smartObjectMore && d.smartObjectMore.size;
+        const sw = sz ? Math.round(Number(uv(sz.width))) : 0, sh = sz ? Math.round(Number(uv(sz.height))) : 0;
+        if (!sw || !sh) { why = '不是智能对象'; return; }
+        if (params.w && params.h && (sw !== params.w || sh !== params.h)) { why = '尺寸不一致(' + sw + 'x' + sh + '≠' + params.w + 'x' + params.h + ')'; return; }
+        let sid = null;
+        try {
+          if (executionContext && executionContext.hostControl && executionContext.hostControl.suspendHistory) {
+            sid = await executionContext.hostControl.suspendHistory({ documentID: params.docId, name: '来福 调整强度' });
+          }
+        } catch (eH) {}
+        try {
+          const entry = await lfs.getEntryWithUrl('file:' + params.path.replace(/\\/g, '/'));
+          const token = lfs.createSessionToken(entry);
+          await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'layer', _id: params.layerId }], makeVisible: false }], {});
+          await action.batchPlay([{ _obj: 'placedLayerReplaceContents', null: { _path: token, _kind: 'local' }, _options: { dialogOptions: 'dontDisplay' } }], {});
+
+          if (d.name) {
+            try { await action.batchPlay([{ _obj: 'set', _target: [{ _ref: 'layer', _id: params.layerId }], to: { _obj: 'layer', name: d.name } }], {}); }
+            catch (eN) { notes.push('恢复图层名失败: ' + (eN.message || eN)); }
+          }
+          done = true;
+        } finally {
+          if (sid != null) { try { await executionContext.hostControl.resumeHistory(sid); } catch (eR) { notes.push('历史恢复失败: ' + (eR.message || eR)); } }
+        }
+      }, { commandName: '来福：调整强度' });
+    }
+    if (done) return { replaced: true, layerIds: [params.layerId], docId: params.docId, note: notes.join(' | ') };
+    const r = await handlers.placeBatch({ paths: [params.path], docId: params.docId, selection: params.selection, antiMode: params.antiMode || 0, fast: !!params.fast, so: params.so });
+    if (r.placed && oldAlive) {
+      try {
+        await core.executeAsModal(async () => {
+          await action.batchPlay([{ _obj: 'hide', null: [{ _ref: 'layer', _id: params.layerId }] }], {});
+        }, { commandName: '来福：隐藏原图层' });
+        r.hidOld = true;
+      } catch (e) { notes.push('隐藏原图层失败: ' + (e.message || e)); }
+    }
+    return Object.assign(r, { replaced: false, reason: why, note: [r.note].concat(notes).filter(Boolean).join(' | ') });
+  },
+
+
+
+
+
+  async importMarqueePresets() {
+    if (marqueeImport) return marqueeImport;
+    marqueeImport = importMissingMarquees();
+    try { return await marqueeImport; } finally { marqueeImport = null; }
+  },
+
+
+
+
+
+
   async syncMarqueeAspect(params) {
     const aspect = params && params.aspect;
     if (!aspect) throw new Error('比例为空');
-    // tpl 内预设名用老插件前缀；2.35:1 的 tpl 等价名是 21:9 之外没有，落到直设/保底
+
     const presetNames = ['来福预设_' + aspect, '来福选框_' + aspect, '橙子预设_' + aspect, '橙子选框_' + aspect];
     const diag = { readKeys: null, tried: [], verified: false };
 
     await core.executeAsModal(async () => {
       const run = (cmds) => action.batchPlay(cmds, { synchronousExecution: true });
       const APP_TGT = [{ _property: 'currentToolOptions' }, { _ref: 'application', _enum: 'ordinal', _value: 'targetEnum' }];
-      const readOpts = () => {
+      const readOpts = async () => {
         try {
-          const r = run([{ _obj: 'get', _target: APP_TGT }]);
+          const r = await run([{ _obj: 'get', _target: APP_TGT }]);
           const d = Array.isArray(r) ? r[0] : null;
           return (d && (d.currentToolOptions || d)) || {};
         } catch (e) { return {}; }
       };
 
-      // 1) 激活矩形选框工具（不激活时 select toolPreset 报"命令'选择'当前不可用"，老插件实证）
-      run([{ _obj: 'select', _target: [{ _ref: 'marqueeRectTool' }] }]);
 
-      // 2) 工具预设优先（PS原生机制，跨版本稳定）：tpl自带名 → 用户手录名
+      await run([{ _obj: 'select', _target: [{ _ref: 'marqueeRectTool' }] }]);
+
+
       if (aspect !== 'Auto') {
         for (const presetName of presetNames) {
           try {
-            const pr = run([{ _obj: 'select', _target: [{ _name: presetName, _ref: 'toolPreset' }] }]);
+            const pr = await run([{ _obj: 'select', _target: [{ _name: presetName, _ref: 'toolPreset' }] }]);
             const err = Array.isArray(pr) && pr.find((x) => x && x._obj === 'error');
             if (!err) { diag.verified = 'preset:' + presetName; return; }
             diag.tried.push('preset缺:' + presetName);
@@ -639,8 +1366,8 @@ const handlers = {
         }
       }
 
-      // 3) 读真实工具选项 → 自发现键名（样式枚举键/宽高键）
-      const opts = readOpts();
+
+      const opts = await readOpts();
       const dump = {};
       for (const k in opts) {
         const v = opts[k];
@@ -664,7 +1391,7 @@ const handlers = {
       }
 
       const ratioWH = (a) => {
-        if (a === '2.35:1') return [47, 20];   // 2.35整数等价47:20
+        if (a === '2.35:1') return [47, 20];
         const m = String(a).split(':').map(Number);
         return (m.length === 2 && m[0] > 0 && m[1] > 0) ? [m[0], m[1]] : [1, 1];
       };
@@ -672,12 +1399,12 @@ const handlers = {
       const mirror = (sample, n) => (sample && typeof sample === 'object' && sample._unit)
         ? { _unit: sample._unit, _value: n } : n;
 
-      // 4) 实测定稿(诊断得知)：样式键=selectionEnum整数(0=正常选框)；宽高键在样式开启前不出现在描述符里
-      //    流程：设selectionEnum→读回验证→样式开启后再读(宽高键现形)→逐族尝试宽高键
-      // 写入双路径：application属性路径 + 工具类直接目标（UXP里brush族实证后者才生效）
+
+
+
       const SET_TGTS = [APP_TGT, [{ _ref: 'marqueeRectTool' }]];
-      const setAndRead = (patch, label, tgtIdx) => {
-        try { run([{ _obj: 'set', _target: SET_TGTS[tgtIdx || 0], to: Object.assign({ _obj: 'currentToolOptions' }, patch) }]); }
+      const setAndRead = async (patch, label, tgtIdx) => {
+        try { await run([{ _obj: 'set', _target: SET_TGTS[tgtIdx || 0], to: Object.assign({ _obj: 'currentToolOptions' }, patch) }]); }
         catch (e) { diag.tried.push(label + ':throw'); return null; }
         return readOpts();
       };
@@ -689,48 +1416,48 @@ const handlers = {
           else if (typeof v !== 'object') d[k] = typeof v === 'number' ? v : String(v);
           else if (v._unit) d[k] = v._unit + ':' + v._value;
           else if (v._enum) d[k] = v._enum + ':' + v._value;
-          else d[k] = fullDump(v);   // 嵌套对象展开（$MrqI这种套娃就是靠这个现形的）
+          else d[k] = fullDump(v);
         }
         return d;
       };
 
       if (aspect === 'Auto') {
-        // Auto=恢复正常选框。先试预设（tpl自带"来福预设_Auto"→用户手录"来福选框_Auto"）
-        for (const pn of ['来福预设_Auto', '来福选框_Auto', '橙子预设_Auto', '橙子选框_Auto']) {
+
+        for (const pn of ['来福预设_Auto', '来福选框_Auto','橙子预设_Auto','橙子选框_Auto']) {
           try {
-            const pr = run([{ _obj: 'select', _target: [{ _name: pn, _ref: 'toolPreset' }] }]);
+            const pr = await run([{ _obj: 'select', _target: [{ _name: pn, _ref: 'toolPreset' }] }]);
             const err = Array.isArray(pr) && pr.find((x) => x && x._obj === 'error');
             if (!err) { diag.verified = 'preset:' + pn; break; }
           } catch (e) {}
         }
         if (!diag.verified) {
-          // 直写selectionEnum=0：⚠两条路径都强制写、不因读回"已是0"早退——
-          // application路径的读回不可信(报0但真实工具没动),工具直连(t1)才是真生效路径
+
+
           for (const t of [1, 0]) {
-            const back = setAndRead({ selectionEnum: 0 }, 'auto0@t' + t, t);
+            const back = await setAndRead({ selectionEnum: 0 }, 'auto0@t' + t, t);
             diag.tried.push('t' + t + ':selectionEnum=0→' + (back ? back.selectionEnum : '?'));
           }
           diag.verified = 'selectionEnum:0-forced';
         }
       } else {
-        // 约束比例：selectionEnum先试1再试2 × 双写入路径（PS选框样式下拉=正常/固定比例/固定大小）
+
         styleLoop:
         for (let t = 0; t < SET_TGTS.length; t++) {
           for (const sv of [1, 2]) {
-            const back = setAndRead({ selectionEnum: sv }, 'style' + sv + '@t' + t, t);
+            const back = await setAndRead({ selectionEnum: sv }, 'style' + sv + '@t' + t, t);
             diag.tried.push('t' + t + ':selectionEnum=' + sv + '→' + (back ? back.selectionEnum : '?'));
             if (!back || back.selectionEnum !== sv) continue;
-            // 样式已开启：重读描述符，宽高键此时应已现形
+
             diag.afterStyle = fullDump(back);
             let wk = null, hk = null;
             for (const k in back) {
-              if (/F$|feather/i.test(k)) continue;   // $MrqF=羽化，排除
+              if (/F$|feather/i.test(k)) continue;
               if (!wk && /width|W$|Wdth/i.test(k)) wk = k;
               if (!hk && /height|H$|Hght/i.test(k)) hk = k;
             }
             const families = [];
-            const deffered = [];   // 带单位的克隆/直设字段：放最后兜底（PS比例字段要无单位，见下）
-            // 实测定稿：宽高住在$MrqI嵌套对象里——克隆原对象、只换宽高字段整体写回（首选）
+            const deffered = [];
+
             const inner = back.$MrqI;
             if (inner && typeof inner === 'object' && !inner._unit && !inner._enum) {
               const clone = {};
@@ -741,31 +1468,31 @@ const handlers = {
                 if (!iwk && /width|W$|Wdth/i.test(k)) iwk = k;
                 if (!ihk && /height|H$|Hght/i.test(k)) ihk = k;
               }
-              if (!iwk || !ihk) {   // 模式认不出就取前两个数值字段当宽高
+              if (!iwk || !ihk) {
                 const nums = Object.keys(inner).filter((k) => typeof inner[k] === 'number' || (inner[k] && inner[k]._unit));
                 if (nums.length >= 2) { iwk = nums[0]; ihk = nums[1]; }
               }
               if (iwk && ihk) {
                 clone[iwk] = mirror(inner[iwk], aw);
                 clone[ihk] = mirror(inner[ihk], ah);
-                // 带单位的放最后兜底（$MrqI克隆自原描述符，可能保留pixelsUnit）
+
                 deffered.push({ $MrqI: clone });
                 diag.mrqiKeys = iwk + '/' + ihk;
               }
             }
             if (wk && hk) deffered.push({ [wk]: mirror(back[wk], aw), [hk]: mirror(back[hk], ah) });
-            // ⚠无单位比例值必须优先于带单位的：PS"固定比例"选框的宽高字段是无单位比例值(分子/分母)，
-            // 若喂带pixelsUnit的值被PS当像素解读→比例错乱(实测1:0.001/1:0.0001)。$MrqW/$MrqH与width/height都是纯数字。
+
+
             families.push({ $MrqW: aw, $MrqH: ah });
             families.push({ width: aw, height: ah });
             families.push(...deffered);
             for (const fam of families) {
-              const b2 = setAndRead(fam, 'wh:' + Object.keys(fam).join('/'), t);
+              const b2 = await setAndRead(fam, 'wh:' + Object.keys(fam).join('/'), t);
               if (!b2) continue;
               diag.tried.push('wh(' + Object.keys(fam).join('/') + ')→' + JSON.stringify(fullDump(b2)).slice(0, 300));
               const kk = Object.keys(fam)[0];
               let rv = b2[kk];
-              // $MrqI套娃：验证要钻进去比里面的宽字段
+
               if (kk === '$MrqI' && rv && typeof rv === 'object' && diag.mrqiKeys) {
                 rv = rv[diag.mrqiKeys.split('/')[0]];
               }
@@ -776,15 +1503,15 @@ const handlers = {
             break styleLoop;
           }
         }
-        // 保底硬招：工具约束写不进去→直接在文档中央生成该比例的选区（用户可移动/变换后直接跑图）
-        if (!diag.verified && app.activeDocument) {
+
+        if (!diag.verified && !params.preserveSelection && app.activeDocument) {
           try {
             const doc = app.activeDocument;
             const dw = Number(doc.width), dh = Number(doc.height);
             let sw = dw * 0.7, sh = sw * ah / aw;
             if (sh > dh * 0.7) { sh = dh * 0.7; sw = sh * aw / ah; }
             const L = Math.round((dw - sw) / 2), T = Math.round((dh - sh) / 2);
-            run([{
+            await run([{
               _obj: 'set',
               _target: [{ _property: 'selection' }, { _ref: 'document', _enum: 'ordinal', _value: 'targetEnum' }],
               to: {
@@ -808,7 +1535,144 @@ const handlers = {
     };
   },
 
-  // 通用batchPlay通道：软件端可直接下发descriptor数组（迁移老模块时用）
+
+
+
+
+  async learnWatch(params) {
+    const on = !!(params && params.on);
+    const notes = [];
+
+
+    try {
+      await core.executeAsModal(async () => {
+        if (learnEvents) { try { await action.removeNotificationListener(learnEvents, learnPush); } catch (e) {} learnEvents = null; }
+        if (!on) return;
+        if (!(params && params.mode === 'list')) {
+          try { await action.addNotificationListener(['all'], learnPush); learnEvents = ['all']; }
+          catch (e) { learnAllErr = String((e && e.message) || e); notes.push('all 不可用: ' + learnAllErr); }
+        }
+        if (!learnEvents) { await action.addNotificationListener(LEARN_EVENTS, learnPush); learnEvents = LEARN_EVENTS; }
+      }, { commandName: '来福：学习监听' });
+    } catch (e) {
+      notes.push('注册出错: ' + ((e && e.message) || e));
+    }
+    if (!on) return { on: false, note: notes.join(' | ') };
+    return { on: !!learnEvents, how: learnEvents === LEARN_EVENTS ? 'list' : (learnEvents ? 'all' : 'off'), note: notes.join(' | ') };
+  },
+
+
+
+
+  async learnDiag(params) {
+    const out = { listening: !!learnEvents, evs: learnEvents ? learnEvents.length : 0, how: learnEvents === LEARN_EVENTS ? 'list' : (learnEvents ? 'all' : 'off'),
+      logN: learnLog.length, log: learnLog.slice(-20), allOk: learnAllErr, tries: learnTries };
+    if (params && params.probe) {
+      const before = learnLog.length;
+      let regErr = '';
+      try {
+        if (app.activeDocument) {
+          await core.executeAsModal(async () => {
+            await action.batchPlay([{ _obj: 'select', _target: [{ _ref: 'layer', _enum: 'ordinal', _value: 'targetEnum' }], makeVisible: true }], {});
+          }, { commandName: '来福：诊断' });
+        }
+      } catch (e) { regErr = 'probe1 ' + ((e && e.message) || e); }
+      try {
+
+        await core.executeAsModal(async () => {
+          await action.addNotificationListener(['historyStateChanged'], (ev, desc) => { learnTries.push({ via: 'extra', ev, t: Date.now() }); learnPush(ev, desc); });
+        }, { commandName: '来福：诊断 监听' });
+        out.extraReg = 'ok';
+      } catch (e) { out.extraReg = 'ERR ' + ((e && e.message) || e); }
+      await new Promise((r) => setTimeout(r, 700));
+      out.gotDuringProbe = learnLog.length - before;
+      out.probeErr = regErr;
+    }
+    return out;
+  },
+
+
+  async docState() {
+    const doc = app.activeDocument;
+    if (!doc) return { ok: false, error: '没有打开的文档' };
+    const layers = [];
+    for (const l of (doc.activeLayers || [])) {
+      let kind = '', mask = false;
+      try { kind = String(l.kind); } catch (e) {}
+      try {
+        const r = await action.batchPlay([{ _obj: 'get', _target: [{ _property: 'hasUserMask' }, { _ref: 'layer', _id: l.id }] }], {});
+        mask = !!(r && r[0] && r[0].hasUserMask);
+      } catch (e) {}
+      layers.push({ id: l.id, name: l.name || '', kind, mask });
+    }
+    let history = '', path = '';
+    try { history = (doc.activeHistoryState && doc.activeHistoryState.name) || ''; } catch (e) {}
+    try { path = doc.path || ''; } catch (e) {}
+    return { ok: true, docId: doc.id, title: doc.title || '', path, width: Math.round(doc.width), height: Math.round(doc.height),
+      activeLayers: layers, selection: await readSelection(), history };
+  },
+
+
+
+  async maskPixels(params) {
+    const imaging = require('photoshop').imaging;
+    const storage = require('uxp').storage, lfs = storage.localFileSystem;
+    if (!imaging || !imaging.getLayerMask) throw new Error('这个版本的 PS 读不了图层蒙版');
+    let out = null;
+    await core.executeAsModal(async () => {
+      const doc = params.docId ? app.documents.find((d) => d.id === params.docId) : app.activeDocument;
+      if (!doc) throw new Error('文档已关闭');
+      const layerId = params.layerId || (doc.activeLayers && doc.activeLayers[0] && doc.activeLayers[0].id);
+      if (!layerId) throw new Error('PS 里没有选中图层');
+      const W = Math.round(doc.width), H = Math.round(doc.height);
+      const cap = Number(params.maxEdge) > 0 ? Number(params.maxEdge) : 512;
+      const s = Math.min(1, cap / Math.max(W, H));
+      const opts = { documentID: doc.id, layerID: layerId, kind: 'user', sourceBounds: { left: 0, top: 0, right: W, bottom: H } };
+      if (s < 1) opts.targetSize = { width: Math.max(1, Math.round(W * s)), height: Math.max(1, Math.round(H * s)) };
+      let px;
+      try { px = await imaging.getLayerMask(opts); }
+      catch (e) { throw new Error('这一层没有图层蒙版（或读不出来）: ' + ((e && e.message) || e)); }
+      const img = px.imageData;
+      const raw = await img.getData({ chunky: true });
+      const w = img.width, h = img.height;
+      const buf = (raw instanceof Uint8Array) ? raw : new Uint8Array(raw);
+      try { img.dispose(); } catch (e) {}
+      const url = 'file:' + String(params.outPath).replace(/\\/g, '/');
+      let f = null;
+      try { if (lfs.createEntryWithUrl) f = await lfs.createEntryWithUrl(url, { overwrite: true }); } catch (e) {}
+      if (!f) { const df = await lfs.getDataFolder(); f = await df.createFile('orange_learn_mask.raw', { overwrite: true }); }
+      await f.write(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), { format: storage.formats.binary });
+      const sb = px.sourceBounds;
+      out = { ok: true, docId: doc.id, layerId, width: w, height: h, docW: W, docH: H,
+        bounds: sb ? { left: sb.left, top: sb.top, right: sb.right, bottom: sb.bottom } : { left: 0, top: 0, right: W, bottom: H },
+        path: f.nativePath || params.outPath };
+    }, { commandName: '来福：读取蒙版' });
+    return out;
+  },
+
+
+  async docThumb(params) {
+    const imaging = require('photoshop').imaging;
+    let out = null;
+    await core.executeAsModal(async () => {
+      const doc = params.docId ? app.documents.find((d) => d.id === params.docId) : app.activeDocument;
+      if (!doc) throw new Error('文档已关闭');
+      const W = Math.round(doc.width), H = Math.round(doc.height);
+      const cap = Number(params.maxEdge) > 0 ? Number(params.maxEdge) : 768;
+      const s = Math.min(1, cap / Math.max(W, H));
+      const opts = { documentID: doc.id, sourceBounds: { left: 0, top: 0, right: W, bottom: H }, applyAlpha: true, componentSize: 8, colorSpace: 'RGB', colorProfile: 'sRGB IEC61966-2.1' };
+      if (s < 1) opts.targetSize = { width: Math.max(1, Math.round(W * s)), height: Math.max(1, Math.round(H * s)) };
+      let px;
+      try { px = await imaging.getPixels(opts); }
+      catch (e) { delete opts.colorProfile; delete opts.colorSpace; px = await imaging.getPixels(opts); }
+      const image = await imaging.encodeImageData({ imageData: px.imageData, base64: true });
+      out = { ok: true, docId: doc.id, width: px.imageData.width, height: px.imageData.height, docW: W, docH: H, image };
+      try { px.imageData.dispose(); } catch (e) {}
+    }, { commandName: '来福：文档缩略图' });
+    return out;
+  },
+
+
   async batchPlay(params) {
     let result = null;
     await core.executeAsModal(async () => {
@@ -817,11 +1681,11 @@ const handlers = {
     return { result };
   },
 
-  // 开机自装选框预设的状态（软件端握手时若还是pending，稍后主动来问；推送在PS开机阶段丢过）
+
   async presetImportState() { return { state: presetImportState }; },
 };
 
-// ---------- 老插件host模块加载（校色三工具原样移植） ----------
+
 let hostRegistry = {};
 let hostLoadErr = '';
 try {
@@ -832,14 +1696,17 @@ try {
   hostLoadErr = e.message || String(e);
   console.error('校色host模块加载失败:', e);
 }
-// 老模块的ctx.sendToPanel → 推流消息(无id)发回软件端
+
 const hostCtx = {
+
+
+  readSelection: () => readSelectionBP(),
   sendToPanel(channel, data) {
     if (ws && ws.readyState === 1) ws.send(JSON.stringify({ push: channel, data }));
   },
-  // ⚠1013 补：colorcal.host.js 里有 6 处 ctx.logToPanel(...)，但 hostCtx **从来没提供过它** →
-  //   每次都抛 TypeError，被外层的 try{}catch{} 吞掉，一个字都没进日志（"LUT烘焙开始/完成"
-  //   "贴卡完成"这些进程信息全是哑的，排查时完全看不见）。接到 logToPanel 推流通道上修好。
+
+
+
   logToPanel(msg, type) {
     try {
       if (ws && ws.readyState === 1) ws.send(JSON.stringify({ push: 'logToPanel', data: { message: String(msg), type: type || 'info' } }));
@@ -847,19 +1714,57 @@ const hostCtx = {
   },
 };
 
-// 文档级命令串行队列（v54）：软件端多个批次并发（用户连点 A/B/C 三张图生成），采集/贴回在这里会交错——
-// captureInput 在进模态前读 activeDocument、placeBatch 在模态里切文档，两条链交错 = 采到别人的文档/贴进别人的文档。
-// 只读命令（listDocs/ping/getUIPrefs/presetImportState）不排队，其余全部一个接一个跑。
-const SERIAL_SKIP = new Set(['listDocs', 'getUIPrefs', 'presetImportState', 'importMarqueePresets', 'syncMarqueeAspect']);
+
+
+
+const SERIAL_SKIP = new Set(['listDocs', 'getUIPrefs', 'presetImportState', 'importMarqueePresets', 'syncMarqueeAspect', 'learnWatch', 'docState']);
 let serialChain = Promise.resolve();
-// 单个命令最长占链 10 分钟（v55）：某条命令在 PS 里卡死（弹着对话框不回）时不至于把后面所有命令永远堵住；
-// 10 分钟远大于最大批量贴回耗时，正常命令不会被提前放行
+
+
+
+
 function runSerial(fn) {
-  const p = serialChain.then(fn, fn);
-  const guard = new Promise((res) => setTimeout(res, 600000));
-  serialChain = Promise.race([p, guard]).then(() => {}, () => {});
+  const prev = serialChain;
+  const p = prev.then(fn, fn);
+  const guarded = () => Promise.race([p, new Promise((res) => setTimeout(res, 600000))]);
+  serialChain = prev.then(guarded, guarded).then(() => {}, () => {});
   return p;
 }
+
+
+
+
+const LEARN_QUIET = new Set(['listDocs', 'getUIPrefs', 'presetImportState', 'listLayerStack', 'chartDebugClip', 'learnWatch', 'docState', 'maskPixels', 'docThumb', 'layerPixels',
+
+
+  'learnPixels']);
+const LEARN_EVENTS = ['select', 'set', 'make', 'delete', 'duplicate', 'hide', 'show', 'move', 'transform', 'close', 'save', 'export', 'placeEvent',
+  'fill', 'paste', 'copyEvent', 'cut', 'crop', 'imageSize', 'canvasSize', 'mergeLayersNew', 'mergeVisible', 'flattenImage', 'rasterizeLayer',
+  'feather', 'expand', 'contract', 'smoothness', 'inverse', 'groupEvent', 'ungroup', 'historyStateChanged',
+  'gaussianBlur', 'highPass', 'unsharpMask', 'smartSharpen', 'surfaceBlur', 'median', 'addNoise', 'dustAndScratches',
+  'curves', 'levels', 'hueSaturation', 'colorBalance', 'brightnessEvent', 'selectiveColor', 'blackAndWhite', 'vibrance', 'exposure',
+  'photoFilter', 'channelMixer', 'gradientMapEvent', 'invert', 'desaturate', 'applyImageEvent', 'newPlacedLayer', 'applyLocking'];
+let learnEvents = null;
+let learnOwn = 0, learnOwnUntil = 0;
+let learnLog = [], learnAllErr = '', learnTries = [];
+function learnPush(ev, desc) {
+  try {
+    const raw = (() => { try { return JSON.stringify(desc); } catch (e) { return ''; } })();
+    learnLog.push({ t: Date.now(), ev, own: learnOwn > 0 || Date.now() < learnOwnUntil, d: raw.length > 240 ? raw.slice(0, 240) : raw });
+    if (learnLog.length > 200) learnLog.shift();
+  } catch (e) {}
+  if (ev === 'modalStateChanged') return;
+  if (!ws || ws.readyState !== 1) return;
+  let d = desc;
+  try { const s = JSON.stringify(desc); if (s && s.length > 8000) d = { _obj: desc && desc._obj, _trimmed: s.length, keys: Object.keys(desc || {}) }; } catch (e) { d = null; }
+  let docId = null;
+  try { docId = app.activeDocument ? app.activeDocument.id : null; } catch (e) {}
+  try { ws.send(JSON.stringify({ push: 'psEvent', data: { ev, desc: d, docId, t: Date.now(), own: learnOwn > 0 || Date.now() < learnOwnUntil } })); } catch (e) {}
+}
+const learnOwnWrap = (job) => async () => {
+  learnOwn++;
+  try { await job(); } finally { learnOwn--; learnOwnUntil = Date.now() + 600; }
+};
 
 async function handleMessage(raw) {
   let msg;
@@ -876,16 +1781,30 @@ async function handleMessage(raw) {
   }
   const { id, action: act, params } = msg;
   const reply = { id, ok: false };
+
+
+  const expired = () => msg.deadline && Date.now() > msg.deadline;
   try {
     const fn = handlers[act];
     let job;
     if (fn) {
-      job = async () => { reply.result = await fn(params || {}); };
+      job = async () => { if (expired()) throw new Error('expired：软件端已超时放弃，未执行'); reply.result = await fn(params || {}); };
     } else if (hostRegistry[act]) {
-      job = async () => { await hostRegistry[act](params || {}, hostCtx); reply.result = {}; };   // 结果细节走push通道
+
+
+      job = async () => {
+        if (expired()) throw new Error('expired：软件端已超时放弃，未执行');
+        let lastFail = null;
+        const callCtx = Object.assign({}, hostCtx, {
+          sendToPanel(ch, data) { if (data && data.ok === false) lastFail = data.message || '失败'; hostCtx.sendToPanel(ch, data); },
+        });
+        await hostRegistry[act](params || {}, callCtx);
+        reply.result = lastFail ? { ok: false, error: lastFail } : {};
+      };
     } else {
       throw new Error('未知命令: ' + act);
     }
+    if (!LEARN_QUIET.has(act)) job = learnOwnWrap(job);
     if (SERIAL_SKIP.has(act)) await job(); else await runSerial(job);
     reply.ok = true;
   } catch (e) {
@@ -893,6 +1812,7 @@ async function handleMessage(raw) {
   }
   if (ws && ws.readyState === 1) ws.send(JSON.stringify(reply));
 }
+
 
 const panelRequests = new Map();
 let panelSequence = 0;
@@ -919,23 +1839,21 @@ try {
   console.error(message);
 }
 
-// ---------- 连接管理：断线自动重连 ----------
 function connect() {
   try { ws = new WebSocket(WS_URL); } catch { scheduleRetry(); return; }
 
   ws.onopen = () => {
-    const socket = ws;
     setStatus(true);
-    // 版本握手：软件端据此判断桥接件是否为旧版（提醒Reload）
+
     try {
       ws.send(JSON.stringify({
-        hello: true, version: 77,
+        hello: true, version: 87,
         presetImport: presetImportState,
         colorcal: Object.keys(hostRegistry).join(','),
         hostErr: hostLoadErr || undefined,
       }));
     } catch (e) {}
-    if (socket === ws) garmentPanel?.connected(true);
+    garmentPanel?.connected(true);
   };
   ws.onmessage = (e) => handleMessage(e.data);
   ws.onclose = () => {
@@ -948,7 +1866,8 @@ function connect() {
     panelRequests.clear();
     scheduleRetry();
   };
-  ws.onerror = () => { /* onclose会跟着触发 */ };
+
+  ws.onerror = () => {   };
 }
 
 function scheduleRetry() {
@@ -956,27 +1875,41 @@ function scheduleRetry() {
   retryTimer = setTimeout(() => { retryTimer = null; connect(); }, 3000);
 }
 
-// ---------- 开机自装选框工具预设（0908用户裁定"装上就有"，不再等切比例）----------
-// loadEvent=startup 让本插件随PS开机加载 → 这里查一眼PS现有工具预设里有没有"来福预设_Auto"，
-// 没有才导入 presets/marquee.tpl（有=跳过，杜绝每次开机追加一份重复）。老插件和软件端的"切比例时导"仍保留作兜底。
-// PS刚开机时executeAsModal可能还不可用 → 失败按 4s/15s/40s 三次重试；结果记在 presetImportState，握手时带给软件端。
+
+
+
+
 let presetImportState = 'pending';
-async function hasOrangePresets() {
+let marqueeImport = null;
+async function importMissingMarquees() {
   const r = await action.batchPlay([{
     _obj: 'get',
     _target: [{ _property: 'presetManager' }, { _ref: 'application', _enum: 'ordinal', _value: 'targetEnum' }],
   }], { synchronousExecution: true });
   const pm = r && r[0] && r[0].presetManager;
   if (!Array.isArray(pm)) throw new Error('presetManager 不可读');
-  return pm.some((k) => k && Array.isArray(k.name) && k.name.indexOf('来福预设_Auto') !== -1);
+  const names = new Set(pm.flatMap(k => Array.isArray(k?.name) ? k.name : []));
+  const missing = [['marquee.tpl', ['Auto']], ['marquee-wide.tpl', ['4:1', '1:4', '8:1', '1:8']]]
+    .filter(([, ratios]) => ratios.some(ratio => !names.has('来福预设_' + ratio)));
+  if (!missing.length) return { ok: true, skipped: 'exists' };
+  const lfs = require('uxp').storage.localFileSystem;
+  const dir = await (await lfs.getPluginFolder()).getEntry('presets');
+  await core.executeAsModal(async () => {
+    for (const [file] of missing) {
+      const token = await lfs.createSessionToken(await dir.getEntry(file));
+      const result = await action.batchPlay([{
+        _obj: 'set', _target: [{ _property: 'toolPreset', _ref: 'property' }, { _enum: 'ordinal', _ref: 'application', _value: 'targetEnum' }],
+        append: true, to: { _kind: 'local', _path: token },
+      }], { synchronousExecution: true });
+      if (result[0]?._obj === 'error') throw new Error(result[0].message || '导入选框预设失败');
+    }
+  }, { commandName: '来福：导入选框工具预设' });
+  return { ok: true, imported: true };
 }
 async function ensureMarqueePresets(attempt) {
   try {
-    if (await hasOrangePresets()) presetImportState = 'exists';   // ⚠不能提前return：终态同样要通知软件端（实证漏发）
-    else {
-      const r = await handlers.importMarqueePresets();
-      presetImportState = r.ok ? 'imported' : ('err:' + (r.error || ''));
-    }
+    const r = await handlers.importMarqueePresets();
+    presetImportState = r.skipped || 'imported';
   } catch (e) {
     presetImportState = 'err:' + (e.message || e);
   }
@@ -984,7 +1917,7 @@ async function ensureMarqueePresets(attempt) {
     setTimeout(() => ensureMarqueePresets(attempt + 1), [15000, 40000][attempt]);
     return;
   }
-  // 终态通知软件端（连着才发；没连上则握手时随hello带过去）
+
   try { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ presetImport: presetImportState })); } catch (e) {}
 }
 setTimeout(() => ensureMarqueePresets(0), 4000);

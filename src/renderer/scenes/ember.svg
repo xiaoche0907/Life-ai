@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="copper" x1=".07" y1="1" x2="1" y2=".02">
+   <stop stop-color="#b20036" stop-opacity=".1"/><stop offset=".28" stop-color="#f23a34"/>
+   <stop offset=".54" stop-color="#ff7b37"/><stop offset=".7" stop-color="#ffdeb0"/>
+   <stop offset=".83" stop-color="#ff9a53"/><stop offset="1" stop-color="#da1741" stop-opacity=".14"/>
+  </linearGradient>
+  <radialGradient id="halo">
+   <stop offset=".64" stop-color="#e80e41" stop-opacity="0"/><stop offset=".84" stop-color="#e92338" stop-opacity=".36"/>
+   <stop offset=".97" stop-color="#ff772c" stop-opacity=".85"/><stop offset=".993" stop-color="#ffbe7e"/>
+   <stop offset="1" stop-color="#ff865a" stop-opacity="0"/>
+  </radialGradient>
+ </defs>
+ <g transform="rotate(-22 240 150)">
+  <ellipse cx="140" cy="-13" rx="267" ry="214" fill="url(#halo)" opacity=".8"/>
+  <ellipse cx="188" cy="-5" rx="226" ry="173" fill="url(#halo)" opacity=".52"/>
+  <g fill="none" stroke="url(#copper)">
+   <path d="M-50 117C107 295 466 162 404-62" stroke-width="5"/>
+   <path d="M-52 99C116 316 478 179 413-80" stroke-width="1.4"/>
+   <path d="M-10 175C170 298 452 205 470-30" stroke-width="1.5"/>
+   <path d="M-70 68C26 204 331 250 413 15" stroke-width="2.3"/>
+   <path d="M48 64C166 238 366 164 428-48" opacity=".6"/>
+  </g>
+ </g>
+ <path d="M46 365Q298 59 541 102Q285 74 46 365" fill="url(#copper)" opacity=".78"/>
+</svg>

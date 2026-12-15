@@ -1,0 +1,18 @@
+{
+    "plugin": {
+        "sessions": [
+            {
+                "app": {
+                    "id": "PS",
+                    "version": "28.0.0",
+                    "name": "Adobe Photoshop"
+                },
+                "pluginSessionId": "5587e964-d44d-4ed9-8974-c90d81227ee8"
+            }
+        ],
+        "info": {
+            "id": "com.orange.bridge",
+            "name": "数据传输链接X1.0.0"
+        }
+    }
+}

@@ -1,128 +1,60 @@
 [
   {
-    "id": "gen",
-    "icon": "▶️",
-    "label": "生成",
-    "file": "gen.html",
-    "width": 240,
-    "height": 220,
-    "ready": true
-  },
-  {
     "id": "ai-gen",
     "icon": "🎨",
-    "label": "生图模式",
+    "label": "生图设置",
+    "cat": "gen",
     "file": "ai-gen.html",
     "width": 440,
     "height": 520,
     "ready": true,
-    "companions": [
-      "prompt-box"
-    ]
+    "hidden": true
   },
   {
     "id": "prompt-box",
     "icon": "✏️",
-    "label": "提示词",
+    "label": "提示词输入框",
+    "cat": "gen",
     "file": "prompt-box.html",
     "width": 380,
     "height": 250,
     "ready": true
   },
   {
+    "id": "tile",
+    "icon": "▦",
+    "label": "分区跑图",
+    "cat": "gen",
+    "file": "tile.html",
+    "width": 760,
+    "height": 660,
+    "ready": true
+  },
+  {
     "id": "refs",
     "icon": "🖼️",
     "label": "参考图",
+    "cat": "gen",
     "file": "refs.html",
-    "width": 380,
-    "height": 132,
-    "ready": true
-  },
-  {
-    "id": "progress",
-    "icon": "📈",
-    "label": "生图进度",
-    "file": "progress.html",
-    "width": 400,
-    "height": 520,
-    "ready": true
-  },
-  {
-    "id": "logs",
-    "icon": "📜",
-    "label": "生图日志",
-    "file": "logs.html",
-    "width": 420,
-    "height": 460,
+    "width": 512,
+    "height": 300,
     "ready": true
   },
   {
     "id": "anti",
     "icon": "🛡️",
     "label": "抗截断",
+    "cat": "gen",
     "file": "anti.html",
     "width": 380,
     "height": 330,
     "ready": true
   },
   {
-    "id": "lock",
-    "icon": "🔒",
-    "label": "锁定",
-    "file": "lock.html",
-    "width": 320,
-    "height": 200,
-    "ready": true
-  },
-  {
-    "id": "batchall",
-    "icon": "📚",
-    "label": "批处理",
-    "file": "batchall.html",
-    "width": 320,
-    "height": 210,
-    "ready": true
-  },
-  {
-    "id": "autofix",
-    "icon": "🛠️",
-    "label": "自动修图",
-    "file": "autofix.html",
-    "width": 420,
-    "height": 640,
-    "ready": true
-  },
-  {
-    "id": "fx",
-    "icon": "✨",
-    "label": "特效",
-    "file": "fx.html",
-    "width": 380,
-    "height": 520,
-    "ready": true
-  },
-  {
-    "id": "colorcal",
-    "icon": "🎛️",
-    "label": "校色",
-    "file": "colorcal.html",
-    "width": 380,
-    "height": 330,
-    "ready": true
-  },
-  {
-    "id": "align",
-    "icon": "🎯",
-    "label": "对齐",
-    "file": "align.html",
-    "width": 240,
-    "height": 220,
-    "ready": true
-  },
-  {
     "id": "forge",
     "icon": "🔨",
     "label": "Forge",
+    "cat": "gen",
     "file": "forge.html",
     "width": 400,
     "height": 640,
@@ -132,6 +64,7 @@
     "id": "comfy",
     "icon": "🧩",
     "label": "ComfyUI",
+    "cat": "gen",
     "file": "comfy.html",
     "width": 400,
     "height": 600,
@@ -141,6 +74,8 @@
     "id": "composite",
     "icon": "🧩",
     "label": "半合成",
+    "cat": "fx",
+    "hidden": true,
     "file": "composite.html",
     "width": 380,
     "height": 520,
@@ -150,167 +85,81 @@
     "id": "relight",
     "icon": "💡",
     "label": "打光",
+    "cat": "fx",
+    "hidden": true,
     "file": "relight.html",
     "width": 380,
     "height": 600,
     "ready": true
   },
   {
-    "id": "glow",
-    "icon": "🌟",
-    "label": "辉光",
-    "file": "glow.html",
-    "width": 720,
-    "height": 600,
-    "ready": true
-  },
-  {
-    "id": "recolor",
-    "icon": "🎨",
-    "label": "批量改色",
-    "file": "recolor.html",
-    "width": 980,
-    "height": 660,
-    "ready": true
-  },
-  {
-    "id": "skinmatch",
-    "icon": "🧑‍🦰",
-    "label": "肤色统一",
-    "file": "skinmatch.html",
-    "width": 720,
-    "height": 560,
-    "ready": true
-  },
-  {
-    "id": "proportion",
-    "icon": "📏",
-    "label": "比例测量",
-    "file": "proportion.html",
-    "width": 760,
-    "height": 580,
-    "ready": true
-  },
-  {
-    "id": "whitebg",
-    "icon": "⚪",
-    "label": "白底净化",
-    "file": "whitebg.html",
-    "width": 760,
-    "height": 580,
-    "ready": true
-  },
-  {
-    "id": "shineremove",
+    "id": "fx",
     "icon": "✨",
-    "label": "去油光",
-    "file": "shineremove.html",
-    "width": 760,
-    "height": 580,
+    "label": "特效",
+    "cat": "fx",
+    "hidden": true,
+    "file": "fx.html",
+    "width": 380,
+    "height": 520,
     "ready": true
   },
   {
-    "id": "garment-retouch",
-    "icon": "🧵",
-    "label": "服装精修",
-    "file": "garment-retouch.html",
-    "width": 820,
-    "height": 660,
-    "ready": true
-  },
-  {
-    "id": "wrinkle",
-    "icon": "🧵",
-    "label": "褶皱优化",
-    "file": "wrinkle.html",
-    "width": 760,
-    "height": 580,
-    "ready": true
-  },
-  {
-    "id": "skintexture",
-    "icon": "🧴",
-    "label": "皮肤精修",
-    "file": "skintexture.html",
-    "width": 760,
-    "height": 580,
-    "ready": true
-  },
-  {
-    "id": "material",
-    "icon": "💎",
-    "label": "材质增强",
-    "file": "material.html",
-    "width": 760,
-    "height": 580,
-    "ready": true
-  },
-  {
-    "id": "defectclean",
-    "label": "瑕疵清理",
-    "file": "defectclean.html",
-    "width": 760,
-    "height": 580,
-    "ready": true
-  },
-  {
-    "id": "toneunify",
-    "icon": "🎨",
-    "label": "色调统一",
-    "file": "toneunify.html",
-    "width": 800,
+    "id": "fxcombo",
+    "icon": "✦",
+    "label": "特效半合成",
+    "cat": "fx",
+    "file": "fxcombo.html",
+    "width": 440,
     "height": 600,
     "ready": true
   },
   {
-    "id": "shadow",
-    "icon": "🫥",
-    "label": "智能阴影",
-    "file": "shadow.html",
-    "width": 760,
-    "height": 580,
+    "id": "progress",
+    "icon": "📈",
+    "label": "生图进度",
+    "cat": "gen",
+    "file": "progress.html",
+    "width": 400,
+    "height": 520,
     "ready": true
   },
   {
-    "id": "productalign",
+    "id": "logs",
+    "icon": "📜",
+    "label": "生图日志",
+    "cat": "gen",
+    "file": "logs.html",
+    "width": 420,
+    "height": 460,
+    "ready": true
+  },
+  {
+    "id": "align",
+    "hidden": true,
+    "disabled": true,
     "icon": "🎯",
-    "label": "产品对齐",
-    "file": "productalign.html",
-    "width": 780,
-    "height": 600,
+    "label": "回图对齐",
+    "cat": "gen",
+    "file": "align.html",
+    "width": 240,
+    "height": 220,
     "ready": true
   },
   {
-    "id": "edgeclean",
-    "icon": "🪒",
-    "label": "边缘净化",
-    "file": "edgeclean.html",
-    "width": 760,
-    "height": 580,
-    "ready": true
-  },
-  {
-    "id": "qualitycheck",
-    "icon": "🔍",
-    "label": "精修质检",
-    "file": "qualitycheck.html",
-    "width": 780,
-    "height": 600,
-    "ready": true
-  },
-  {
-    "id": "layersplit",
-    "icon": "🗂️",
-    "label": "图层拆分",
-    "file": "layersplit.html",
-    "width": 720,
-    "height": 600,
+    "id": "colorcal",
+    "icon": "🎛️",
+    "label": "色彩校准",
+    "cat": "gen",
+    "file": "colorcal.html",
+    "width": 380,
+    "height": 330,
     "ready": true
   },
   {
     "id": "prompts",
     "icon": "📚",
     "label": "提示词库",
+    "cat": "gen",
     "file": "prompts.html",
     "width": 400,
     "height": 560,
@@ -323,72 +172,333 @@
     "id": "fav",
     "icon": "❤️",
     "label": "甄选",
+    "cat": "gen",
     "file": "fav.html",
     "width": 300,
     "height": 420,
     "ready": true
   },
   {
+    "id": "chat",
+    "icon": "💬",
+    "label": "AI对话",
+    "cat": "other",
+    "file": "chat.html",
+    "width": 760,
+    "height": 620,
+    "ready": true
+  },
+  {
+    "id": "compare",
+    "icon": "◩",
+    "label": "修图对比",
+    "cat": "other",
+    "file": "compare/index.html",
+    "width": 1414,
+    "height": 918,
+    "ready": true
+  },
+  {
+    "id": "reel",
+    "icon": "▷",
+    "label": "修图成片",
+    "cat": "other",
+    "file": "reel/index.html",
+    "width": 1430,
+    "height": 931,
+    "ready": true
+  },
+  {
+    "id": "collage",
+    "icon": "▤",
+    "label": "自动排版",
+    "cat": "other",
+    "file": "collage/index.html",
+    "width": 1420,
+    "height": 922,
+    "ready": true
+  },
+  {
+    "id": "autofix",
+    "icon": "🛠️",
+    "label": "自动修图",
+    "cat": "other",
+    "file": "autofix.html",
+    "width": 420,
+    "height": 640,
+    "ready": true
+  },
+  {
     "id": "qpresets",
     "icon": "⚡",
-    "label": "快捷预设",
+    "label": "快捷动作",
+    "cat": "manual",
     "file": "qpresets.html",
     "width": 300,
     "height": 460,
     "ready": true
   },
   {
+    "id": "glow",
+    "icon": "🌟",
+    "label": "滤镜库",
+    "cat": "fx",
+    "file": "glow.html",
+    "width": 720,
+    "height": 600,
+    "ready": true
+  },
+  {
+    "id": "portrait",
+    "icon": "🪞",
+    "label": "人像精修",
+    "cat": "manual",
+    "file": "portrait.html",
+    "width": 940,
+    "height": 700,
+    "ready": true
+  },
+  {
+    "id": "recolor",
+    "icon": "🎨",
+    "label": "批量改色",
+    "file": "recolor.html",
+    "width": 980,
+    "height": 660,
+    "ready": true,
+    "cat": "retouch"
+  },
+  {
+    "id": "skinmatch",
+    "icon": "🧑‍🦰",
+    "label": "肤色统一",
+    "file": "skinmatch.html",
+    "width": 720,
+    "height": 560,
+    "ready": true,
+    "cat": "retouch"
+  },
+  {
+    "id": "proportion",
+    "icon": "📏",
+    "label": "比例测量",
+    "file": "proportion.html",
+    "width": 760,
+    "height": 580,
+    "ready": true,
+    "cat": "retouch"
+  },
+  {
+    "id": "whitebg",
+    "icon": "⚪",
+    "label": "白底净化",
+    "file": "whitebg.html",
+    "width": 760,
+    "height": 580,
+    "ready": true,
+    "cat": "retouch"
+  },
+  {
+    "id": "shineremove",
+    "icon": "✨",
+    "label": "去油光",
+    "file": "shineremove.html",
+    "width": 760,
+    "height": 580,
+    "ready": true,
+    "cat": "retouch"
+  },
+  {
+    "id": "garment-retouch",
+    "icon": "🧵",
+    "label": "服装精修",
+    "file": "garment-retouch.html",
+    "width": 820,
+    "height": 660,
+    "ready": true,
+    "cat": "retouch"
+  },
+  {
+    "id": "wrinkle",
+    "icon": "🧵",
+    "label": "褶皱优化",
+    "file": "wrinkle.html",
+    "width": 760,
+    "height": 580,
+    "ready": true,
+    "cat": "retouch"
+  },
+  {
+    "id": "skintexture",
+    "icon": "🧴",
+    "label": "皮肤精修",
+    "file": "skintexture.html",
+    "width": 760,
+    "height": 580,
+    "ready": true,
+    "cat": "retouch"
+  },
+  {
+    "id": "material",
+    "icon": "💎",
+    "label": "材质增强",
+    "file": "material.html",
+    "width": 760,
+    "height": 580,
+    "ready": true,
+    "cat": "retouch"
+  },
+  {
+    "id": "defectclean",
+    "label": "瑕疵清理",
+    "file": "defectclean.html",
+    "width": 760,
+    "height": 580,
+    "ready": true,
+    "cat": "retouch"
+  },
+  {
+    "id": "toneunify",
+    "icon": "🎨",
+    "label": "色调统一",
+    "file": "toneunify.html",
+    "width": 800,
+    "height": 600,
+    "ready": true,
+    "cat": "retouch"
+  },
+  {
+    "id": "shadow",
+    "icon": "🫥",
+    "label": "智能阴影",
+    "file": "shadow.html",
+    "width": 760,
+    "height": 580,
+    "ready": true,
+    "cat": "retouch"
+  },
+  {
+    "id": "productalign",
+    "icon": "🎯",
+    "label": "产品对齐",
+    "file": "productalign.html",
+    "width": 780,
+    "height": 600,
+    "ready": true,
+    "cat": "retouch"
+  },
+  {
+    "id": "edgeclean",
+    "icon": "🪒",
+    "label": "边缘净化",
+    "file": "edgeclean.html",
+    "width": 760,
+    "height": 580,
+    "ready": true,
+    "cat": "retouch"
+  },
+  {
+    "id": "qualitycheck",
+    "icon": "🔍",
+    "label": "精修质检",
+    "file": "qualitycheck.html",
+    "width": 780,
+    "height": 600,
+    "ready": true,
+    "cat": "retouch"
+  },
+  {
+    "id": "layersplit",
+    "icon": "🗂️",
+    "label": "图层拆分",
+    "file": "layersplit.html",
+    "width": 720,
+    "height": 600,
+    "ready": true,
+    "cat": "retouch"
+  },
+  {
+    "id": "lock",
+    "icon": "🔒",
+    "label": "布局锁定",
+    "cat": "other",
+    "file": "lock.html",
+    "width": 320,
+    "height": 200,
+    "ready": true
+  },
+  {
+    "id": "batchall",
+    "icon": "🗂️",
+    "label": "批处理",
+    "cat": "fx",
+    "noCard": true,
+    "file": "batchall.html",
+    "width": 320,
+    "height": 200,
+    "ready": true
+  },
+  {
     "id": "layout",
     "icon": "🧩",
-    "label": "快速布局",
+    "label": "布局重置",
+    "cat": "other",
     "file": "layout.html",
     "width": 280,
     "height": 240,
     "ready": true
   },
   {
-    "id": "pee",
-    "icon": "🚽",
-    "label": "尿尿提醒",
-    "file": "pee.html",
-    "width": 280,
-    "height": 122,
-    "ready": true
-  },
-  {
-    "id": "chat",
-    "icon": "💬",
-    "label": "AI对话",
-    "file": "chat.html",
-    "width": 420,
-    "height": 580,
-    "ready": true
-  },
-  {
     "id": "settings",
     "icon": "⚙️",
-    "label": "设置",
+    "label": "外观设置",
+    "cat": "other",
     "file": "settings.html",
     "width": 360,
     "height": 520,
     "ready": true
   },
   {
-    "id": "statement",
-    "icon": "📄",
-    "label": "声明",
-    "file": "statement.html",
-    "width": 360,
-    "height": 340,
-    "ready": true
-  },
-  {
     "id": "updater",
     "icon": "🔄",
-    "label": "更新",
+    "label": "更新 · 测试中",
+    "cat": "other",
     "file": "updater.html",
     "width": 340,
     "height": 440,
+    "ready": true,
+    "disabled": true
+  },
+  {
+    "id": "statement",
+    "icon": "📄",
+    "label": "声明",
+    "cat": "other",
+    "file": "statement.html",
+    "width": 360,
+    "height": 340,
+    "ready": true,
+    "hidden": true,
+    "disabled": true
+  },
+  {
+    "id": "pee",
+    "icon": "🚽",
+    "label": "尿尿提醒",
+    "cat": "other",
+    "file": "pee.html",
+    "width": 280,
+    "height": 122,
+    "ready": true
+  },
+  {
+    "id": "diagnose",
+    "icon": "🩺",
+    "label": "诊断反馈",
+    "cat": "other",
+    "file": "diagnose.html",
+    "width": 380,
+    "height": 430,
     "ready": true
   }
 ]

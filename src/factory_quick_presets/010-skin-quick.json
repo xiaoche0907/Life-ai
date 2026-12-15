@@ -77,8 +77,7 @@
         "_value": "skinTone"
       },
       "fuzziness": "{{fuzz}}",
-      "detectFaces": true,
-      "_note": "肤色自动蒙版（画面里没有肤色/上面开着观察组时会失败，届时整层生效请手动画蒙版）"
+      "detectFaces": true
     },
     {
       "_obj": "make",
@@ -93,8 +92,7 @@
       "using": {
         "_enum": "userMaskEnabled",
         "_value": "revealSelection"
-      },
-      "_note": "肤色蒙版"
+      }
     },
     {
       "_obj": "set",

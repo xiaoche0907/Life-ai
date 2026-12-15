@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<link rel="stylesheet" href="theme.css" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  #card { position: absolute; inset: 12px 66px 12px 12px; border-radius: 22px; display: flex; flex-direction: column; overflow: hidden; color: var(--text); }
+  #head { position: absolute; top: 12px; right: 12px; width: 44px; height: 28px; display: flex; justify-content: center; align-items: center; cursor: grab; }
+  #head:active { cursor: grabbing; }
+  #tabs { position: absolute; top: 48px; right: 12px; width: 44px; display: flex; flex-direction: column; gap: 6px; }
+  #tabs .tab { width: 100%; min-height: 36px; padding: 7px 3px; border: 1px solid color-mix(in srgb,var(--text-dim) 32%,transparent); border-radius: 8px; font: inherit; font-size: calc(11px * var(--fz,1)); line-height: 1.3; color: var(--text-dim); cursor: pointer; background: var(--option-bg) !important; overflow-wrap: anywhere; text-wrap: balance; }
+  #tabs .tab:hover { background: color-mix(in srgb,var(--accent) 10%,var(--option-bg)) !important; }
+  #tabs .tab.on { background: color-mix(in srgb,var(--accent) 20%,var(--option-bg)) !important; border-color: var(--accent-border); color: var(--accent-text); font-weight: 600; }
+  #headRight { display: flex; align-items: center; gap: 6px; }
+  #head .lg-return { opacity: .7; }
+  #head .lg-return:hover { opacity: 1; }
+  #card > .card-gen-settings { margin: 12px 12px 6px; }
+  body.light-studio #card > .card-gen-settings, body.light-studio #genModels { display:none!important; }
+  #genStatus { flex: none; padding: 0 12px 4px; font-size: 11px; color: var(--text-dim); overflow-wrap: anywhere; }
+  #genStatus:empty { display: none; }
+  #frames { flex: 1; position: relative; min-height: 0; }
+  #frames > iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; display: none; }
+  #frames > iframe.on { display: block; }
+  #studioTitle { display:none; }
+  body.light-studio #card { padding-top:32px; }
+  body.light-studio #head { left:12px; width:auto; justify-content:space-between; z-index:2; }
+  body.light-studio #studioTitle { display:flex; align-items:center; flex:1; height:100%; padding-left:12px; color:var(--text); font-size:13px; font-weight:600; }
+  body.light-studio #headRight { width:44px; justify-content:center; }
+</style>
+</head>
+<body data-arm-ids="fx composite relight" data-generation-group="fxcombo">
+<div id="card" class="lg">
+  <div id="genStatus" role="status" aria-live="polite"></div>
+  <div id="frames"></div>
+</div>
+<div id="head"><span id="studioTitle" title="拖动卡片"></span><div id="headRight"></div></div>
+<div id="tabs" data-pass data-nodrag role="tablist" aria-label="功能切换" aria-orientation="vertical">
+  <button class="tab" data-t="fx" data-pass role="tab">特效</button>
+  <button class="tab" data-t="composite" data-pass role="tab">半合成</button>
+  <button class="tab" data-t="relight" data-pass role="tab">人像打光</button>
+  <button class="tab" data-t="space-light" data-pass role="tab">空间打光</button>
+  <button class="tab" data-t="relight-ai" data-pass role="tab">生成式打光</button>
+</div>
+<script src="icons.js"></script>
+<script src="card-generate.js"></script>
+<script src="glass.js"></script>
+<script>
+(function () {
+  const SRC = { fx: 'fx.html', composite: 'composite.html', relight: 'lighting-studio.html?mode=portrait', 'space-light': 'lighting-studio.html?mode=space', 'relight-ai': 'relight.html' };
+  const loaded = {};
+  let cur = '';
+  try { cur = localStorage.getItem('fxcombo.tab') || ''; } catch (e) { cur = ''; }
+  if (!SRC[cur]) cur = 'fx';
+  function fit(f) {
+    try {
+      const d = f.contentDocument;
+      if (!d || d.getElementById('fxcombo-fit')) return;
+      const st = d.createElement('style');
+      st.id = 'fxcombo-fit';
+      st.textContent = '#card{inset:0 !important;border-radius:0 !important;background:transparent !important;box-shadow:none !important;}#head,#modeTabs{display:none !important;}#body{padding-top:6px !important;}';
+      d.head.appendChild(st);
+    } catch (e) {}
+  }
+  function show(k) {
+    if (!SRC[k]) return;
+    if(k!==cur&&loaded[cur]?.dataset.ready&&(cur==='relight'||cur==='space-light')){
+      const child=loaded[cur].contentWindow;
+      child.dispatchEvent(new child.Event('studio-deactivate'));
+    }
+    const page = k;
+    cur = k;
+    document.body.classList.toggle('light-studio',k==='relight'||k==='space-light');
+    document.getElementById('studioTitle').textContent=document.querySelector('#tabs [data-t="'+k+'"]').textContent;
+    if (!loaded[page]) {
+      const f = document.createElement('iframe');
+      f.src = SRC[k];
+      f.addEventListener('load', () => {
+        f.dataset.ready = 'true';
+        fit(f);
+        if (page === 'relight-ai') f.contentWindow.setRelightMode('ai');
+      });
+      document.getElementById('frames').appendChild(f);
+      loaded[page] = f;
+    }
+    for (const id of Object.keys(loaded)) loaded[id].classList.toggle('on', id === page);
+    if (loaded[page].dataset.ready) {
+      const child = loaded[page].contentWindow;
+      if (page === 'relight-ai') child.setRelightMode('ai');
+      if (page === 'relight' || page === 'space-light') child.dispatchEvent(new child.Event('studio-activate'));
+    }
+    document.querySelectorAll('#tabs .tab').forEach((t) => { const selected = t.getAttribute('data-t') === k; t.classList.toggle('on', selected); t.setAttribute('aria-selected', String(selected)); });
+    try { localStorage.setItem('fxcombo.tab', k); } catch (e) {}
+  }
+  document.querySelectorAll('#tabs .tab').forEach((t) => {
+    t.addEventListener('click', () => show(t.getAttribute('data-t')));
+  });
+  show(cur);
+})();
+</script>
+</body>
+</html>

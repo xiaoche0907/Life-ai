@@ -28,13 +28,14 @@
   .tile.err { border-color: var(--err); }
   .tile .ico { flex-shrink: 0; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; color: var(--accent-text); font-size: 12px; }
   .tile .ico svg { width: 16px; height: 16px; }
-  .tile .name { flex: 1; min-width: 0; font-size: 12px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile .name { flex: 1; min-width: 0; font-size: 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tile .spin { width: 11px; height: 11px; border: 2px solid var(--btn-bg-hover); border-top-color: var(--accent-text); border-radius: 50%; animation: spin 0.8s linear infinite; display: none; flex-shrink: 0; }
   .tile.busy .spin { display: block; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  /* 编辑模式：瓦片右上角 ✕（二段确认），点瓦片=编辑 */
+
   .tile .del { display: none; position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--btn-bg-hover); color: var(--text); align-items: center; justify-content: center; font-size: 10px; border: 1px solid var(--inset-border); }
   .tile .del svg { width: 10px; height: 10px; }
+  .tile .del:hover { color: var(--err); }
   .tile .del.confirm { background: color-mix(in srgb, var(--err) 45%, transparent); color: #fff; border-color: var(--err); width: auto; padding: 0 6px; font-size: 10px; }
   #list.edit .tile .del { display: flex; }
   #list.edit .tile { border-style: dashed; }
@@ -43,10 +44,10 @@
   #foot { display: flex; align-items: center; gap: 8px; padding: 0 14px 10px; min-height: 26px; }
   #status { flex: 1; font-size: 10.5px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #status.ok { color: var(--ok, #30d158); } #status.err { color: var(--err); }
-  .mini { height: 24px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--inset-border); background: var(--btn-bg); color: var(--text); font-size: 10.5px; cursor: pointer; display: none; }
+  button.mini { height: 24px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--inset-border); background: var(--btn-bg); color: var(--text); font-size: 10.5px; cursor: pointer; display: none; }
   #list.edit ~ #foot .mini { display: inline-flex; align-items: center; }
   .mini.confirm { border-color: var(--err); color: var(--err); }
-  /* 编辑弹层（卡内覆盖，不用原生对话框——铁律9） */
+
   #dlg { display: none; position: absolute; inset: 0; background: rgba(10, 10, 14, 0.92); border-radius: 22px; padding: 14px; flex-direction: column; gap: 8px; overflow-y: auto; z-index: 20; }
   #dlg.on { display: flex; }
   #dlg::-webkit-scrollbar { width: 4px; }
@@ -75,18 +76,27 @@
   #dlg .btn.pri { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
   #dlgErr { font-size: 10.5px; color: var(--err); min-height: 12px; }
   .hint { font-size: 10px; color: var(--text-dim); line-height: 1.5; }
+
+  #card #list .tile { border: 1px solid color-mix(in srgb, var(--text) 28%, transparent) !important; background: var(--btn-bg) !important; box-shadow: inset 0 1px rgba(255,255,255,.05); }
+  #card #list .tile:hover { border-color: var(--accent-text) !important; background: var(--btn-bg-hover) !important; }
+  #card #list .tile.busy { border-color: var(--accent-text) !important; }
+  #card #list .tile.ok { border-color: var(--ok,#30d158) !important; }
+  #card #list .tile.err { border-color: var(--err) !important; }
+  #card .hbtn, #card button.mini, #card #dlg .btn, #card #icons .ic { border: 1px solid color-mix(in srgb, var(--text) 25%, transparent) !important; }
+  #card .hbtn:hover, #card .hbtn.on { border-color: var(--accent-border) !important; }
+  .portrait-preset { font: inherit; text-align:left; }
 </style>
 </head>
 <body>
 <script src="icons.js"></script>
 <div id="card" class="lg">
   <div id="head">
-    <span class="title"><span id="ico"></span>快捷预设</span>
+    <span class="title"><span id="ico"></span>快捷动作</span>
     <span class="sp"></span>
-    <div class="hbtn" id="btnAdd" data-pass title="新建预设：绑定 PS 动作面板里的动作，或复制现有预设改参数"></div>
-    <div class="hbtn" id="btnEdit" data-pass title="编辑模式：点预设改名/换图标/改参数，右上角 ✕ 删除"></div>
-    <div class="hbtn" id="btnFolder" data-pass title="打开预设文件夹（json 直接改也行）"></div>
-    <div class="hbtn" id="btnReload" data-pass title="重新读取预设"></div>
+    <div class="hbtn ico-btn" id="btnAdd" data-pass title="新建预设：绑定 PS 动作面板里的动作，或复制现有预设改参数"></div>
+    <div class="hbtn ico-btn" id="btnEdit" data-pass title="编辑模式：点预设改名/换图标/改参数，右上角 ✕ 删除"></div>
+    <div class="hbtn ico-btn" id="btnFolder" data-pass title="打开预设文件夹（json 直接改也行）"></div>
+    <div class="hbtn ico-btn" id="btnReload" data-pass title="重新读取预设"></div>
   </div>
   <div id="list"></div>
   <div id="foot">
@@ -94,7 +104,7 @@
     <button class="mini" id="btnRestore" data-pass title="清掉对出厂预设的改动和删除，用户自建的不受影响">恢复出厂</button>
   </div>
   <div id="dlg">
-    <div class="dt"><span id="dlgTitle">新建预设</span><span class="sp"></span><div class="hbtn" id="dlgClose" data-pass></div></div>
+    <div class="dt"><span id="dlgTitle">新建预设</span><span class="sp"></span><div class="hbtn ico-btn ico-del" id="dlgClose" data-pass></div></div>
     <div id="srcWrap">
       <label>来源</label>
       <div class="seg" id="srcSeg"><div data-src="action" class="on">播放 PS 动作</div><div data-src="copy">复制现有预设</div></div>
@@ -103,7 +113,7 @@
         <select id="selAct" data-pass><option value="">动作…</option></select>
       </div>
       <div id="srcCopy" class="row2" style="margin-top:6px; display:none"><select id="selBase" data-pass></select></div>
-      <div class="hint" id="srcHint">在 PS「动作」面板里录好的动作，这里绑成一个按钮。列表读不到=PS 没连上。</div>
+      <div class="hint" id="srcHint" data-note>在 PS「动作」面板里录好的动作，这里绑成一个按钮。列表读不到=PS 没连上。</div>
     </div>
     <label>名称</label><input type="text" id="fName" data-pass data-nodrag maxlength="40" placeholder="按钮上显示的名字" />
     <div class="row2">
@@ -124,19 +134,112 @@
   const ICONS = Object.keys(I).filter((k) => k.startsWith('qp-') && !['qp-plus', 'qp-edit', 'qp-x', 'qp-check'].includes(k));
   const GROUPS = ['皮肤', '观察', '图层', '输出', '自定义'];
   const iconHtml = (name) => (name && I[name]) ? I[name] : (name ? '<span>' + String(name).slice(0, 2) + '</span>' : (I['qp-bolt'] || ''));
-  let presets = [], editMode = false, actionSets = null;
+  let presets = [], portraitPresets = [], editMode = false, actionSets = null, reloadVersion = 0;
+  const runningActions = new Set();
   const setStatus = (t, cls) => { const s = $('status'); s.textContent = t || ''; s.className = cls || ''; };
   const flash = (t, cls, ms) => { setStatus(t, cls); setTimeout(() => setStatus(''), ms || 1800); };
+
+  const EDIT_TOOLS = [
+    { k: 'subject', name: '抠主体', ico: 'cut-subject', tip: '把 PS 里当前选中那一层的主体做成选区（收缩、羽化各 1 像素）' },
+    { k: 'background', name: '抠背景', ico: 'cut-bg', tip: '把 PS 里当前选中那一层主体以外的部分做成选区（收缩、羽化各 1 像素）' },
+    { k: 'objects', name: '抠物品', ico: 'cut-obj', tip: '弹出这一层的大图，点选要的物件（Shift 多选），确定后做成选区' },
+    { k: 'blur', name: '虚化', ico: 'fx-blur', tip: '弹出这一层的大图，按远近自动景深虚化（主体保持清晰），胶囊条调强弱，点图贴进 PS' },
+    { k: 'haze', name: '空气透视', ico: 'fx-haze', tip: '弹出这一层的大图，主体往后越远雾越浓，胶囊条调浓淡，点图贴进 PS' },
+  ];
+
+  const toolRuns = new Map();
+  function updateTool(s) {
+    const tool = EDIT_TOOLS.find(t => t.k === s?.mode);
+    if (!tool) return;
+    const current = $('list').querySelector('[data-tool="' + tool.k + '"]');
+    const prev = toolRuns.get(tool.k);
+    clearTimeout(prev?.timer);
+    current?.classList.remove('ok', 'err');
+    if (s.state === 'running') {
+      current?.classList.add('busy');
+      const run = { phase:s.phase };
+      toolRuns.set(tool.k, run);
+      const action = s.phase === 'apply' ? '正在贴回' : s.phase === 'quality' ? '正在更新预览' : '执行中';
+      setStatus('⚡ ' + tool.name + ' ' + action + '…');
+
+      const check = async () => {
+        const depth = tool.k === 'blur' || tool.k === 'haze';
+        let status;
+        try { status = await (depth ? window.orange.depthfxStatus() : window.orange.cutoutStatus()); }
+        catch (e) { status = { error:e.message }; }
+        if (toolRuns.get(tool.k) !== run) return;
+        if (status?.busy === tool.k) run.timer = setTimeout(check, 2500);
+        else updateTool({mode:tool.k,state:'idle',error:status?.error});
+      };
+      run.timer = setTimeout(check, 2500);
+      return run;
+    }
+    toolRuns.delete(tool.k);
+    current?.classList.remove('busy');
+    if (s.cancelled) { setStatus(tool.name + ' 已取消'); return; }
+    if (s.error || s.ok === false) {
+      setStatus('✗ ' + tool.name + '：' + (s.error || '失败'), 'err');
+      current?.classList.add('err');
+    } else if (s.ok === undefined) {
+      setStatus('');
+    } else {
+      const done = s.ok ? '完成' : prev?.phase === 'quality' ? '预览已更新' : '已打开预览';
+      setStatus('✓ ' + tool.name + ' ' + done, 'ok');
+      current?.classList.add('ok');
+    }
+    if (current) setTimeout(() => current.classList.remove('ok', 'err'), 1500);
+  }
+  window.orange.onCutoutState(updateTool);
+  async function runTool(t) {
+    if (toolRuns.has(t.k)) return;
+    const pending = updateTool({ mode:t.k, state:'running' });
+    try {
+      const r = await (t.k === 'objects' ? window.orange.cutoutPickOpen()
+        : (t.k === 'blur' || t.k === 'haze') ? window.orange.depthfxOpen(t.k)
+        : window.orange.cutoutRun(t.k));
+      if (r?.ok) return;
+      throw new Error(r?.error || '启动失败');
+    } catch (e) {
+      if (toolRuns.get(t.k) === pending) updateTool({mode:t.k, state:'idle', ok:false, error:e.message});
+    }
+  }
+  let toolsOk = false;
+  function renderTools(list) {
+    if (!toolsOk || editMode) return;
+    const group = document.createElement('div'); group.className = 'grp'; group.textContent = '修图工具'; list.append(group);
+    for (const t of EDIT_TOOLS) {
+      const tile = document.createElement('button');
+      tile.className = 'tile'; tile.dataset.tool = t.k; tile.dataset.pass = '';
+      tile.title = t.tip; tile.setAttribute('aria-label', t.name);
+      tile.classList.toggle('busy', toolRuns.has(t.k));
+      tile.innerHTML = '<span class="ico">' + (I[t.ico] || '') + '</span><span class="name"></span><span class="spin"></span>';
+      tile.querySelector('.name').textContent = t.name;
+      tile.onclick = () => runTool(t);
+      list.append(tile);
+    }
+  }
   function render() {
     const list = $('list'); list.innerHTML = '';
     list.classList.toggle('edit', editMode); $('btnEdit').classList.toggle('on', editMode);
-    if (!presets.length) { list.innerHTML = '<div id="empty">还没有预设<br>点 ＋ 绑定一个 PS 动作，或点右上角文件夹往里放 json</div>'; return; }
+    renderTools(list);
+    if (portraitPresets.length) {
+      const group=document.createElement('div');group.className='grp';group.textContent='人像预设';list.append(group);
+      for (const p of portraitPresets) {
+        const tile=document.createElement('button');tile.className='tile portrait-preset';tile.dataset.portraitId=p.id;tile.dataset.pass='';tile.dataset.toolTip=p.name;tile.setAttribute('aria-label',p.name);
+        tile.classList.toggle('busy',runningActions.has('portrait:'+p.id));
+        tile.innerHTML='<span class="ico">'+(I.portrait||I.qpresets)+'</span><span class="name"></span><span class="spin"></span>';
+        tile.querySelector('.name').textContent=p.name;
+        tile.onclick=()=>{if(editMode){flash('在人像精修中修改并保存这套预设');return;}runAction(tile,'portrait:'+p.id,p.name,()=>window.orange.portrait('quick-preset',{id:p.id}));};
+        list.append(tile);
+      }
+    }
+    if (!presets.length) { list.insertAdjacentHTML('beforeend', '<div id="empty">暂无 PS 动作<br>点 ＋ 绑定动作，或点文件夹添加 JSON 预设</div>'); return; }
     let lastGrp = null;
     for (const p of presets) {
       const g = p.group || '其它';
       if (g !== lastGrp) { const h = document.createElement('div'); h.className = 'grp'; h.textContent = g; list.appendChild(h); lastGrp = g; }
       const t = document.createElement('div');
-      t.className = 'tile' + (p.modified ? ' modified' : ''); t.dataset.pid = p.id; t.setAttribute('data-pass', ''); t.title = (p.desc || '') + (editMode ? '\n（编辑模式：点击=编辑）' : '');
+      t.className = 'tile' + (p.modified ? ' modified' : '') + (runningActions.has('action:'+p.id) ? ' busy' : ''); t.dataset.pid = p.id; t.setAttribute('data-pass', ''); t.title = (p.desc || '') + (editMode ? '\n（编辑模式：点击=编辑）' : '');
       t.innerHTML = '<span class="ico"></span><span class="name"></span><span class="spin"></span><span class="del" data-pass title="删除"></span>';
       t.querySelector('.ico').innerHTML = iconHtml(p.icon);
       t.querySelector('.name').textContent = p.label;
@@ -144,7 +247,7 @@
       list.appendChild(t);
     }
   }
-  // 容器级事件委托（铁律13）：执行 / 编辑 / 删除（二段确认）
+
   let delArm = null, delTimer = null;
   $('list').addEventListener('click', async (e) => {
     const del = e.target.closest('.del');
@@ -158,19 +261,44 @@
       return;
     }
     if (editMode) { openDlg(p); return; }
-    if (tile.classList.contains('busy')) return;
-    tile.classList.remove('ok', 'err'); tile.classList.add('busy');
-    setStatus('⚡ ' + p.label + ' 执行中…');
-    try { window.orange.glassLog && window.orange.glassLog('[qpresets] 点击 ' + id); } catch (_) {}
-    let r = null;
-    try { r = await window.orange.qpRun(id); } catch (err) { r = { ok: false, error: (err && err.message) || String(err) }; }
-    tile.classList.remove('busy'); tile.classList.add(r && r.ok ? 'ok' : 'err');
-    setStatus(r && r.ok ? ('✓ ' + p.label + ' 完成' + (r.notes && r.notes.length ? '（' + r.notes.join('；') + '）' : '')) : ('✗ ' + p.label + '：' + ((r && r.error) || '失败')), r && r.ok ? 'ok' : 'err');
-    setTimeout(() => tile.classList.remove('ok', 'err'), 1500);
+    await runAction(tile,'action:'+id,p.label,()=>window.orange.qpRun(id));
   });
-  async function reload() { presets = await window.orange.qpList(); render(); }
+  async function runAction(tile,key,label,execute) {
+    if(runningActions.has(key))return;
+    runningActions.add(key);tile.classList.remove('ok','err');tile.classList.add('busy');
+    setStatus('⚡ '+label+' 执行中…');
+    let result;
+    try{result=await execute();}catch(error){result={ok:false,error:error.message};}
+    finally{runningActions.delete(key);}
+
+    const current=key.startsWith('portrait:')?[...document.querySelectorAll('[data-portrait-id]')].find(e=>e.dataset.portraitId===key.slice(9)):[...document.querySelectorAll('[data-pid]')].find(e=>e.dataset.pid===key.slice(7));
+    if(current){current.classList.remove('busy');current.classList.add(result?.ok?'ok':'err');setTimeout(()=>current.classList.remove('ok','err'),1500);}
+    setStatus(result?.ok?'✓ '+label+' 完成'+(result.notes?.length?'（'+result.notes.join('；')+'）':''):'✗ '+label+'：'+(result?.error||'失败'),result?.ok?'ok':'err');
+  }
+  async function reload() {
+    const version=++reloadVersion;
+    const results=await Promise.allSettled([window.orange.qpList(),window.orange.portrait('presets')]);
+    if(version!==reloadVersion)return;
+    const [actions,portrait]=results;
+    if(actions.status==='fulfilled')presets=Array.isArray(actions.value)?actions.value:[];
+    if(portrait.status==='fulfilled'&&portrait.value?.ok)portraitPresets=(portrait.value.presets||[]).map(p=>({id:p.id,name:p.name}));
+    render();
+    const failed=results.some(r=>r.status==='rejected')||(portrait.status==='fulfilled'&&!portrait.value?.ok);
+    if(failed)setStatus('部分预设读取失败，请重新读取','err');
+    return !failed;
+  }
+  window.orange.onPortraitPresetsChanged(reload);
+
+  window.orange.cutoutStatus().then(status => {
+    toolsOk = true;
+    if (status?.busy && !toolRuns.has(status.busy)) updateTool({mode:status.busy,state:'running'});
+    render();
+  }).catch(() => { toolsOk = false; });
+  window.orange.depthfxStatus().then(status => {
+    if (status?.busy && !toolRuns.has(status.busy)) updateTool({mode:status.busy,state:'running'});
+  }).catch(() => {});
   $('btnFolder').addEventListener('click', () => window.orange.qpOpenFolder());
-  $('btnReload').addEventListener('click', async () => { await reload(); flash('已重新读取 ' + presets.length + ' 个预设'); });
+  $('btnReload').addEventListener('click', async () => { if(await reload())flash('已重新读取 ' + (presets.length+portraitPresets.length) + ' 个预设'); });
   $('btnEdit').addEventListener('click', () => { editMode = !editMode; render(); setStatus(editMode ? '编辑模式：点预设改名/换图标/改参数，✕ 删除' : ''); });
   let restoreArm = false, restoreTimer = null;
   $('btnRestore').addEventListener('click', async () => {
@@ -179,9 +307,9 @@
     clearTimeout(restoreTimer); restoreArm = false; b.classList.remove('confirm'); b.textContent = '恢复出厂';
     const r = await window.orange.qpRestore(); await reload(); flash('已恢复出厂预设（清掉 ' + ((r && r.restored) || 0) + ' 条改动）', 'ok', 2500);
   });
-  // ---------- 编辑弹层 ----------
-  let dlgState = null;   // { id?, source:'action'|'copy', icon, params }
-  function buildIcons(sel) { const box = $('icons'); box.innerHTML = ''; for (const k of ICONS) { const d = document.createElement('div'); d.className = 'ic' + (k === sel ? ' sel' : ''); d.dataset.icon = k; d.setAttribute('data-pass', ''); d.innerHTML = I[k]; d.title = k.replace(/^qp-/, ''); box.appendChild(d); } }
+
+  let dlgState = null;
+  function buildIcons(sel) { const box = $('icons'); box.innerHTML = ''; for (const k of ICONS) { const d = document.createElement('div'); d.className = 'ic ico-btn' + (k === sel ? ' sel' : ''); d.dataset.icon = k; d.setAttribute('data-pass', ''); d.innerHTML = I[k]; d.title = k.replace(/^qp-/, ''); box.appendChild(d); } }
   $('icons').addEventListener('click', (e) => { const d = e.target.closest('.ic'); if (!d) return; dlgState.icon = d.dataset.icon; [...$('icons').children].forEach((x) => x.classList.toggle('sel', x === d)); });
   function buildGroups(cur) { const s = $('fGroup'); s.innerHTML = ''; const gs = [...new Set(GROUPS.concat(presets.map((p) => p.group).filter(Boolean)))]; if (cur && !gs.includes(cur)) gs.push(cur); for (const g of gs) { const o = document.createElement('option'); o.value = g; o.textContent = g; s.appendChild(o); } const o2 = document.createElement('option'); o2.value = '__new'; o2.textContent = '新分组…'; s.appendChild(o2); s.value = cur || '自定义'; }
   function buildParams(params) { const box = $('params'); box.innerHTML = ''; const ks = Object.keys(params || {}); $('paramsWrap').style.display = ks.length ? '' : 'none'; for (const k of ks) { const row = document.createElement('div'); row.className = 'pv'; row.innerHTML = '<span></span><input type="number" step="any" data-pass data-nodrag />'; row.querySelector('span').textContent = k; row.querySelector('span').title = k; const inp = row.querySelector('input'); inp.value = params[k]; inp.dataset.k = k; box.appendChild(row); } }
@@ -226,12 +354,15 @@
     }
     const r = await window.orange.qpSave(payload);
     if (!r || !r.ok) { $('dlgErr').textContent = (r && r.error) || '保存失败'; return; }
-    closeDlg(); await reload(); flash((dlgState && dlgState.id) ? '已保存' : '已新建「' + label + '」', 'ok');
+
+    const wasEdit = !!(dlgState && dlgState.id);
+    closeDlg(); await reload(); flash(wasEdit ? '已保存' : '已新建「' + label + '」', 'ok');
   });
   $('btnAdd').addEventListener('click', () => openDlg(null));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('dlg').classList.contains('on')) reload(); });
   reload();
 </script>
 <script src="glass.js"></script>
+<script src="sleeve-tooltip.js"></script>
 </body>
 </html>

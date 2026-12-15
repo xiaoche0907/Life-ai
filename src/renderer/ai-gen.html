@@ -32,24 +32,30 @@
   }
   .hbtn:hover { background: var(--btn-bg-hover); }
   .hbtn.on { background: var(--accent-soft); }
-  /* 自动回传开关（0905用户裁定）：未激活明确变暗压灰，激活恢复彩色主题光——一眼分清 */
-  #btnReturn { opacity: 0.32; filter: grayscale(0.7); }
-  #btnReturn.on {
-    opacity: 1; filter: none;
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 1px var(--accent-border), 0 0 8px var(--accent-soft);
-  }
+
+
   .hbtn svg { width: 17px; height: 17px; }
   #psDot { width: 8px; height: 8px; border-radius: 50%; background: var(--err); margin-left: 4px; }
   #psDot.on { background: var(--ok); }
 
   #body { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 2px 14px 12px; overflow-y: auto; overflow-x: hidden; }
 
-  /* 设置页：打开时替换整个生图区域（这里是设置区不是生图区） */
+
   #settings { display: none; flex-direction: column; gap: 12px; }
-  #settings.show { display: flex; }
+
+
+
+
+
+  #settings.show { display: flex; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+  #settings.show > * { flex: none; }
+  #originalSettings:not([hidden]), #manualSettings:not([hidden]) {
+    display: flex; flex-direction: column; gap: 10px; min-width: 0;
+  }
+  #body.setmode { overflow: hidden; }
   #body.setmode #pills, #body.setmode #modelMenu { display: none; }
   .setLabel { font-size: 11px; color: var(--accent-text); letter-spacing: 1.5px; }
+  .setLabel.big { font-size: 14px; letter-spacing: .5px; font-weight: 600; }
   #settings input {
     width: 100%; height: 32px;
     border: 1px solid var(--inset-border); border-radius: 10px;
@@ -64,13 +70,12 @@
     font-size: 12px; padding: 0 8px; outline: none;
   }
   #settings select option { background: var(--option-bg); }
-  .setRow { display: flex; align-items: center; gap: 8px; }
+  .setRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+  .setRow > .mini { flex: none; }
   .setRow .grow { flex: 1; min-width: 0; }
-  /* 渠道两列并排（0908用户裁定）：影策|万有引力 一横排，其后自定义渠道两两一排（1108 恢复自定义） */
+
   #provGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  #btnAddProv { width: 100%; border: 1px dashed var(--inset-border); background: transparent; color: var(--text-dim); height: 34px; border-radius: 12px; cursor: pointer; font-size: 12px; }
-  #btnAddProv:hover { border-color: var(--accent-border); color: var(--accent-text); }
-  #provGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 420px) { #provGrid { grid-template-columns: minmax(0, 1fr); } }
   .provBox { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px; border-radius: 12px; background: var(--inset-bg); border: 1px solid var(--inset-border); }
   .provBox.off { opacity: 0.45; }
   .provHead { display: flex; align-items: center; gap: 6px; min-height: 22px; }
@@ -83,7 +88,7 @@
   .xdel { font-size: 12px; }
   .xdel:hover { color: var(--err); }
   .provBox input, .provBox select { height: 28px; font-size: 11.5px; }
-  /* Key 行 + 小眼睛（1013）：眼睛贴在输入框右端，睁眼=明文 */
+
   .keyRow { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .keyRow input { flex: 1; min-width: 0; }
   .keyEye {
@@ -94,19 +99,38 @@
   .keyEye svg { width: 14px; height: 14px; }
   .keyEye:hover { background: var(--btn-bg-hover); }
   .keyEye.on { color: var(--accent-text); background: var(--accent-soft); }
-  /* 拉取模型（动态渠道） */
+
   .fetchM {
     height: 26px; border-radius: 8px; border: 1px dashed var(--inset-border); cursor: pointer;
     background: transparent; color: var(--text-dim); font-size: 10.5px; white-space: nowrap;
   }
   .fetchM:hover { border-color: var(--accent-border); color: var(--accent-text); }
   .fetchM:disabled { opacity: 0.6; cursor: default; }
+  #btnAddProv { border: 1px dashed var(--inset-border); background: transparent; color: var(--text-dim); height: 34px; border-radius: 12px; cursor: pointer; font-size: 12px; }
+  #btnAddProv:hover { border-color: var(--accent-border); color: var(--accent-text); }
   .mini {
     height: 32px; padding: 0 12px; border: none; border-radius: 10px;
     background: var(--btn-bg); color: var(--text);
     font-size: 12px; cursor: pointer; white-space: nowrap;
   }
   .mini:hover { background: var(--btn-bg-hover); }
+
+  #precisionGrid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px}
+  #precisionGrid button {position:relative; display:flex; align-items:flex-start; flex-direction:column; gap:3px; padding:8px 9px;
+    color:var(--text); background:var(--btn-bg); border:1px solid var(--inset-border); border-radius:10px; text-align:left; font:inherit;
+    cursor:pointer; min-width:0; transition:background .14s,border-color .14s,box-shadow .14s}
+  #precisionGrid strong {font-size:12px; font-weight:600; line-height:16px}
+  #precisionGrid small {font-size:10px;line-height:14px;color:var(--text-dim)}
+  #precisionGrid button:is(:hover,:focus-visible) {border-color:var(--accent-border);box-shadow:0 0 8px var(--accent-soft)}
+  #precisionGrid button[aria-pressed=true] {background:var(--accent-soft); border-color:var(--accent-border); color:var(--accent-text)}
+  #precisionGrid button[aria-pressed=true]::after {content:"✓"; position:absolute; top:7px; right:8px; font-size:12px}
+  #precisionNote,#precisionHint {font-size:10.5px; line-height:1.55; color:var(--text-dim)}
+  #precisionHint {color:var(--accent-text); margin-top:-4px}
+  #precisionHint:empty {display:none}
+  #legacyEdge:not([hidden]), #transferChoices:not([hidden]) {display:flex;flex-direction:column;gap:8px}
+  .fmtBtn.on { background: var(--accent-soft); color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-border); }
+
+  #fmtRow.idle { opacity: 0.4; }
   #btnSaveApi { background: var(--accent-soft); color: var(--accent-text); }
   #cachePath {
     flex: 1; min-width: 0;
@@ -114,14 +138,24 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     user-select: text;
   }
-  /* 胶囊：无文字标注，滚轮/点击调参 */
+
   #pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+
+
+  @media (min-width: 612px) {
+    #pills { grid-template-columns: 1fr 1.5fr 1fr 1fr 1fr 1fr; }
+
+    #pills.hasbg { grid-template-columns: 1fr 1.4fr 0.8fr 0.9fr 0.8fr 0.9fr 1fr; }
+  }
+  .pill.on { border-color: var(--accent); color: var(--accent-text, var(--text)); }
   .pill {
     height: 46px; border-radius: 14px;
     background: var(--btn-bg);
     border: 1px solid var(--glass-border);
     display: flex; align-items: center; justify-content: center;
-    font-size: 12px; letter-spacing: 1px;   /* 0908 对齐控制台字号档(11-12)：原 14 是全软件最大的正文基准 */
+
+
+    font-size: calc(12px * var(--fz, 1) * max(1, calc(var(--zi, 1) * 0.84)) * var(--fit, 1)); letter-spacing: 1px;
     color: var(--text);
     cursor: pointer;
     overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
@@ -130,25 +164,6 @@
   }
   .pill:hover { background: var(--btn-bg-hover); }
   .pill:active { transform: scale(0.97); }
-
-  #backgroundMode {
-    grid-column: 1 / -1;
-    display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); align-items: center; gap: 4px;
-    padding: 4px; border-radius: 12px; background: var(--btn-bg);
-    font-size: 12px; color: var(--text);
-  }
-  #backgroundModeLabel { padding: 0 6px; white-space: nowrap; }
-  #backgroundMode label { position: relative; cursor: pointer; }
-  #backgroundMode input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-  #backgroundMode label span {
-    display: block; padding: 5px 0; text-align: center; border-radius: 8px; white-space: nowrap;
-    border: 1px solid transparent;
-  }
-  #backgroundMode label:hover span { background: var(--btn-bg-hover); }
-  #backgroundMode input:checked + span {
-    background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text);
-  }
-  #backgroundMode input:focus-visible + span { outline: 2px solid var(--accent-border); }
 
   #modelMenu {
     display: none;
@@ -161,12 +176,12 @@
     box-shadow: 0 10px 30px rgba(0,0,0,0.5);
   }
   #modelMenu.show { display: block; }
-  #modelMenu .mi { padding: 10px 14px; font-size: 12.5px; cursor: pointer; color: var(--text); }
+  #modelMenu .mi { padding: 10px 14px; font-size: calc(12.5px * var(--fz, 1) * max(1, calc(var(--zi, 1) * 0.84))); cursor: pointer; color: var(--text); }
   #modelMenu .mi:hover { background: var(--accent-soft); color: var(--accent-text); }
   #modelMenu .mi.pull { color: var(--accent-text); border-bottom: 1px solid var(--inset-border); }
 
 
-  #status { font-size: 11.5px; color: var(--text-dim); text-align: center; min-height: 15px; }
+  #status { font-size: calc(11.5px * var(--fz, 1) * max(1, calc(var(--zi, 1) * 0.84))); color: var(--text-dim); text-align: center; min-height: 15px; }
   #status.err { color: var(--err); }
   #status.ok { color: var(--ok); }
 
@@ -189,7 +204,35 @@
     animation: spin 0.8s linear infinite;
     vertical-align: -2px; margin-right: 5px;
   }
+  html.gen-toolbar #card { position: static; height: auto; border-radius: 0 !important;
+    flex-direction: row; align-items: center; gap: 5px; background: transparent !important; }
+  html.gen-toolbar #card::before, html.gen-toolbar #card::after,
+  html.gen-toolbar #head,
+  html.gen-toolbar #body > :not(#pills) { display: none !important; }
+  html.gen-toolbar #body { min-width: 0; overflow: visible; padding: 0; }
+  html.gen-toolbar #pills { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.8fr) repeat(4,minmax(0,1fr)); gap: 5px; }
+  html.gen-toolbar #pills.hasbg { grid-template-columns: minmax(0,1fr) minmax(0,1.5fr) minmax(0,0.8fr) minmax(0,0.9fr) minmax(0,0.8fr) minmax(0,0.9fr) minmax(0,1fr); }
+  html.gen-toolbar #pills.operation-mode { grid-template-columns: minmax(0,1fr) minmax(0,1.8fr) minmax(0,.65fr) minmax(0,1fr); }
+  html.gen-toolbar #pills[data-mode="tile-upscale"] { grid-template-columns: minmax(0,1fr) minmax(0,2fr) repeat(3,minmax(0,.9fr)); }
+  html.gen-toolbar #pills[data-mode="mask"] { grid-template-columns: minmax(0,1fr) minmax(0,1.8fr) repeat(3,minmax(0,1fr)); }
+  html.gen-toolbar #pills[data-mode="upscale"] { grid-template-columns: minmax(0,1fr) minmax(0,1.8fr) minmax(0,1fr); }
+  html.gen-toolbar .pill { min-width: 0; height: 25px; padding: 0 2px; border-radius: 5px;
+    font-size: calc(11px * var(--fz,1) * var(--fit,1)); letter-spacing: 0; }
+  html.gen-toolbar:not(.params-ready) #pills { pointer-events: none; }
+  @media (max-width: 295px) {
+    html.gen-toolbar #pills:where(:not([data-mode="text"])) { grid-template-columns: minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr); }
+    html.gen-toolbar #pills[data-mode="text"] { gap: 2px; }
+  }
 </style>
+<script src="../image-options.js"></script>
+<script>
+  if (window.parent !== window) {
+
+    if (!window.orange) window.orange = window.parent.orange;
+    if (new URLSearchParams(location.search).get('view') === 'toolbar') document.documentElement.classList.add('gen-toolbar');
+  }
+</script>
+<script src="generation-scope.js"></script>
 </head>
 <body data-arm-id="ai-gen">
 <script src="icons.js"></script>
@@ -198,16 +241,12 @@
     <span style="color:var(--accent-text);display:flex" id="logoIco"></span>
     <div id="psDot"></div>
     <div class="sp"></div>
-    <div class="hbtn" id="btnRefresh" title="刷新生成页面"></div>
-    <div class="hbtn" id="btnReturn" title="自动回传：生成完自动贴回PS"></div>
-    <div class="hbtn" id="btnSettings" title="设置"></div>
   </div>
 
   <div id="body">
     <div id="settings">
-      <div class="setLabel">渠道（小眼睛=是否出现在渠道胶囊里；内置地址已内置，自定义渠道填名称/地址/Key 后「拉取模型」）</div>
-      <div id="provGrid"></div>
-      <button id="btnAddProv" data-pass style="margin-top:8px">＋ 新增自定义渠道（OpenAI 兼容生图中转）</button>
+      <button class="mini" id="btnSaveApi">保存设置</button>
+      <div class="setRow"><div class="setLabel big">渠道</div><span style="flex:1"></span><button id="btnAddProv" data-pass>＋ 新增渠道</button></div>
       <div id="provGrid"></div>
 
       <div class="setLabel">生成超时（秒）</div>
@@ -215,6 +254,58 @@
         <input type="number" id="inpGenTimeout" data-pass min="30" max="3600" style="width:90px" title="生成请求超时时间（秒）；批处理时每张都受此限制" />
         <span style="font-size:10.5px;color:var(--text-dim);flex:1;min-width:0">云端生图、打光、ComfyUI 等请求的超时时间；批处理时每张单独计时</span>
       </div>
+
+      
+      <div class="setLabel" id="precisionTitle">上传精度</div>
+      <div id="precisionGrid" role="group" aria-labelledby="precisionTitle">
+        <button type="button" data-pass data-precision="0" aria-pressed="true"><strong>自动 · 默认</strong><small>沿用当前策略</small></button>
+        <button type="button" data-pass data-precision="2048" aria-pressed="false"><strong>轻量 · 2K</strong><small>建议 8 GB 及以下</small></button>
+        <button type="button" data-pass data-precision="4096" aria-pressed="false"><strong>均衡 · 4K</strong><small>建议 16 GB</small></button>
+        <button type="button" data-pass data-precision="8192" aria-pressed="false"><strong>精细 · 8K</strong><small>建议 32 GB 及以上</small></button>
+      </div>
+      <div id="precisionHint"></div>
+      <div id="precisionNote"></div>
+      <div id="originalSettings">
+      <div id="transferChoices">
+      <div class="setLabel">香蕉 3 · 原图超限时</div>
+      <div class="setRow" id="transferRow">
+        <button class="mini fmtBtn" data-transfer="auto" data-pass>自动适配 · 推荐</button>
+        <button class="mini fmtBtn" data-transfer="strict" data-pass>仅原尺寸</button>
+      </div>
+      <div style="font-size:10.5px;color:var(--text-dim);line-height:1.6" id="transferNote" data-note></div>
+      </div>
+      </div>
+      <div id="manualSettings">
+      <div id="legacyEdge">
+      <div class="setLabel">其他模型 · PS 截图长边上限</div>
+      <div class="setRow">
+        <input type="range" id="rngUpload" data-pass min="0" max="5" step="1" style="flex:1;min-width:0" title="发给渠道的选区截图长边最多多少像素" />
+        <span id="uploadLab" style="font-size:12px;font-weight:600;min-width:4.6em;text-align:right"></span>
+      </div>
+      <div style="font-size:10.5px;color:var(--text-dim);line-height:1.6" data-note>建议 8 GB 选 2048 px，16 GB 选 4096 px，32 GB 及以上可选 6000 px。小选区不放大，设置只影响上传。</div>
+
+      </div>
+      </div>
+      <div class="setLabel">预拉伸</div>
+      <div class="setRow" id="stretchRow">
+        <button class="mini fmtBtn stBtn" data-st="1" data-pass>开</button>
+        <button class="mini fmtBtn stBtn" data-st="0" data-pass>关</button>
+      </div>
+      <div style="font-size:10.5px;color:var(--text-dim);line-height:1.6" data-note>按渠道实际画幅调整上传副本，贴回时还原选区比例。只调整底图，不动参考图。透明图、香蕉 3 仅原尺寸模式跳过。比例差距过大会使人物变形。</div>
+      <div class="setLabel">转为智能对象</div>
+      <div class="setRow" id="soRow">
+        <button class="mini fmtBtn soBtn" data-so="1" data-pass>是</button>
+        <button class="mini fmtBtn soBtn" data-so="0" data-pass>否</button>
+      </div>
+      <div style="font-size:10.5px;color:var(--text-dim);line-height:1.6" data-note>是：回图是智能对象（可无损缩放、双击打开原图）；否：回图直接是普通像素图层，可以马上涂抹修改，不管回图格式</div>
+
+      <div class="setLabel">回图格式</div>
+      <div class="setRow" id="fmtRow">
+        <button class="mini fmtBtn" data-fmt="legacy" data-pass title="老的贴回方式：先栅格化再重新打包成智能对象——双击在 PS 新窗口打开，最慢">兼容</button>
+        <button class="mini fmtBtn" data-fmt="jpg" data-pass>JPG</button>
+        <button class="mini fmtBtn" data-fmt="png" data-pass>PNG</button>
+      </div>
+      <div style="font-size:10.5px;color:var(--text-dim);line-height:1.6" data-note>JPG：最快、最省空间，智能对象里是 AI 原图，双击图层可能进 Camera Raw；PNG：一样快，双击在 PS 新窗口打开，缓存图更大；兼容：老的贴回方式（栅格化再转智能对象），双击开新窗口，最慢。「转为智能对象」选否时格式不起作用</div>
 
       <div class="setLabel">图片缓存文件夹</div>
       <div class="setRow">
@@ -232,22 +323,17 @@
         <span id="autoCleanHint" style="font-size:10.5px;color:var(--text-dim);flex:1;min-width:0"></span>
       </div>
 
-      <button class="mini" id="btnSaveApi">保存设置</button>
+      
     </div>
 
     <div id="pills">
-      <div class="pill" id="pChannel" title="渠道">影策</div>
+      <div class="pill" id="pChannel" title="渠道">momo</div>
       <div class="pill" id="pModel" title="模型 · 点击选择 / 滚轮切换"><span id="pModelName">未选择</span></div>
       <div class="pill" id="pSize" title="分辨率 · 点击或滚轮切换"><span id="pSizeVal">2K</span></div>
-      <div class="pill" id="pRatio" title="比例 · 点击或滚轮切换"><span id="pRatioVal" data-value="Auto">自动</span></div>
+      <div class="pill" id="pRatio" title="比例 · 点击或滚轮切换"><span id="pRatioVal">Auto</span></div>
       <div class="pill" id="pCount" title="数量 · 滚轮调节(Shift×10) 最多100"><span id="pCountVal">1</span></div>
+      <div class="pill" id="pBg" title="透明底 · 出 PNG 带透明通道（只在支持它的模型上出现）" style="display:none">透明底</div>
       <div class="pill" id="pBalance" title="余额 · 点击刷新"><span id="pBalanceVal">—</span></div>
-      <div id="backgroundMode" role="radiogroup" aria-labelledby="backgroundModeLabel">
-        <span id="backgroundModeLabel">背景模式</span>
-        <label data-pass data-arm title="默认生成不透明背景"><input type="radio" name="background" value="auto" checked><span>自动</span></label>
-        <label data-pass data-arm title="需使用支持透明背景的模型"><input type="radio" name="background" value="transparent"><span>透明</span></label>
-        <label data-pass data-arm><input type="radio" name="background" value="opaque"><span>不透明</span></label>
-      </div>
     </div>
 
     <div id="modelMenu"></div>
@@ -258,143 +344,374 @@
 </div>
 
 <script>
-  const $ = (id) => document.getElementById(id);
-  const RATIOS = ['Auto', '1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16', '21:9', '2.35:1'];
-  const SIZES = ['1K', '2K', '4K'];   // 0908用户裁定：分辨率去掉Auto，一律明选（老配置的Auto由MIGRATIONS v16改成2K）
+  const bridge = window.cardOrange || window.orange;
 
-  const S24 = (p) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+
+  const ownsMarquee = (new URLSearchParams(location.search).get('card') || 'prompt-box') === 'prompt-box';
+  const $ = (id) => document.getElementById(id);
+  const toolbar = document.documentElement.classList.contains('gen-toolbar');
+  function listen(event, callback) {
+    if (toolbar) window.genBarEvents[event] = callback;
+    bridge[event]?.(callback);
+  }
+  if (toolbar) window.genBarEvents = {};
+  const modelMenu = toolbar ? window.parent.document.getElementById('genModels') : $('modelMenu');
+  if (toolbar) {
+    document.body.dataset.armId = 'prompt-box';
+    new ResizeObserver(() => requestAnimationFrame(() => {
+      const height = Math.ceil($('card').getBoundingClientRect().height) + 'px';
+      if (window.frameElement && window.frameElement.style.height !== height) window.frameElement.style.height = height;
+    })).observe($('card'));
+    modelMenu.classList.remove('show');
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') modelMenu.classList.remove('show'); });
+  }
+  const SIZES = ['1K', '2K', '4K'];
+
   $('logoIco').innerHTML = window.ORANGE_ICONS.orange;
-  $('btnRefresh').innerHTML = S24('<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>');
-  $('btnReturn').innerHTML = S24('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>');
-  $('btnSettings').innerHTML = window.ORANGE_ICONS.settings;
   let cfg = null;
   let runningBatches = 0;
 
-  function setStatus(t, cls) { const s = $('status'); s.className = cls || ''; s.innerHTML = t; }
-  function toast(t) { setStatus(t, ''); setTimeout(() => { if ($('status').innerHTML === t) setStatus(''); }, 1600); }
+  function setStatus(t, cls) {
+    const s = $('status'); s.className = cls || ''; s.textContent = t;
+    if (toolbar) {
+      const host = window.parent.document.getElementById('genStatus');
+      host.textContent = s.textContent;
+      host.title = s.textContent;
+      host.className = cls || '';
+    }
+  }
+  function toast(t) { setStatus(t, ''); setTimeout(() => { if ($('status').textContent === t) setStatus(''); }, 1600); }
+  function logChannelError(provider, message) {
+    const key = PROV.conf[provider]?.key;
+    const detail = key ? message.split(key).join('[已隐藏]') : message;
+    bridge.ologWrite('「' + provLabel(provider) + '」' + detail, 'err');
+  }
 
-  // ---------- 参数：点击循环 + 滚轮上下 ----------
+
+
+
+
+  const wheelAt = {};
+  function wheelOk(id) {
+    const n = Date.now();
+    if (n - (wheelAt[id] || 0) < 120) return false;
+    wheelAt[id] = n;
+    return true;
+  }
+  const wheelDir = (e) => ((e.deltaY || e.deltaX) > 0 ? 1 : -1);
   function cycle(list, cur, dir) {
     const i = list.indexOf(cur);
     return list[((i + dir) % list.length + list.length) % list.length];
   }
-  function updateRatio(value) {
-    $('pRatioVal').dataset.value = value;
-    $('pRatioVal').textContent = value === 'Auto' ? '自动' : value;
-  }
   function bindWheelCycle(pillId, valId, list, key, onStep) {
     const step = (dir) => {
-      const el = $(valId);
-      const v = cycle(list, el.dataset.value || el.textContent, dir);
-      if (key === 'ratio') updateRatio(v);
-      else el.textContent = v;
-      const patch = {}; patch[key] = v;
-      window.orange.setConfig({ gen: patch });
+      const v = cycle(list(), $(valId).textContent, dir);
+      $(valId).textContent = v;
+      const patch = {}; patch[typeof key === 'function' ? key() : key] = v;
+      bridge.setConfig({ gen: patch });
       if (onStep) onStep();
     };
     $(pillId).addEventListener('click', () => step(1));
-    // 滚轮上下切档（0908用户裁定恢复）：pill 是调参控件，滚轮=调参；preventDefault 防页面/切牌抢滚轮
-    $(pillId).addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); step(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+
+    $(pillId).addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); if (!wheelOk(pillId)) return; step(wheelDir(e)); }, { passive: false });
   }
-  bindWheelCycle('pSize', 'pSizeVal', SIZES, 'size');
-  bindWheelCycle('pRatio', 'pRatioVal', RATIOS, 'ratio', () => queueRatioSync());
-  $('backgroundMode').addEventListener('change', (e) => {
-    window.orange.setConfig({ gen: { background: e.target.value } });
+
+  function modelInfoOf(id) {
+    const meta = PROV && PROV.meta[curProv];
+    const pc = (PROV && PROV.conf[curProv]) || {};
+    const mconf = meta && meta.models && meta.models[id];
+    if (mconf) return { sizes: mconf.sizes || SIZES, prices: mconf.prices || null, def: mconf.def || '2K', bg: !!mconf.transparent };
+    const inf = pc.modelInfo && pc.modelInfo[id];
+    if (inf) return { sizes: (inf.sizes && inf.sizes.length) ? inf.sizes : SIZES, prices: inf.prices || null, flat: inf.flat, def: inf.def || '2K', bg: bgCapable(id) };
+    return { sizes: SIZES, prices: null, def: '2K', bg: bgCapable(id) };
+  }
+
+
+
+  const EVOLINK_BG = [/^gemini-nano-banana-3$/i, /^doubao-seedream-5\.5$/i];
+  function bgCapable(id) {
+    return curProv === 'evolink' && EVOLINK_BG.some((re) => re.test(String(id || '')));
+  }
+  function actionsNow() {
+    const meta = PROV?.meta[curProv];
+    return { ...meta?.imageActions?.[curModelId], text: window.imageOptions.supportsTextImage(curModelId, meta?.models?.[curModelId], curProv) };
+  }
+  function ratiosNow() {
+    const video = curVideo();
+    if (video?.aspects) return ['Auto', ...video.aspects.filter(ratio => ratio.includes(':'))];
+    const actions = actionsNow();
+    if (promptRunMode === 'text') return window.imageOptions.textRatios(curModelId, actions);
+    return ['Auto', ...window.imageOptions.ratiosFor(actions), ...(actions?.wideRatios ? [] : ['2.35:1'])];
+  }
+  function sizesNow() {
+    if (promptRunMode === 'tile-upscale') return ['2K', '4K', '8K'];
+    const sizes = modelInfoOf(curModelId).sizes;
+    return promptRunMode === 'split' ? window.imageOptions.splitSizes(actionsNow(), splitFormat, sizes) : sizes;
+  }
+
+  function sizeStep(dir) {
+    const mc = curVideo();
+    if (mc) {
+      vRes = cycle(mc.sizes, $('pSizeVal').textContent, dir);
+      bridge.setConfig({ gen: { videoRes: vRes } });
+    } else {
+
+      imgSize = cycle(sizesNow(), $('pSizeVal').textContent, dir);
+      bridge.setConfig({ gen: { size: imgSize } });
+    }
+    applyMediaUI();
+  }
+  $('pSize').addEventListener('click', () => sizeStep(1));
+  $('pBg').addEventListener('click', () => {
+    if (!modelInfoOf(curModelId).bg) return;
+    transparentOn = !transparentOn;
+    $('pBg').classList.toggle('on', transparentOn);
+    bridge.setConfig({ gen: { transparent: transparentOn } });
+    toast(transparentOn ? '透明底：开会出带透明通道的 PNG' : '透明底：关（普通白底/实底出图）');
+  });
+  $('pSize').addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); if (!wheelOk('pSize')) return; sizeStep(wheelDir(e)); }, { passive: false });
+  let preferredRatio = 'Auto', textRatio = '1:1', lastShownRatio;
+  bindWheelCycle('pRatio', 'pRatioVal', ratiosNow, () => promptRunMode === 'text' ? 'textRatio' : 'ratio', () => {
+    lastShownRatio = $('pRatioVal').textContent;
+    if (promptRunMode === 'text') textRatio = lastShownRatio;
+    else preferredRatio = lastShownRatio;
+    queueRatioSync();
   });
 
-  // 比例联动PS矩形选框工具：切比例 → 桥接件按名选工具预设（tpl自带"橙子预设_<比例>"，跨PS版本稳定）
-  // 首次切比例前先让桥接件把插件内 presets/marquee.tpl 导入一次（老插件同款机制；本会话只导一次）
-  // 防抖300ms——点击/滚轮快速滑过中间档位时不逐个下发（滚轮从bindWheelCycle的onStep进来）
+
+
+
   let ratioSyncTimer = null, presetsImported = false;
   function queueRatioSync() {
+    if (!ownsMarquee || !['normal', 'mask'].includes(promptRunMode)) return;
     clearTimeout(ratioSyncTimer);
     ratioSyncTimer = setTimeout(async () => {
-      const aspect = $('pRatioVal').dataset.value;
+      const aspect = $('pRatioVal').textContent;
       if (!presetsImported) {
-        const imp = await window.orange.psExec('importMarqueePresets', {}, 20000).catch((e) => ({ ok: false, error: String(e) }));
-        presetsImported = !!(imp && imp.ok);
-        try { window.orange.glassLog('[ratioSync] 预设导入 ' + JSON.stringify(imp).slice(0, 300)); } catch (e) {}
+        const imp = await bridge.psExec('importMarqueePresets', {}, 20000).catch((e) => ({ ok: false, error: String(e) }));
+        presetsImported = !!(imp?.ok && imp.result?.ok !== false);
+        try { bridge.glassLog('[ratioSync] 预设导入 ' + JSON.stringify(imp).slice(0, 300)); } catch (e) {}
       }
-      const r = await window.orange.psExec('syncMarqueeAspect', { aspect }, 20000);
-      // 完整结果(含桥接件自诊断diag)落glass日志，联动排查全靠它
-      try { window.orange.glassLog('[ratioSync ' + aspect + '] ' + JSON.stringify(r).slice(0, 1800)); } catch (e) {}
-      // 报错不上卡面（0905用户裁定）：一律进生图日志卡
-      if (!r.ok) window.orange.ologWrite && window.orange.ologWrite('选框比例同步失败: ' + (r.error || ''), 'err');
+      if (!['normal', 'mask'].includes(promptRunMode) || aspect !== $('pRatioVal').textContent) return;
+      const r = await bridge.psExec('syncMarqueeAspect', { aspect, preserveSelection: promptRunMode === 'mask' }, 20000);
+
+      try { bridge.glassLog('[ratioSync ' + aspect + '] ' + JSON.stringify(r).slice(0, 1800)); } catch (e) {}
+
+      if (!r.ok) bridge.ologWrite && bridge.ologWrite('选框比例同步失败: ' + (r.error || ''), 'err');
       else if (r.result && r.result.note && r.result.note.indexOf('未生效') !== -1) {
-        window.orange.ologWrite && window.orange.ologWrite('选框联动未生效（诊断已记录在glass日志）', 'err');
+        bridge.ologWrite && bridge.ologWrite('选框联动未生效（诊断已记录在glass日志）', 'err');
       }
     }, 300);
   }
 
-  // 数量：1-100，滚轮±1，Shift滚轮±10，点击+1（值存config.gen.count，生成气泡跑图时读）
+
+
+
   let count = 1;
+  const countLimit = () => $('pSizeVal').textContent === '8K' ? 4 : 100;
   function setCount(v) {
-    count = Math.max(1, Math.min(100, v));
+    count = Math.max(1, Math.min(countLimit(), v));
     $('pCountVal').textContent = count;
-    window.orange.setConfig({ gen: { count } });
+    bridge.setConfig({ gen: { count } });
   }
-  $('pCount').addEventListener('click', () => setCount(count >= 100 ? 1 : count + 1));
+  function setSecs(v) {
+    const mc = curVideo();
+    if (!mc) return;
+    const [lo, hi] = secsRange(mc, $('pSizeVal').textContent);
+    vSecs = Math.max(lo, Math.min(hi, v));
+    bridge.setConfig({ gen: { videoSecs: vSecs } });
+    applyMediaUI();
+  }
+  const shownSecs = () => parseInt($('pCountVal').textContent, 10) || vSecs;
+  $('pCount').addEventListener('click', () => {
+    const mc = curVideo();
+    if (mc) { const [lo, hi] = secsRange(mc, $('pSizeVal').textContent); const s = shownSecs(); setSecs(s >= hi ? lo : s + 1); return; }
+    setCount(count >= countLimit() ? 1 : count + 1);
+  });
   $('pCount').addEventListener('wheel', (e) => {
     e.preventDefault();
+    if (!wheelOk('pCount')) return;
+    if (curVideo()) { setSecs(shownSecs() - (e.shiftKey ? 5 : 1) * wheelDir(e)); return; }
     const step = e.shiftKey ? 10 : 1;
-    setCount(count + (e.deltaY > 0 ? -step : step));
+    setCount(count - step * wheelDir(e));
   });
 
-  // 渠道系统（1107 精简）：只留影策 / 万有引力两家，全部 /v1 站标准（OpenAI 兼容），
-  // 地址内置（providers.js 写死），卡片上只有 Key 框 + 拉取模型
+
+  let imgSize = '2K', vRes = '', vSecs = 5;
+  let promptRunMode = 'normal', splitFormat = 'layers';
+  window.__setPromptRunMode = (mode, format = 'layers') => {
+    promptRunMode = mode;
+    splitFormat = format;
+    if (!['normal', 'mask'].includes(mode)) clearTimeout(ratioSyncTimer);
+    if (PROV) applyMediaUI();
+  };
+
+  let transparentOn = false;
+  function curVideo() {
+    const mm = PROV && PROV.meta[curProv] && PROV.meta[curProv].models && PROV.meta[curProv].models[curModelId];
+    return mm && mm.video ? mm : null;
+  }
+  function secsRange(mc, res) {
+    return [mc.secs[0], Math.min(mc.secs[1], (mc.secsMax && mc.secsMax[res]) || Infinity)];
+  }
+
+
+  function setTip(el, s) {
+    if (document.body.classList.contains('hide-notes')) { el.dataset.otitle = s; el.removeAttribute('title'); }
+    else el.title = s;
+  }
+  function syncTransferVisibility(provider, model) {
+    const original = ['aji','momo','evolink','google','grs'].includes(provider) && /nano-banana-?3$/i.test(model);
+
+
+    const shared = EMBED && !toolbar;
+    $('originalSettings').hidden = !original && !shared;
+    $('manualSettings').hidden = original && !shared;
+  }
+  function applyMediaUI() {
+    syncTransferVisibility(curProv, curModelId);
+    const special = !['normal', 'text'].includes(promptRunMode);
+    $('pills').dataset.mode = promptRunMode;
+    $('pills').classList.toggle('operation-mode', special);
+    $('pSize').style.display = special && !['split', 'multi', 'tile-upscale'].includes(promptRunMode) ? 'none' : '';
+    $('pRatio').style.display = special && !['mask', 'tile-upscale'].includes(promptRunMode) ? 'none' : '';
+    setTip($('pRatio'), promptRunMode === 'mask' ? 'PS 选框比例 · 点击或滚轮切换' : promptRunMode === 'text' ? '文生图画幅 · 点击或滚轮切换' : '比例 · 点击或滚轮切换');
+    const ratios = ratiosNow();
+    const ratio = promptRunMode === 'text' ? (ratios.includes(textRatio) ? textRatio : '1:1')
+      : ratios.includes(preferredRatio) ? preferredRatio : preferredRatio === '2.35:1' && ratios.includes('21:9') ? '21:9' : 'Auto';
+    $('pRatioVal').textContent = ratio;
+    if (lastShownRatio !== undefined && lastShownRatio !== ratio) queueRatioSync();
+    lastShownRatio = ratio;
+    $('pCount').style.display = special && promptRunMode !== 'mask' ? 'none' : '';
+    const mc = curVideo();
+    if (mc) {
+      $('pBg').style.display = 'none';
+      $('pills').classList.remove('hasbg');
+      const res = mc.sizes.includes(vRes) ? vRes : mc.def;
+      const [lo, hi] = secsRange(mc, res);
+      $('pSizeVal').textContent = res;
+      $('pCountVal').textContent = Math.max(lo, Math.min(hi, vSecs)) + '秒';
+      setTip($('pSize'), '视频分辨率 · 点击或滚轮切换');
+      setTip($('pCount'), '视频时长 ' + lo + '~' + hi + ' 秒 · 滚轮调节（Shift×5）');
+    } else {
+
+      const inf = modelInfoOf(curModelId);
+      const list = sizesNow();
+      $('pSizeVal').textContent = list.includes(imgSize) ? imgSize : promptRunMode === 'tile-upscale' ? '2K' : list.includes(inf.def) ? inf.def : promptRunMode === 'text' ? list[0] : list[list.length - 1];
+      count = Math.min(countLimit(), count);
+      $('pCountVal').textContent = count;
+      setTip($('pSize'), '分辨率 · 点击或滚轮切换' + (list.length > 3 ? '（' + list.join('/') + '）' : ''));
+      setTip($('pCount'), countLimit() === 4 ? '8K · 单次最多 4 张，滚轮调节' : '数量 · 滚轮调节(Shift×10) 最多100');
+      const tg = $('pBg');
+      if (tg) {
+        const on = !special && !!inf.bg;
+        tg.style.display = on ? '' : 'none';
+        tg.classList.toggle('on', on && transparentOn);
+        $('pills').classList.toggle('hasbg', on);
+      }
+    }
+  }
+
+
   let PROV = null;
-  let curProv = 'yingce';
+  let curProv = 'aji';
   let curModelId = '';
-  const BUILTIN = ['yingce', 'wanyin'];
-  const allProvs = () => BUILTIN.concat(Object.keys(PROV.conf).filter((k) => /^cus_/.test(k) && PROV.meta[k]));
-  // 渠道胶囊可轮换的集合：内置 + 自定义里没被小眼睛关掉的（0908，1108 恢复自定义）
+
+
+
+  const BUILTIN = ['aji', 'grs', 'momo', 'agnes', 'volc', 'evolink', 'google', 'custom'];
+  const BUILTIN_LABEL = { momo: '墨墨', volc: '火山', evolink: 'EvoLink' };
+
   function provOrder() {
-    const vis = allProvs().filter((k) => PROV.meta[k] && !(PROV.conf[k] && PROV.conf[k].hidden));
-    return vis.length ? vis : ['yingce'];
+    const all = BUILTIN.concat(Object.keys(PROV.conf).filter((k) => /^cus_/.test(k)));
+    const vis = all.filter((k) => PROV.meta[k] && !(PROV.conf[k] && PROV.conf[k].hidden));
+    return vis.length ? vis : ['aji'];
   }
   function provLabel(k) {
+    if (BUILTIN_LABEL[k]) return BUILTIN_LABEL[k];
     return (PROV.conf[k] && PROV.conf[k].label) || (PROV.meta[k] && PROV.meta[k].label) || k;
   }
 
   function modelList() {
     if (PROV.meta[curProv].dynamicModels) {
-      return (PROV.conf[curProv].models || []).map((id) => ({ id, name: id, priceTxt: '' }));
+      const pc = PROV.conf[curProv] || {};
+      const cur = PROV.meta[curProv].currency || '¥';
+      const ids = [...(pc.models || [])];
+      if (curProv === 'evolink' && new URLSearchParams(location.search).get('card') === 'tile'
+          && ids.includes('gemini-nano-banana-3') && !ids.includes('gemini-nano-banana-3-upscale')) {
+        ids.splice(ids.indexOf('gemini-nano-banana-3') + 1, 0, 'gemini-nano-banana-3-upscale');
+      }
+      return ids.map((id) => {
+        const inf = modelInfoOf(id);
+        let priceTxt = '';
+        if (inf.prices && typeof inf.prices === 'object') {
+
+          const parts = Object.keys(inf.prices).filter((k) => Number.isFinite(inf.prices[k])).map((k) => k + ' ' + cur + inf.prices[k]);
+          if (parts.length) priceTxt = parts.join(' · ');
+        }
+        if (!priceTxt && Number.isFinite(inf.flat)) priceTxt = cur + inf.flat + '/张';
+        if (!priceTxt) priceTxt = '价格未知';
+        return { id, name: id, priceTxt };
+      });
     }
     const m = PROV.meta[curProv].models;
-    return Object.keys(m).map((id) => {
+
+    return Object.keys(m).filter((id) => !m[id].gone || id === curModelId).map((id) => {
       const c = m[id];
-      const ps = Object.values(c.prices);
+      if (c.gone) return { id, name: c.name + '（渠道已下架）', priceTxt: '' };
+      if (c.noPrice) return { id, name: c.name + '（新）', priceTxt: '价格未知' + (c.untested ? ' · 未实测' : '') };
+      const tail = c.retiring ? '（即将下线）' : '';
+      const ps = Object.values(c.prices || {});
+      if (!ps.length) return { id, name: c.name + tail, priceTxt: '按用量计费' };
       const lo = Math.min.apply(null, ps), hi = Math.max.apply(null, ps);
-      // 静态表分支（1107 精简后仅历史遗留会走到）：价格区间 + 可选的人民币参考
-      const cnyTxt = c.cny != null ? ' ≈¥' + c.cny : '';
-      return { id, name: c.name, priceTxt: PROV.meta[curProv].currency + (lo === hi ? lo : lo + '~' + hi) + '/张' + cnyTxt };
+
+
+      const cur = PROV.meta[curProv].currency;
+      if (hi === 0) return { id, name: c.name + tail, priceTxt: '现价免费' };
+      const cny = (v) => +(v / 20000).toFixed(3);
+      const cnyTxt = c.cny != null ? ' ≈¥' + c.cny : ((c.video && cur === '积分') ? ' ≈¥' + cny(lo) + (lo === hi ? '' : '~' + cny(hi)) : '');
+      return { id, name: c.name + tail, priceTxt: cur + (lo === hi ? lo : lo + '~' + hi) + '/' + (c.unit || '张') + cnyTxt };
     });
   }
   function modelDisplay(id) {
     const mm = PROV.meta[curProv].models && PROV.meta[curProv].models[id];
-    return (mm && mm.name) || id || '未选择';
+    return (mm && mm.name ? mm.name + (mm.gone ? '（已下架）' : '') : '') || id || '未选择';
   }
-  function applyProviderUI() {
+  function applyProviderUI(reportBalance = false) {
     if (!PROV.meta[curProv]) curProv = provOrder()[0];
     $('pChannel').textContent = provLabel(curProv);
     curModelId = PROV.conf[curProv].model || '';
     $('pModelName').textContent = modelDisplay(curModelId);
-    $('pBalanceVal').textContent = '…';
-    refreshBalance();
+    if (toolbar && ownsMarquee) window.parent.__promptRouteChanged?.({
+      provider: curProv, model: curModelId, actions: actionsNow(),
+    });
+    applyMediaUI();
+    if (toolbar) {
+      document.documentElement.classList.add('params-ready');
+      setStatus('');
+    }
+    const { base, key } = PROV.conf[curProv];
+    const changed = balanceSource.provider !== curProv || balanceSource.base !== base || balanceSource.key !== key;
+    if (changed) {
+      if (balanceSource.provider === curProv) balanceRetryAt.delete(curProv);
+      balanceSource = { provider: curProv, base, key };
+      balanceRequest = null;
+    }
+    if (changed || reportBalance) refreshBalance(reportBalance);
   }
   function setProvider(p) {
     curProv = p;
-    window.orange.setConfig({ provider: p });
+    bridge.setConfig({ provider: p });
     applyProviderUI();
   }
   $('pChannel').addEventListener('click', () => setProvider(cycle(provOrder(), curProv, 1)));
-  $('pChannel').addEventListener('wheel', (e) => { e.preventDefault(); setProvider(cycle(provOrder(), curProv, e.deltaY > 0 ? 1 : -1)); });
+  $('pChannel').addEventListener('wheel', (e) => { e.preventDefault(); if (!wheelOk('pChannel')) return; setProvider(cycle(provOrder(), curProv, wheelDir(e))); });
 
-  // ---------- 设置页渠道网格：两列并排 + 小眼睛显隐 + 自定义渠道增删（0908用户裁定） ----------
-  // ⚠ eye 在 window.PLIB_ICONS（提示词库分组图标集）里，ORANGE_ICONS 里没有它——
-  //   以前写 ORANGE_ICONS.eye 取回 undefined，靠 '◉' 兜底才没炸（1013 查实）
+
+
+
   const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
-  // Key 框的小眼睛（1013 用户要求）：睁眼=明文，闭眼=圆点。走线描风格，和渠道显隐那只眼区分开
+
   const EYE_CLOSED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><path d="M6.61 6.61A18.15 18.15 0 0 0 2 12s3 8 10 8a9.7 9.7 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
   const EYE_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-8 10-8 10 8 10 8-3 8-10 8-10-8-10-8z"/><circle cx="12" cy="12" r="3"/></svg>';
   function provBox(k) {
@@ -404,42 +721,54 @@
     box.className = 'provBox' + (conf.hidden ? ' off' : '');
     box.dataset.prov = k;
     const head = document.createElement('div');
-    head.className = 'provHead';   // 横排：名称占满，眼睛/✕固定右上角（1108 修复 UI 偏位）
+    head.className = 'provHead';
     const nm = document.createElement('div');
     nm.className = 'nm';
     if (isCus) {
-      // 自定义渠道：名称可改（1108 恢复）；内置两家名称只读
       const ni = document.createElement('input');
       ni.value = conf.label || k; ni.placeholder = '渠道名'; ni.dataset.field = 'label'; ni.setAttribute('data-pass', '');
       nm.appendChild(ni);
     } else nm.textContent = provLabel(k);
     const eye = document.createElement('div');
-    eye.className = 'eye' + (conf.hidden ? '' : ' on');
+    eye.className = 'eye ico-btn' + (conf.hidden ? '' : ' on');
     eye.title = conf.hidden ? '已隐藏：点击显示到渠道胶囊' : '显示中：点击从渠道胶囊隐藏';
     eye.innerHTML = EYE || '◉';
     eye.dataset.act = 'eye';
     eye.setAttribute('data-pass', '');
     head.appendChild(nm); head.appendChild(eye);
     if (isCus) {
-      // 自定义渠道删除按钮（两段确认，与对话侧同款交互）
       const x = document.createElement('div');
-      x.className = 'xdel'; x.textContent = '✕'; x.title = '删除此渠道（需再点一次确认）'; x.dataset.act = 'del'; x.setAttribute('data-pass', '');
+      x.className = 'xdel ico-btn ico-del'; x.textContent = '✕'; x.title = '删除此渠道（需再点一次确认）'; x.dataset.act = 'del'; x.setAttribute('data-pass', '');
       head.appendChild(x);
     }
     box.appendChild(head);
-    // 自定义渠道：地址自己填（内置两家地址写死在 providers.js，不给框防手抖）
-    if (isCus) {
-      const b = document.createElement('input');
-      b.dataset.field = 'base'; b.placeholder = '接口地址 https://…（OpenAI 兼容）'; b.value = conf.base || ''; b.setAttribute('data-pass', '');
-      box.appendChild(b);
+
+    const meta = PROV.meta[k];
+    if (meta.fixedBase) {
+      const tip = document.createElement('div');
+      tip.style.cssText = 'font-size:10.5px;color:var(--text-dim);line-height:1.4';
+      tip.textContent = k === 'google' ? '使用 Google AI Studio 的 Gemini API Key' : ('地址已内置 · ' + new URL(meta.base).hostname + '（只填 Key 就行）');
+      box.appendChild(tip);
+    } else if (k !== 'momo' && k !== 'agnes' && k !== 'volc') {
+      if (k === 'grs') {
+        const sel = document.createElement('select');
+        sel.dataset.field = 'base'; sel.setAttribute('data-pass', '');
+        sel.innerHTML = '<option value="https://grsai.dakka.com.cn">国内直连 · grsai.dakka.com.cn</option><option value="https://grsaiapi.com">海外 · grsaiapi.com</option>';
+        sel.value = conf.base || 'https://grsai.dakka.com.cn';
+        box.appendChild(sel);
+      } else {
+        const b = document.createElement('input');
+        b.dataset.field = 'base'; b.placeholder = k === 'aji' ? '网址（默认 https://ai.ajiai.top）' : '网址 https://…'; b.value = conf.base || ''; b.setAttribute('data-pass', '');
+        box.appendChild(b);
+      }
     }
-    // Key 行：输入框 + 小眼睛（睁眼=看明文，闭眼=圆点）。1013 用户要的
+
     const keyRow = document.createElement('div');
     keyRow.className = 'keyRow';
     const key = document.createElement('input');
     key.type = 'password'; key.dataset.field = 'key'; key.placeholder = 'API Key'; key.value = conf.key || ''; key.setAttribute('data-pass', '');
     const keyEye = document.createElement('div');
-    keyEye.className = 'keyEye';
+    keyEye.className = 'keyEye ico-btn';
     keyEye.dataset.act = 'keyeye';
     keyEye.setAttribute('data-pass', '');
     keyEye.title = '睁眼 = 显示 Key 明文；闭眼 = 隐藏';
@@ -453,8 +782,35 @@
     });
     keyRow.appendChild(key); keyRow.appendChild(keyEye);
     box.appendChild(keyRow);
-    // 动态渠道（影策/万有引力都是）：加「拉取模型」按钮 —— 写死模型名是错的（中转站模型经常上新/下架）
-    if (conf.dynamicModels || (PROV.meta[k] && PROV.meta[k].dynamicModels)) {
+
+    if (k === 'google') {
+      const test = document.createElement('button');
+      test.className = 'fetchM'; test.type = 'button'; test.textContent = '测试连接';
+      test.setAttribute('data-pass', '');
+      const resultText = document.createElement('div');
+      resultText.setAttribute('role', 'status');
+      resultText.style.cssText = 'font-size:10.5px;color:var(--text-dim);overflow-wrap:anywhere';
+      test.addEventListener('click', async () => {
+        test.disabled = true;
+        test.textContent = '连接中…';
+        resultText.textContent = '';
+        try {
+          await bridge.setConfig({ providers: { [k]: { key: key.value.trim() } } });
+          const result = await bridge.aiModelsFor(k);
+          resultText.textContent = result?.ok ? '已连接 · ' + result.models[0] : (result?.error || '连接失败');
+        } catch (_) {
+          resultText.textContent = '连接失败，请重试';
+        } finally {
+          test.disabled = false;
+          test.textContent = '测试连接';
+        }
+      });
+      box.append(test, resultText);
+    }
+
+
+
+    if (k === 'momo' || conf.dynamicModels || (PROV.meta[k] && PROV.meta[k].dynamicModels)) {
       const fr = document.createElement('button');
       fr.className = 'fetchM'; fr.type = 'button';
       fr.setAttribute('data-pass', '');
@@ -464,10 +820,30 @@
         if (fr.disabled) return;
         fr.disabled = true; const old = fr.textContent; fr.textContent = '拉取中…';
         try {
-          const r = await window.orange.aiModelsFor(k);
+          const r = await bridge.aiModelsFor(k);
           fr.textContent = r && r.ok ? ('✓ 拉到 ' + r.models.length + ' 个生图模型') : ('✗ ' + ((r && r.error) || '失败'));
         } catch (e) { fr.textContent = '✗ ' + ((e && e.message) || '失败'); }
         setTimeout(() => { fr.disabled = false; fr.textContent = conf.models && conf.models.length ? ('↻ 重新拉取模型（' + conf.models.length + '）') : '↻ 拉取模型'; }, 2500);
+      });
+      box.appendChild(fr);
+    }
+
+    if (PROV.meta[k] && PROV.meta[k].sync) {
+      const fr = document.createElement('button');
+      fr.className = 'fetchM'; fr.type = 'button';
+      fr.setAttribute('data-pass', '');
+      const idle = '↻ 刷新模型';
+      fr.textContent = idle;
+      fr.title = '现在就去问一遍这个渠道有哪些模型：新上的会出现在下拉里，下架的会消失。只读清单，不花钱';
+      fr.addEventListener('click', async () => {
+        if (fr.disabled) return;
+        fr.disabled = true; fr.textContent = '正在问渠道…';
+        try {
+          const r = await bridge.modelsSync(k);
+          if (r && r.ok) { const a = r.added.image.length + r.added.chat.length, g = r.gone.image.length + r.gone.chat.length; fr.textContent = a || g ? ('✓ 新上 ' + a + ' 个 · 下架 ' + g + ' 个') : '✓ 和现在的一样（渠道共 ' + r.total + ' 个）'; PROV = await bridge.getProviders(); if (curProv === k) applyProviderUI(); }
+          else fr.textContent = '✗ ' + ((r && r.error) || '没问到');
+        } catch (e) { fr.textContent = '✗ ' + ((e && e.message) || '没问到'); }
+        setTimeout(() => { fr.disabled = false; fr.textContent = idle; }, 3500);
       });
       box.appendChild(fr);
     }
@@ -476,75 +852,77 @@
   function renderProvGrid() {
     const g = $('provGrid');
     g.innerHTML = '';
-    for (const k of allProvs()) if (PROV.meta[k]) g.appendChild(provBox(k));
+    const ks = BUILTIN.concat(Object.keys(PROV.conf).filter((k) => /^cus_/.test(k)));
+    for (const k of ks) if (PROV.meta[k]) g.appendChild(provBox(k));
   }
-  // 事件委托（铁律13）：小眼睛/删除按 data-act 寻址，字段改动即时落库
+
   let delArm = null;
   $('provGrid').addEventListener('click', async (e) => {
     const box = e.target.closest('.provBox'); if (!box) return;
     const k = box.dataset.prov;
     const act = e.target.closest('[data-act]') && e.target.closest('[data-act]').dataset.act;
-    if (act === 'del') {
-      // 删自定义渠道：两段确认（✕→「确认」3秒内再点才删）
-      const x = e.target.closest('[data-act]');
-      if (delArm !== k) {
-        delArm = k; x.textContent = '确认'; x.style.color = 'var(--err)';
-        setTimeout(() => { if (delArm === k) { delArm = null; renderProvGrid(); } }, 3000);
-        return;
-      }
-      delArm = null;
-      const patch = {}; patch[k] = null;
-      delete PROV.conf[k]; delete PROV.meta[k];
-      await window.orange.setConfig({ providers: patch });
-      if (curProv === k) setProvider(provOrder()[0]);
-      renderProvGrid();
-      setStatus('渠道已删除', 'ok');
-      return;
-    }
     if (act === 'eye') {
       const hidden = !(PROV.conf[k].hidden);
-      // 至少留一个可见渠道，不然胶囊没得切
+
       if (hidden && provOrder().length <= 1) { setStatus('至少保留一个可见渠道', 'err'); return; }
       PROV.conf[k].hidden = hidden;
       const patch = {}; patch[k] = { hidden };
-      await window.orange.setConfig({ providers: patch });
+      await bridge.setConfig({ providers: patch });
       renderProvGrid();
       if (hidden && curProv === k) setProvider(provOrder()[0]);
       else $('pChannel').textContent = provLabel(curProv);
+    } else if (act === 'del') {
+      const x = e.target.closest('[data-act]');
+      if (delArm !== k) { delArm = k; x.textContent = '确认'; x.style.color = 'var(--err)'; setTimeout(() => { if (delArm === k) { delArm = null; renderProvGrid(); } }, 3000); return; }
+      delArm = null;
+      const patch = {}; patch[k] = null;
+      delete PROV.conf[k]; delete PROV.meta[k];
+      await bridge.setConfig({ providers: patch });
+      if (curProv === k) setProvider(provOrder()[0]);
+      renderProvGrid();
+      setStatus('渠道已删除', 'ok');
     }
-  });
-  // 新增自定义渠道（1108 恢复）：生成 cus_xxx 键落库，重画后焦点给地址框
-  $('btnAddProv').addEventListener('click', async () => {
-    const id = 'cus_' + Math.random().toString(36).slice(2, 8);
-    const n = Object.keys(PROV.conf).filter((k) => /^cus_/.test(k)).length + 1;
-    PROV.conf[id] = { base: '', key: '', model: '', models: [], label: '自定义' + n, hidden: false };
-    PROV.meta[id] = { label: '自定义' + n, base: '', currency: '¥', dynamicModels: true, openai: true, models: {}, custom: true };
-    await window.orange.setConfig({ providers: { [id]: PROV.conf[id] } });
-    renderProvGrid();
-    const el = $('provGrid').querySelector('[data-prov="' + id + '"] input[data-field="base"]');
-    if (el) el.focus();
-    setStatus('已新增自定义渠道，填地址和Key后点「拉取模型」', 'ok');
   });
   let fieldTimer = null;
   $('provGrid').addEventListener('input', (e) => {
     const box = e.target.closest('.provBox'); const f = e.target.dataset.field; if (!box || !f) return;
     const k = box.dataset.prov;
     const v = e.target.value.trim();
-    PROV.conf[k][f] = v;
+    PROV.conf[k][f] = (f === 'base' && k === 'aji' && !v) ? 'https://ai.ajiai.top' : v;
     clearTimeout(fieldTimer);
     fieldTimer = setTimeout(async () => {
       const patch = {}; patch[k] = {}; patch[k][f] = PROV.conf[k][f];
-      await window.orange.setConfig({ providers: patch });
+      await bridge.setConfig({ providers: patch });
+      if (f === 'label') { PROV.meta[k].label = v || k; if (curProv === k) $('pChannel').textContent = provLabel(k); }
       if (f === 'key' && curProv === k) refreshBalance();
     }, 400);
   });
-  // 别的窗口改了渠道（对话设置等）→ 重拉表刷新
-  if (window.orange.onProvidersChanged) window.orange.onProvidersChanged(async () => {
+  $('provGrid').addEventListener('change', (e) => {
+    if (e.target.tagName === 'SELECT') e.target.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  $('btnAddProv').addEventListener('click', async () => {
+    const k = 'cus_' + Math.random().toString(36).slice(2, 8);
+    const n = Object.keys(PROV.conf).filter((x) => /^cus_/.test(x)).length + 1;
+    const patch = {}; patch[k] = { base: '', key: '', model: '', models: [], label: '自定义' + n, hidden: false };
+    await bridge.setConfig({ providers: patch });
+    PROV = await bridge.getProviders();
+    renderProvGrid();
+    setStatus('已新增渠道「自定义' + n + '」：填网址和Key，模型用胶囊里的↻拉取', 'ok');
+  });
+
+  listen('onProvidersChanged', async () => {
     const wasOpen = $('settings').classList.contains('show');
-    PROV = await window.orange.getProviders();
+    PROV = await bridge.getProviders();
+    if (toolbar || EMBED) {
+      curProv = PROV.current || curProv;
+      if (!toolbar && wasOpen) renderProvGrid();
+      applyProviderUI();
+      return;
+    }
     if (!PROV.meta[curProv]) curProv = provOrder()[0];
     if (wasOpen) renderProvGrid();
     $('pChannel').textContent = provLabel(curProv);
+    applyMediaUI();
   });
 
   function pickModel(id) {
@@ -552,51 +930,124 @@
     $('pModelName').textContent = modelDisplay(id);
     PROV.conf[curProv].model = id;
     const patch = {}; patch[curProv] = { model: id };
-    window.orange.setConfig({ providers: patch });
+    bridge.setConfig({ providers: patch });
+    if (toolbar && ownsMarquee) window.parent.__promptRouteChanged?.({
+      provider: curProv, model: id, actions: actionsNow(),
+    });
+    applyMediaUI();
   }
   $('pModel').addEventListener('wheel', (e) => {
     e.preventDefault();
+    if (!wheelOk('pModel')) return;
     const ids = modelList().map((x) => x.id);
     if (!ids.length) return;
-    pickModel(cycle(ids, ids.includes(curModelId) ? curModelId : ids[0], e.deltaY > 0 ? 1 : -1));
+    pickModel(cycle(ids, ids.includes(curModelId) ? curModelId : ids[0], wheelDir(e)));
   });
 
-  // ---------- 余额：切渠道/跑图后自动刷新；/v1 站没有统一余额接口，查不到显示 — ----------
-  async function refreshBalance() {
-    const r = await window.orange.aiBalance();
-    if (!r.ok) { $('pBalanceVal').textContent = '—'; return; }
-    if (r.unlimited) { $('pBalanceVal').textContent = '∞'; return; }
-    if (r.cny != null) { $('pBalanceVal').textContent = '¥' + Number(r.cny).toFixed(2); return; }
-    if (r.usd != null) { $('pBalanceVal').textContent = '$' + Number(r.usd).toFixed(2); return; }
-    $('pBalanceVal').textContent = '—';
+
+
+
+
+
+  let balanceRequest = null;
+  let balanceSource = {};
+  const balanceRetryAt = new Map();
+  const lastBalanceError = new Map();
+  function rateLimitMessage(until) {
+    return '渠道查询限频（HTTP 429），请在 ' + new Date(until).toLocaleTimeString('zh-CN', { hour12: false }) + ' 后重试';
   }
-  $('pBalance').addEventListener('click', () => { $('pBalanceVal').textContent = '…'; refreshBalance(); });
+  function balanceText(r) {
+    if (!r?.ok) return '';
+    if (Number.isFinite(r.credits)) return r.credits + '积分 ≈¥' + (r.credits / 20000).toFixed(2);
+    if (r.credits != null && r.credits !== '') return String(r.credits) + '积分';
+    if (r.unlimited) return '∞';
+    if (r.cny != null && r.cny !== '' && Number.isFinite(Number(r.cny))) return '¥' + Number(r.cny).toFixed(2);
+    if (r.usd != null && r.usd !== '' && Number.isFinite(Number(r.usd))) return '$' + Number(r.usd).toFixed(2);
+    return '';
+  }
+  async function refreshBalance(manual = false) {
+    if (!PROV || (EMBED && !toolbar)) return;
+    const pill = $('pBalance');
+    pill.style.display = PROV.meta[curProv]?.noBalance ? 'none' : '';
+    if (pill.style.display === 'none') { pill.removeAttribute('aria-busy'); return; }
+    const retryAt = balanceRetryAt.get(curProv);
+    if (retryAt > Date.now()) {
+      $('pBalanceVal').textContent = '—';
+      pill.removeAttribute('aria-busy');
+      pill.title = '余额 · 点击刷新';
+      if (manual) setStatus('');
+      return;
+    }
+    if (manual) setStatus('正在查询余额…');
+    if (balanceRequest?.provider === curProv) {
+      if (manual) balanceRequest.manual = true;
+      return;
+    }
+    const req = balanceRequest = { provider: curProv, manual };
+    pill.setAttribute('aria-busy', 'true');
+    $('pBalanceVal').textContent = '…';
+    let result;
+    try {
+      result = await bridge.aiBalance();
+    } catch (e) {
+      result = { ok: false, error: '余额查询失败，请重试' };
+    }
+    if (balanceRequest !== req) return;
+    balanceRequest = null;
+    pill.removeAttribute('aria-busy');
+    const value = balanceText(result);
+    let message;
+    if (value) message = '余额已刷新 · ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    else if (/\bHTTP 429\b/.test(result?.error)) {
+      const until = result.retryAt || Date.now() + 60000;
+      balanceRetryAt.set(curProv, until);
+      message = rateLimitMessage(until);
+    } else message = '余额未刷新 · ' + (result?.error || '渠道未返回余额');
+    $('pBalanceVal').textContent = value || '—';
+    pill.title = value ? message + ' · ' + value + ' · 点击刷新' : '余额 · 点击刷新';
+    if (value) {
+      lastBalanceError.delete(curProv);
+      if (req.manual) setStatus(message, 'ok');
+    } else {
+      const cause = result?.error || '渠道未返回余额';
+      if (req.manual || lastBalanceError.get(curProv) !== cause) logChannelError(curProv, message);
+      lastBalanceError.set(curProv, cause);
+      if (req.manual) setStatus('');
+    }
+  }
+  $('pBalance').addEventListener('click', () => loadSettings(true));
   setInterval(refreshBalance, 60000);
 
-  // 0915：不再显示"本次扣费"——报错未出图时部分渠道不扣钱，显示金额会冤枉渠道；
-  // 批次结束时通过 onBilling 刷新余额。
 
-  // ---------- 模型下拉（动态拉取；带「拉取模型列表」项） ----------
+
+
+
   function renderModelMenu() {
-    const menu = $('modelMenu');
+    const menu = modelMenu;
     menu.innerHTML = '';
     if (PROV.meta[curProv].dynamicModels) {
       const pull = document.createElement('div');
       pull.className = 'mi pull';
       pull.textContent = '↻ 拉取模型列表';
       pull.addEventListener('click', async () => {
+        const provider = curProv;
         pull.textContent = '拉取中…';
-        const r = await window.orange.aiModels();
-        if (r.ok) {
-          PROV.conf[curProv].models = r.models;
-          if (!r.models.includes(PROV.conf[curProv].model)) PROV.conf[curProv].model = '';   // 主进程已清掉不合格的选中模型，本地镜像同步
-          renderModelMenu();
-          applyProviderUI();
-          // 0908用户裁定：这里只列生图模型；拉到的语言等其他模型不列入，明说数量免得用户以为"拉少了"
-          const dropped = (r.total || 0) - r.models.length;
-          setStatus(r.models.length ? ('已拉取生图模型 ' + r.models.length + ' 个' + (dropped > 0 ? '（另 ' + dropped + ' 个非生图模型不列入）' : '')) : ('拉到 ' + (r.total || 0) + ' 个模型，没有一个是生图模型'), r.models.length ? 'ok' : 'err');
+        let r;
+        try { r = await bridge.aiModels(); } catch (e) { r = { ok: false, error: e.message }; }
+        if (!r?.ok) {
+          logChannelError(provider, '拉取模型列表失败 · ' + (r?.error || '渠道没有响应'));
+          pull.textContent = '↻ 拉取模型列表';
+          return;
         }
-        else { pull.textContent = '拉取失败: ' + r.error; }
+        if (provider !== curProv) return;
+        PROV.conf[curProv].models = r.models;
+        if (!r.models.includes(PROV.conf[curProv].model)) PROV.conf[curProv].model = '';
+        renderModelMenu();
+        applyProviderUI();
+
+        const dropped = (r.total || 0) - r.models.length;
+        if (r.models.length) setStatus('已拉取生图模型 ' + r.models.length + ' 个' + (dropped > 0 ? '（另 ' + dropped + ' 个非生图模型不列入）' : ''), 'ok');
+        else logChannelError(provider, '拉到 ' + (r.total || 0) + ' 个模型，没有一个是生图模型');
       });
       menu.appendChild(pull);
     }
@@ -608,61 +1059,85 @@
       menu.appendChild(d);
     });
   }
-  $('pModel').addEventListener('click', () => { renderModelMenu(); $('modelMenu').classList.toggle('show'); });
+  $('pModel').addEventListener('click', () => { renderModelMenu(); modelMenu.classList.toggle('show'); });
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('#pModel') && !e.target.closest('#modelMenu')) $('modelMenu').classList.remove('show');
+    if (!e.target.closest('#pModel') && !e.target.closest('#modelMenu')) modelMenu.classList.remove('show');
   });
 
-  // ---------- 顶部按钮 ----------
-  // 设置页：打开时隐藏所有生图控件（设置区≠生图区）
+
+
   function setSettingsMode(open) {
     $('settings').classList.toggle('show', open);
     $('body').classList.toggle('setmode', open);
   }
-  $('btnSettings').addEventListener('click', () => setSettingsMode(!$('settings').classList.contains('show')));
-  // 卡片收回再展开/布局切换复用窗口时，自动退回生图区（设置页状态不残留）
+
+
+  const EMBED = window.top !== window;
+
   document.addEventListener('visibilitychange', () => { if (!document.hidden) setSettingsMode(false); });
-  $('btnRefresh').addEventListener('click', () => location.reload());
-  $('btnReturn').addEventListener('click', async () => {
-    const on = !$('btnReturn').classList.contains('on');
-    $('btnReturn').classList.toggle('on', on);
-    await window.orange.setConfig({ gen: { autoReturn: on } });
-    toast(on ? '自动回传已开启' : '自动回传已关闭（手动点图贴回）');
-  });
-  $('btnSaveApi').addEventListener('click', async () => {
-    // 字段已在 input 时即时落库；这里只收口：退出设置页 + 重查余额
+  $('btnSaveApi').addEventListener('click', () => window.__saveSettings());
+
+
+  window.__saveSettings = () => {
     setSettingsMode(false);
     setStatus('设置已保存', 'ok');
     refreshBalance();
+  };
+
+
+
+
+  listen('onGenVars', (g) => {
+    if (!g) return;
+    if (toolbar && PROV) {
+      imgSize = g.size || imgSize;
+      count = Math.max(1, Math.min(100, Number(g.count) || 1));
+      vRes = g.videoRes || '';
+      vSecs = Number(g.videoSecs) || 5;
+      preferredRatio = g.ratio || 'Auto';
+      textRatio = g.textRatio || '1:1';
+      if ((!g.provider || g.provider === curProv) && (!g.model || g.model === curModelId)) applyMediaUI();
+    }
+    if (g.transferMode !== undefined || g.uploadPrecision !== undefined) syncTransfer(g.transferMode, g.uploadPrecision);
+    if (g.uploadEdge != null) syncUpload(g.uploadEdge);
   });
 
-  // ---------- 缓存文件夹 ----------
-  $('btnOpenCache').addEventListener('click', () => window.orange.openCache());
+  $('btnOpenCache').addEventListener('click', () => bridge.openCache());
+
+  let clearArmT = null;
   $('btnClearCache').addEventListener('click', async () => {
-    const r = await window.orange.clearCache();
-    setStatus('已清除缓存图片 ' + r.count + ' 个', 'ok');
+    const b = $('btnClearCache');
+    if (!clearArmT) {
+      b.dataset.label = b.dataset.label || b.textContent;
+      b.textContent = '再点一次确认清除';
+      clearArmT = setTimeout(() => { clearArmT = null; b.textContent = b.dataset.label; }, 3000);
+      return;
+    }
+    clearTimeout(clearArmT); clearArmT = null; b.textContent = b.dataset.label;
+    const r = await bridge.clearCache();
+    setStatus(r && r.ok ? ('已清除缓存图片 ' + r.count + ' 个' + (r.busy ? '（正在跑的 ' + r.busy + ' 批先留着）' : '')) : ((r && r.error) || '清除失败'), r && r.ok ? 'ok' : 'err');
   });
-  // 0911 用户要求：缓存位置可自选（生图结果/进度卡/参考图/Forge 出图同一个文件夹，改这里全体跟着走）
-  const refreshCachePath = () => window.orange.cacheInfo().then((d) => { $('cachePath').textContent = d; });
+
+  const refreshCachePath = () => bridge.cacheInfo().then((d) => { $('cachePath').textContent = d; });
   $('btnPickCache').addEventListener('click', async () => {
-    if (!window.orange.pickFolder) return;
-    const r = await window.orange.pickFolder();
+    if (!bridge.pickFolder) return;
+    const r = await bridge.pickFolder();
     if (!r || !r.ok) { if (r && r.error) setStatus(r.error, 'err'); return; }
-    await window.orange.setConfig({ cacheDir: r.path });
+    await bridge.setConfig({ cacheDir: r.path });
     await refreshCachePath();
     setStatus('缓存文件夹已改为 ' + r.path + '（之前的进度记录仍指向原文件，可照常贴回）', 'ok');
   });
   $('btnResetCache').addEventListener('click', async () => {
-    await window.orange.setConfig({ cacheDir: '' });
+    await bridge.setConfig({ cacheDir: '' });
     await refreshCachePath();
     setStatus('缓存文件夹已恢复默认位置', 'ok');
   });
 
-  // 生成超时（输入秒数）
-  // ⚠0919 用户实报"改了时间后出现30秒、怎么都删不掉"：原写法在 input 事件里回写 .value，
-  // 用户每敲一个字符就被钳一次——想输 600，刚敲下 "6" 就被改成 30（6<30）并写进输入框，
-  // 此后光标怎么也删不掉那个 30（删一下又触发 input，空值兜底成 600 再钳回 30 的循环）。
-  // 修法：输入过程**不回写**，只在失焦/回车(change)时钳一次并落库；非法输入恢复上次的值。
+
+
+
+
+
   let genTimeoutSaved = 600;
   function commitGenTimeout() {
     const raw = String($('inpGenTimeout').value || '').trim();
@@ -670,13 +1145,88 @@
     const v = (raw === '' || !Number.isFinite(n)) ? genTimeoutSaved : Math.max(30, Math.min(3600, Math.round(n)));
     genTimeoutSaved = v;
     $('inpGenTimeout').value = v;
-    window.orange.setConfig({ gen: { genTimeout: v } });
+    bridge.setConfig({ gen: { genTimeout: v } });
   }
   $('inpGenTimeout').addEventListener('change', commitGenTimeout);
   $('inpGenTimeout').addEventListener('blur', commitGenTimeout);
   $('inpGenTimeout').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitGenTimeout(); $('inpGenTimeout').blur(); } });
 
-  // 自动清理（输入天数）——同生成超时：输入过程不回写，只在失焦/回车时钳一次并落库
+
+  function syncFmt(f) { document.querySelectorAll('#fmtRow .fmtBtn').forEach((b) => b.classList.toggle('on', b.dataset.fmt === f)); }
+  $('fmtRow').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-fmt]');
+    if (!b) return;
+    const f = b.dataset.fmt;
+    syncFmt(f);
+    await bridge.setConfig({ gen: { returnFormat: f } });
+    toast('回图格式：' + (f === 'legacy' ? '兼容（老的贴回方式）' : f.toUpperCase()));
+  });
+
+
+  let currentTransfer='auto', currentPrecision=0;
+  function syncTransfer(mode=currentTransfer, precision=currentPrecision) {
+    const m = currentTransfer = mode === 'strict' ? mode : 'auto';
+    const edge = currentPrecision = m!=='strict' && [2048,4096,8192].includes(Number(precision)) ? Number(precision) : 0;
+    for (const b of $('precisionGrid').querySelectorAll('button')) b.setAttribute('aria-pressed',String(Number(b.dataset.precision)===edge));
+    $('transferChoices').hidden = !!edge;
+    $('legacyEdge').hidden = !!edge;
+    $('precisionNote').textContent = edge
+      ? '香蕉 3 底图、参考图长边最多 '+edge+' px，其他模型 PS 截图最多 '+Math.min(edge,6000)+' px。大图副本会缩小，细节可能减少。渠道超限时继续适配，原稿和出图档位不变。'
+      : '香蕉 3 优先保留原始分辨率，其他模型沿用 PS 截图上限。自动调节内存用量，出图分辨率单独设置。' +
+        (m==='strict' ? ' 选择手动档将退出仅原尺寸。' : '');
+    document.querySelectorAll('[data-transfer]').forEach(b=>b.classList.toggle('on',b.dataset.transfer === m));
+    $('transferNote').textContent = ({
+      auto:'优先无损重编码，仍超限时缩小上传副本。8K 出图每批最多 4 张。',
+      strict:'保留原尺寸和像素。超过渠道安全范围时会在本地停止，不上传、不扣费。日常批量生成建议用自动适配。'
+    })[m];
+  }
+  $('precisionGrid').addEventListener('click', e=>{
+    const b=e.target.closest('[data-precision]');
+    if(!b) return;
+    const edge=Number(b.dataset.precision);
+    if(edge===currentPrecision) return;
+    syncTransfer('auto',edge);
+    bridge.setConfig({gen:{uploadPrecision:edge,transferMode:'auto'}});
+  });
+  async function showUploadAdvice() {
+    if (!window.orange.getUploadAdvice) return;
+    try {
+      const info=await window.orange.getUploadAdvice();
+      const name=({2048:'轻量 2K',4096:'均衡 4K',8192:'精细 8K'})[info?.suggested];
+      if (name) $('precisionHint').textContent='本机 '+info.ram+' GB · 如需手动限长边，建议选'+name;
+    } catch {}
+  }
+  $('transferRow').addEventListener('click', e=>{
+    const m=e.target.closest('[data-transfer]')?.dataset.transfer;
+    if(m) {syncTransfer(m,0); bridge.setConfig({gen:{transferMode:m,uploadPrecision:0}});}
+  });
+  const UPLOAD_STOPS = [1024, 1568, 2048, 3072, 4096, 6000];
+  const upIdx = (v) => { const n = Number(v) || 2048; let b = 2, bd = Infinity; UPLOAD_STOPS.forEach((s, i) => { const d = Math.abs(s - n); if (d < bd) { bd = d; b = i; } }); return b; };
+  const upLab = (i) => UPLOAD_STOPS[i] + ' px';
+  function syncUpload(v) { const i = upIdx(v); $('rngUpload').value = i; $('uploadLab').textContent = upLab(i); }
+  $('rngUpload').addEventListener('input', () => { $('uploadLab').textContent = upLab(Number($('rngUpload').value)); });
+  $('rngUpload').addEventListener('change', async () => { const v = UPLOAD_STOPS[Number($('rngUpload').value)] || 2048; await bridge.setConfig({ gen: { uploadEdge: v } }); toast('上传分辨率：长边最多 ' + v + ' px'); });
+  function syncStretch(on) { document.querySelectorAll('.stBtn').forEach((b) => b.classList.toggle('on', (b.dataset.st === '1') === on)); }
+  $('stretchRow').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-st]'); if (!b) return;
+    const on = b.dataset.st === '1'; syncStretch(on);
+    await bridge.setConfig({ gen: { preStretch: on } });
+    toast(on ? '预拉伸：开（选区拉成要出的比例再发）' : '预拉伸：关（选区按原比例发）');
+  });
+  function syncSo(on) {
+    document.querySelectorAll('.soBtn').forEach((b) => b.classList.toggle('on', (b.dataset.so === '1') === on));
+    $('fmtRow').classList.toggle('idle', !on);
+  }
+  $('soRow').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-so]');
+    if (!b) return;
+    const on = b.dataset.so === '1';
+    syncSo(on);
+    await bridge.setConfig({ gen: { toSmartObject: on } });
+    toast(on ? '回图：转为智能对象' : '回图：普通像素图层（不转智能对象）');
+  });
+
+
   function updateAutoCleanHint(days) {
     $('autoCleanHint').textContent = days > 0 ? '开机 + 每天各清一次 ' + days + ' 天的图（含已贴回）' : '';
   }
@@ -688,63 +1238,98 @@
     autoCleanSaved = v;
     $('inpAutoClean').value = v;
     updateAutoCleanHint(v);
-    window.orange.setConfig({ gen: { autoCleanDays: v } });
+    bridge.setConfig({ gen: { autoCleanDays: v } });
   }
   $('inpAutoClean').addEventListener('change', commitAutoClean);
   $('inpAutoClean').addEventListener('blur', commitAutoClean);
   $('inpAutoClean').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitAutoClean(); $('inpAutoClean').blur(); } });
 
-  // ---------- 生成负载：总控▶生成时向本卡收取（渠道/模型/比例/尺寸/参考图全参数） ----------
-  window.__getGenPayload = async () => {
-    const fresh = await window.orange.getConfig();
-    const prompt = (fresh.gen && fresh.gen.prompt || '').trim();
-    if (!prompt || !curModelId) return null;
-    window.orange.showCard('progress');   // 自动弹出生图进度卡
-    return {
-      prompt,
+
+  window.__getGenPayload = async (editorText) => {
+    const mc = curVideo();
+    const mode = promptRunMode;
+    const params = {
       provider: curProv,
       model: curModelId,
-      antiMode: Number(fresh.gen && fresh.gen.antiMode) || 0,   // 抗截断状态在「抗截断」卡里设置
-      chartOn: !!(fresh.gen && fresh.gen.chartOn),
-      ratio: $('pRatioVal').dataset.value,
+      ratio: ['normal', 'text'].includes(mode) ? $('pRatioVal').textContent : 'Auto',
       size: $('pSizeVal').textContent,
-      background: $('backgroundMode').querySelector('input:checked').value,
-      refs: (fresh.gen && fresh.gen.refs) || [],   // 参考图由「参考图」卡维护
-    };
-  };
-  if (window.orange.onBilling) window.orange.onBilling(refreshBalance);
 
-  // ---------- 初始化 ----------
-  (async () => {
-    cfg = await window.orange.getConfig();
-    PROV = await window.orange.getProviders();
-    curProv = PROV.current || 'yingce';
-    $('pSizeVal').textContent = SIZES.includes(cfg.gen.size) ? cfg.gen.size : '2K';
-    updateRatio(cfg.gen.ratio || 'Auto');
-    const backgroundOptions = $('backgroundMode').querySelectorAll('input');
-    const savedBackground = Array.from(backgroundOptions).find((input) => input.value === cfg.gen.background);
-    (savedBackground || backgroundOptions[0]).checked = true;
-    if (cfg.gen.count) { count = Math.max(1, Math.min(100, Number(cfg.gen.count))); $('pCountVal').textContent = count; }
-    $('btnReturn').classList.toggle('on', cfg.gen.autoReturn !== false);   // 默认开启
-    applyProviderUI();
-    // 设置页初始填充：渠道网格（两列+小眼睛+增删）
+      transparent: !!(['normal', 'text'].includes(mode) && transparentOn && modelInfoOf(curModelId).bg),
+      secs: mc ? shownSecs() : undefined,
+    };
+    const fresh = await bridge.getConfig();
+    const prompt = (typeof editorText === 'string' ? editorText : fresh.gen?.prompt || '').trim();
+    if ((!prompt && !['split', 'upscale'].includes(mode)) || !params.model) return null;
+    bridge.showCard('progress');
+    if (mode === 'text') return { ...params, prompt, refs: fresh.gen?.refs || [] };
+    return { ...params, prompt, antiMode: Number(fresh.gen?.antiMode) || 0, chartOn: !!fresh.gen?.chartOn, refs: fresh.gen?.refs || [] };
+  };
+
+
+  listen('onBilling', () => refreshBalance());
+
+
+  async function loadSettings(reportBalance = false) {
+    cfg = await bridge.getConfig();
+    PROV = await bridge.getProviders();
+    curProv = PROV.current || 'momo';
+
+    imgSize = /^\d+(\.\d+)?K$/i.test(String(cfg.gen.size || '')) ? String(cfg.gen.size) : '2K';
+    transparentOn = cfg.gen.transparent === true;
+    if ($('pBg')) $('pBg').classList.toggle('on', transparentOn);
+    $('pSizeVal').textContent = imgSize;
+    vRes = cfg.gen.videoRes || '';
+    vSecs = Number(cfg.gen.videoSecs) || 5;
+    preferredRatio = cfg.gen.ratio || 'Auto';
+    textRatio = cfg.gen.textRatio || '1:1';
+    if (cfg.gen.count) { count = Math.max(1, Math.min(countLimit(), Number(cfg.gen.count))); $('pCountVal').textContent = count; }
+    syncFmt(['legacy', 'jpg', 'png'].includes(cfg.gen.returnFormat) ? cfg.gen.returnFormat : 'jpg');
+    syncSo(cfg.gen.toSmartObject !== false);
+    syncTransfer(cfg.gen.transferMode, cfg.gen.uploadPrecision);
+    showUploadAdvice();
+    syncUpload(cfg.gen.uploadEdge != null ? cfg.gen.uploadEdge : 2048);
+    syncStretch(cfg.gen.preStretch !== false);
+    applyProviderUI(reportBalance);
+
     renderProvGrid();
-    window.orange.cacheInfo().then((d) => { $('cachePath').textContent = d; });
-    // 生成超时 + 自动清理初始值（同时初始化内存缓存值）
+    bridge.cacheInfo().then((d) => { $('cachePath').textContent = d; });
+
     genTimeoutSaved = cfg.gen.genTimeout != null ? cfg.gen.genTimeout : 600;
     $('inpGenTimeout').value = genTimeoutSaved;
     autoCleanSaved = cfg.gen.autoCleanDays || 0;
     $('inpAutoClean').value = autoCleanSaved;
     updateAutoCleanHint(autoCleanSaved);
-    if (!PROV.conf[curProv].key) { setSettingsMode(true); setStatus('请先在设置里填写渠道Key'); }
-    const on = await window.orange.isPSConnected();
+    if (!toolbar && !PROV.conf[curProv].key) {
+      if (EMBED) setSettingsMode(true);
+      else { setStatus('还没填渠道 Key：到「生图进度」卡右上角的齿轮里填'); try { bridge.showCard('progress'); } catch (e) {} }
+    }
+    const on = await bridge.isPSConnected();
     $('psDot').classList.toggle('on', on);
-  })();
-  window.orange.onPSStatus((s) => {
+  }
+  loadSettings();
+  listen('onPSStatus', (s) => {
     $('psDot').classList.toggle('on', s.connected);
-    // 旧版插件警告已删（0905）：握手前广播bridgeVer=0被误判成旧版=常驻红字假警报；
-    // 真旧版的提醒主进程bridge.js已按curBridgeVer正确判定并写进生图日志
+
+
   });
+</script>
+<script>
+
+(function () {
+  const pills = [...document.querySelectorAll('#pills .pill')]; let soon = 0;
+  function fitPills() {
+    soon = 0;
+    for (const p of pills) {
+      p.style.setProperty('--fit', '1');
+      const room = p.clientWidth; if (room <= 0) continue;
+      let k = 1; for (let i = 0; i < 4 && p.scrollWidth > room && k > 0.6; i++) { k = Math.max(0.6, k * room / p.scrollWidth * 0.98); p.style.setProperty('--fit', k.toFixed(3)); }
+    }
+  }
+  const later = () => { if (!soon) soon = requestAnimationFrame(fitPills); };
+  new MutationObserver(later).observe(document.getElementById('pills'), { subtree: true, childList: true, characterData: true });
+  new MutationObserver(later).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+  window.addEventListener('resize', later); later(); window.__fitPills = fitPills;
+})();
 </script>
 <script src="glass.js"></script>
 </body>

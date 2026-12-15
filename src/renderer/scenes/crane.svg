@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 280">
+<defs>
+ <linearGradient id="dye" x2=".3" y2="1"><stop stop-color="#530f21"/><stop offset=".42" stop-color="#ae3628"/><stop offset=".77" stop-color="#f68950"/><stop offset="1" stop-color="#742137"/></linearGradient>
+ <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fff4cd"/><stop offset="1" stop-color="#ffab54"/></linearGradient>
+ <linearGradient id="silk" x2=".5" y2="1"><stop stop-color="#fffcef"/><stop offset=".6" stop-color="#ffebc7"/><stop offset="1" stop-color="#d5986a"/></linearGradient>
+ <g id="far">
+  <path d="M23 0Q7-20 20-40L38-53Q28-50 25-44L43-66Q9-61-11-19L-6 0" fill="#2d1a26"/>
+  <path d="M22 3Q25-2 26-12L30-34Q9-26-8-13L-19-2Z" fill="url(#silk)"/>
+ </g>
+ <g id="torso">
+  <path d="M21 2Q46 2 66 15M17 4Q45 7 56 17" fill="none" stroke="#251b24" stroke-width="2.2"/>
+  <path d="M29 5Q50 6 55 3L42 1 53-3 27-5Z" fill="#27192a"/>
+  <path d="M-23-1Q-42 0-57-10Q-68-15-76-9Q-67-2-62-5Q-37 6-20 5" fill="#221926"/>
+  <path d="M-76-8L-101-6-73-4Z" fill="#ffbd5b"/>
+  <path fill="#e83916" d="M-76-9Q-69-16-62-10Z"/>
+  <path d="M-33 1Q-7-13 13-6L39 0Q9 18-12 9Z" fill="url(#silk)"/>
+ </g>
+ <g id="near">
+  <path d="M-19 4Q-2 30 24 37L51 42 33 36 62 37 47 30 64 29Q31 16 20 5Z" fill="#281a27"/>
+  <path d="M-22 0Q-10 23 22 35L12 25 32 33 21 21 42 27 32 16 50 17 9-1Z" fill="url(#silk)"/>
+ </g>
+ <g id="bird"><use href="#far"/><use href="#torso"/><use href="#near"/></g>
+</defs>
+<style>svg:has(> g:target) > g:not(:target){display:none}</style>
+<g id="land">
+<rect width="420" height="280" fill="url(#dye)"/>
+<circle cx="245" cy="122" r="87" fill="url(#sun)"/>
+<g fill="none" stroke="#ffce76" opacity=".8"><circle cx="245" cy="122" r="96"/><circle cx="245" cy="122" r="100"/>
+<path d="M-10 110Q51 97 98 109T187 107M273 62Q317 74 347 66T441 60M0 172Q111 199 178 175T431 154"/>
+</g>
+<path d="M0 152Q49 130 108 168T267 193T420 149V280H0" fill="#a13630"/>
+<path d="M0 165Q74 177 128 204Q279 253 420 171V280H0" fill="#561c2d"/>
+<g fill="none" stroke="#ffb66e" opacity=".68"><path transform="translate(0 0)" d="M0 165Q74 177 128 204Q279 253 420 171"/><path transform="translate(0 7)" d="M0 165Q74 177 128 204Q279 253 420 171"/><path transform="translate(0 14)" d="M0 165Q74 177 128 204Q279 253 420 171"/><path transform="translate(0 21)" d="M0 165Q74 177 128 204Q279 253 420 171"/><path transform="translate(0 28)" d="M0 165Q74 177 128 204Q279 253 420 171"/><path transform="translate(0 35)" d="M0 165Q74 177 128 204Q279 253 420 171"/></g>
+<use href="#bird" transform="translate(119 71) rotate(-7) scale(.56)"/>
+</g>
+<g id="flight-far" transform="translate(225 135) rotate(-14) scale(1.53)"><use href="#far"/></g>
+<g id="flight-torso" transform="translate(225 135) rotate(-14) scale(1.53)"><use href="#torso"/></g>
+<g id="flight-near" transform="translate(225 135) rotate(-14) scale(1.53)"><use href="#near"/></g>
+</svg>

@@ -1,26 +1,13 @@
-// 杂项：尿尿提醒（主进程计时） + 打光灯具OS级拖放
-const { BrowserWindow, ipcMain } = require('electron');
+
+const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const ctx = require('./ctx');
 
-// ---------- 背景图片/视频：系统文件对话框选一个，路径落config.ui.bgFile（glass.js各窗口直引file://） ----------
-ipcMain.handle('bg-pick', async () => {
-  const { dialog } = require('electron');
-  const r = await dialog.showOpenDialog({
-    title: '选择背景图片或视频',
-    properties: ['openFile'],
-    filters: [
-      { name: '图片/动图/视频', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'bmp', 'mp4', 'webm', 'mov', 'm4v'] },
-    ],
-  });
-  if (ctx.assertTopmost) ctx.assertTopmost('背景文件对话框收场');   // 无父对话框会剥置顶带（坑61家族）
-  if (r.canceled || !r.filePaths.length) return { ok: false };
-  return { ok: true, file: r.filePaths[0] };
-});
 
-// ---------- 打光：拖拽置入PS（原生OS拖放，PS收到文件自动在落点置入智能对象） ----------
-// 面板参数一变就预渲染PNG落盘，dragstart时直接用现成文件（startDrag必须同步发起）
+
+
+
 ipcMain.handle('lh-prep-drag', (_e, { base64, name }) => {
   try {
     const dir = path.join(ctx.genDir(), 'lightdrag');
@@ -40,7 +27,7 @@ ipcMain.on('lh-start-drag', (e, file) => {
     if (!icon.isEmpty()) {
       icon = icon.resize({ width: 64 });
     } else {
-      // icon为空Electron会直接抛错——用1x1兜底图标保证拖拽总能发起
+
       icon = nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
     }
     e.sender.startDrag({ file, icon });
@@ -49,10 +36,10 @@ ipcMain.on('lh-start-drag', (e, file) => {
   }
 });
 
-// ---------- 尿尿提醒：倒计时在主进程跑（卡片关着也照样到点） ----------
+
 let peeDeadline = null, peeTimer = null;
 function peeClear() { clearTimeout(peeTimer); peeTimer = null; peeDeadline = null; }
-// 鼓励语录池：到点洗牌逐窗分发，每张卡背一句不重复
+
 const PEE_QUOTES = [
   '你今天修的图真的很棒喵！',
   '休息是为了修更好的图～',
@@ -75,7 +62,7 @@ const PEE_QUOTES = [
 ];
 ipcMain.handle('pee-start', (_e, seconds) => {
   peeClear();
-  const ms = Math.max(1, Math.min(43200, Number(seconds) || 2700)) * 1000;   // 1秒~12小时
+  const ms = Math.max(1, Math.min(43200, Number(seconds) || 2700)) * 1000;
   peeDeadline = Date.now() + ms;
   peeTimer = setTimeout(() => {
     peeDeadline = null; peeTimer = null;
@@ -91,4 +78,4 @@ ipcMain.handle('pee-start', (_e, seconds) => {
 });
 ipcMain.handle('pee-stop', () => { peeClear(); return { ok: true }; });
 ipcMain.handle('pee-status', () => ({ deadline: peeDeadline }));
-ipcMain.on('pee-ack', () => ctx.broadcast('pee-alarm-clear', {}));   // 点任一卡牌→全体翻回
+ipcMain.on('pee-ack', () => ctx.broadcast('pee-alarm-clear', {}));

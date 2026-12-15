@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'">
+<title>Life-ai · 自动排版</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css"><link rel="stylesheet" href="marks.css">
+</head>
+<body>
+<header>
+ <img src="../../assets/life-logo.png" alt=""><b>自动排版</b><span class="beta">拼图</span><button class="flat" id="recent" data-i="home">返回主页</button><small id="saveState"></small>
+ <i class="vline"></i>
+ <button id="undo" class="flat" title="撤销 Ctrl+Z" data-i="undo"></button>
+ <button id="redo" class="flat" title="重做 Ctrl+Shift+Z" data-i="redo"></button>
+ <span class="grow"></span>
+ <button id="water" data-i="stamp">水印</button>
+ <button id="templates" class="flat" data-i="bookmark">我的模板</button>
+ <button id="export" data-i="download">导出文件</button>
+ <div id="directPS"><button id="sendPS" class="primary" data-i="layers" title="一键启动 Photoshop，新建分层文档">分层到 PS</button><button id="psOptions" class="primary" title="PS 传送设置" aria-label="PS 传送设置" data-i="down"></button></div>
+ <i class="vline"></i>
+ <button class="win flat" data-win="min" data-i="minus" title="收回卡套"></button>
+ <button class="win flat" data-win="max" data-i="max" title="最大化 / 还原"></button>
+ <button class="win flat" data-win="close" data-i="x" title="关闭"></button>
+</header>
+<section id="home" hidden></section>
+<main>
+ <aside id="left">
+  <div class="line head"><h2>图片素材</h2><span id="count">0</span><span class="grow"></span>
+   <button id="clear" class="flat" title="清空素材" data-i="trash"></button>
+  </div>
+  <div class="add">
+   <button id="open" data-i="plus">添加本地图片</button>
+   <button id="layers" data-i="layers">PS 图层</button><button id="docs" data-i="files">PS 文档</button>
+  </div>
+  <div class="sortbar line">
+   <label class="compact" data-i="sort"><select id="sort" title="自动排序">
+    <option value="">手动排序</option><option value="order">导入顺序</option><option value="name">文件名顺序</option>
+    <option value="wide">横图优先</option><option value="tall">竖图优先</option><option value="big">大图优先</option><option value="rev">倒序排列</option>
+   </select></label><span class="grow"></span>
+   <button id="shuffle" title="随机打乱素材顺序" class="flat" data-i="shuffle"></button>
+  </div>
+  <div id="list"></div>
+  <div class="foot line"><button id="samples" class="flat" data-i="image">载入示例</button><span class="grow"></span>
+   <button id="help" class="flat" title="使用帮助" data-i="help"></button></div>
+ </aside>
+ <section id="center">
+  <div id="toolbar" class="line">
+   <span id="canvashead">画布</span><span id="dims"></span><span class="grow"></span>
+   <button id="variations" data-i="files">多版预览</button>
+   <button id="next" data-i="spark">换一版</button>
+   <button id="focus" data-i="expand" class="flat" title="大图预览 Tab"></button>
+  </div>
+  <div id="viewport">
+   <div id="surface"><div id="paper"></div></div>
+   <div id="empty" hidden>
+    <button data-i="image" id="emptyOpen">拖放图片，或点此添加</button>
+    <span>也可以从左侧选择 PS 图层或文档</span>
+   </div>
+  </div>
+  <div id="canvasfoot" class="line">
+   <span id="hint" hidden>拖动换位 · 双击调整取景</span>
+   <div id="pages" class="line"><button class="flat" id="prevPage" data-i="left"></button><span id="pageNumber">1 / 1</span><button class="flat" id="nextPage" data-i="right"></button><label>每页<input id="perPage" type="number" min="1" max="80" placeholder="自动" title="每页 1 到 80 张，留空自动"></label></div>
+   <span class="grow"></span>
+   <button class="flat" id="less" data-i="minus" title="缩小"></button>
+   <button class="flat" id="level" title="还原为适应窗口">100%</button>
+   <button class="flat" id="more" data-i="plus" title="放大"></button>
+   <button class="flat" id="fit" data-i="fit" title="适应窗口"></button>
+  </div>
+ </section>
+
+ <aside id="right">
+  <section>
+   <div class="line"><h2>画布比例</h2><span class="grow"></span><button id="reset" class="flat" data-i="reset" title="恢复默认排版参数">重置</button></div>
+   <div id="ratios"></div>
+   <div class="line wh">
+    <label>宽<input type="number" id="w" min="64" max="16384" step="1" aria-label="画布宽度"><small>px</small></label>
+    <button class="flat" id="swap" data-i="swap" title="交换宽高"></button>
+    <label>高<input type="number" id="h" min="64" max="16384" step="1" aria-label="画布高度"><small>px</small></label>
+   </div>
+   <div id="stripNote" class="note" hidden>按图片比例计算长图高度，选比例可退出长图。</div>
+  </section>
+  <section>
+   <div class="line"><h2>排版模板</h2><span class="grow"></span><button class="flat" id="save" data-i="plus">存为模板</button></div>
+   <div id="layouts"></div><button id="customLayout" data-i="crop">编辑分割线与格子</button>
+   <label id="gridOpt" hidden>每行张数<select id="cols"></select></label>
+  </section>
+  <section>
+   <div class="line"><h2>样式</h2><span class="grow"></span><label id="faceLabel"><input type="checkbox" id="protect">人脸保护</label></div>
+   <div id="method" class="line"><button data-m="contain" title="优先保留原图，自动调整各行和各列">完整显示</button><button data-m="cover">铺满裁切</button></div>
+   <label id="tightLine" title="自动缩小画布的外侧额外留白，成片比例随图片变化"><input type="checkbox" id="tight">画布贴合图片<span class="grow"></span><small id="fitStatus"></small></label>
+   <p id="customHint" class="note" hidden>自由模板保留分割线位置，比例不同的照片可能留白。</p><div id="sliders"></div>
+   <div class="line bgrow"><span>背景</span><div id="colors"></div><label id="custom" title="自定义背景色"><input type="color" id="color"></label></div>
+  </section>
+ </aside>
+</main>
+<dialog id="modal"><div id="inside"></div></dialog>
+<div id="busy" hidden><div><b id="status"></b><progress></progress><button id="stop">完成当前这张后停止</button></div></div>
+<div id="toast" hidden></div>
+<div id="drop" hidden>松开以添加图片</div>
+<script src="align.js"></script><script src="layout.js"></script>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+<script src="marks.js"></script><script src="dialogs.js"></script><script src="custom.js"></script><script src="studio.js"></script><script src="mark-editor.js"></script><script src="home.js"></script>
+</body></html>

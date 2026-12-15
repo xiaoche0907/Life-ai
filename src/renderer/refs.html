@@ -8,60 +8,212 @@
   html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
 
   #card {
-    position: absolute; inset: 12px;
-    border-radius: 20px;
+    position: absolute; inset: 12px; --edge: 6px; --toolbar: 22px;
+    border-radius: 15px;
     display: flex; flex-direction: column;
     overflow: hidden;
     color: var(--text);
   }
-  /* 无标题极简头：悬浮在卡顶的窄条，只承载拖动和右上角关闭钮，不占布局高度 */
+
+
   #head {
-    position: absolute; top: 4px; left: 8px; right: 8px;
-    height: 26px; z-index: 5;
-    display: flex; align-items: center; justify-content: flex-end; gap: 7px;
+    position: absolute; top: var(--edge); left: var(--edge); right: var(--edge);
+    height: var(--toolbar); z-index: 5;
+    display: flex; align-items: center; gap: 7px;
     cursor: grab;
+    pointer-events: none;
   }
   #head:active { cursor: grabbing; }
   #head .sp { flex: 1; }
+  #head .lg-return { pointer-events: auto; }
+  #topIco { width: 15px; height: 15px; flex: none; display: flex; color: var(--accent-text); }
+  #topIco svg { width: 100%; height: 100%; }
+  #topName { font-size: calc(13px * var(--fz, 1)); font-weight: 600; letter-spacing: .2px; white-space: nowrap; }
+  #topCount {
+    flex: none; font-size: calc(10.5px * var(--fz, 1)); line-height: 1; letter-spacing: .3px;
+    padding: 3px 6px; border-radius: 7px;
+    color: var(--accent-text);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    font-variant-numeric: tabular-nums;
+  }
 
-  /* 圆球整排绝对垂直居中；状态行贴底悬浮不参与排版 */
-  #body { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 2px 13px; }
-
-  /* 圆球直径宽高双限制：跟宽度等比(7.3vw)，但卡片被压扁时按高度收缩——永远缩在玻璃框内不被裁 */
-  #refsRow { --d: min(7.3vw, calc(100vh - 58px)); display: flex; align-items: center; gap: 1.1vw; }
-  #btnAddRef {
-    width: var(--d); height: var(--d); border-radius: 50%; flex-shrink: 0;
+  #shotRef {
+    flex: none; width: 22px; height: 22px; border-radius: 7px;
     display: flex; align-items: center; justify-content: center;
-    background: var(--btn-bg); color: var(--accent-text);
-    cursor: pointer;
-    transition: background 0.2s;
+    color: var(--accent-text); cursor: pointer; pointer-events: auto;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    transition: background .12s, border-color .12s;
   }
-  #btnAddRef:hover { background: var(--btn-bg-hover); }
-  #btnAddRef svg { width: calc(var(--d) * 0.58); height: calc(var(--d) * 0.58); }
-  #slots { display: flex; gap: 1.1vw; flex: 1; }
-  .slot { width: var(--d); height: var(--d); border-radius: 50%; background: var(--btn-bg); overflow: hidden; flex-shrink: 0; }
-  .slot img { width: 100%; height: 100%; object-fit: cover; cursor: pointer; }
+  #shotRef:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); border-color: var(--accent-border); }
+  #shotRef.busy { opacity: .5; pointer-events: none; }
+  #shotRef svg { width: 13px; height: 13px; }
 
-  #status {
-    position: absolute; left: 13px; right: 13px; bottom: 5px;
-    font-size: 10px; color: var(--text-dim); text-align: center;
+  #body { --normal-d: 46px; --d: var(--normal-d); --g: 8px; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: calc(var(--edge) + var(--toolbar) + 4px) var(--edge) var(--edge); }
+
+
+
+  #refsRow {
+    flex: 0 0 auto;
+    display: flex; align-items: center; gap: var(--g);
+    overflow-x: auto; overflow-y: hidden;
+    padding: 0;
+  }
+
+  #refsRow::-webkit-scrollbar { height: 0; display: none; }
+  #refsRow::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 28%, transparent); border-radius: 2px; }
+  #refsRow::-webkit-scrollbar-track { background: transparent; }
+
+  .slot {
+    position: relative; flex: 0 0 auto;
+    width: var(--d); height: var(--tile-h, var(--d));
+    border-radius: 9px; overflow: hidden;
+    background: var(--btn-bg);
+    border: 1px solid var(--inset-border);
+    transition: border-color .12s;
+  }
+  .slot:hover { border-color: var(--accent-border); }
+  .slot img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer; }
+
+  .slot.empty {
+    background: transparent;
+    border-style: solid;
+    border-color: color-mix(in srgb, var(--text) 18%, transparent);
+  }
+  .slot.empty .num {
+    background: transparent;
+    color: color-mix(in srgb, var(--text) 38%, transparent);
+    font-weight: 400;
+  }
+  .slot .num {
+    position: absolute; left: 3px; bottom: 3px;
+    font-size: calc(9.5px * var(--fz, 1)); line-height: 1; font-weight: 600; letter-spacing: .4px;
+    padding: 2px 4px; border-radius: 5px;
+    background: rgba(8, 16, 23, .72); color: #fff;
+    font-variant-numeric: tabular-nums;
     pointer-events: none;
   }
-  #status.ok { color: var(--ok); }
+  .slot .rm {
+    position: absolute; right: 2px; top: 2px;
+    width: 16px; height: 16px; border-radius: 5px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(10, 18, 28, .78);
+    border: 1px solid rgba(255, 255, 255, .16);
+    color: #fff; cursor: pointer;
+    opacity: 0; transition: opacity .12s;
+  }
+  .slot:hover .rm { opacity: 1; }
+  .slot .rm svg { width: 9px; height: 9px; }
 
-  /* 悬停大图预览：允许铺出卡牌视觉范围（占满窗口），上限260px不过大 */
-  #refPrev {
-    display: none;
-    position: fixed; inset: 3px;
-    margin: auto;
-    max-width: min(97vw, 260px);
-    max-height: min(97vh, 260px);
-    object-fit: contain;
-    border-radius: 12px;
-    box-shadow: 0 14px 40px rgba(0,0,0,0.6);
-    z-index: 50;
-    pointer-events: none;
-    background: rgba(0,0,0,0.45);
+  #body.small .slot .num { left: 2px; bottom: 2px; font-size: calc(8px * var(--fz, 1)); padding: 1px 3px; border-radius: 4px; }
+
+
+  #body.small .slot .rm { display: none; }
+
+  .addTile {
+    flex: 0 0 auto; position: relative;
+    width: var(--d); height: var(--tile-h, var(--d));
+    border-radius: 9px;
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--accent-text); cursor: pointer;
+    transition: background .12s, border-color .12s;
+  }
+  .addTile:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: var(--accent-border); border-style: solid; }
+  .addTile svg { width: 44%; height: 44%; }
+  .addTile.busy { opacity: .5; pointer-events: none; }
+
+
+  #bkBox { display: flex; flex-direction: column; min-height: 0; }
+  #bkHead {
+    flex: none; height: 22px; display: flex; align-items: center; gap: 3px;
+    cursor: pointer; pointer-events: auto; background: none; border: 0;
+  }
+  #bkTitle { font-size: calc(12px * var(--fz, 1)); font-weight: 600; color: var(--text-dim); white-space: nowrap; }
+  #bkTitle b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  #bkToggle {
+    flex: none; width: 20px; height: 20px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-dim); cursor: pointer;
+    transition: background .12s, color .12s;
+  }
+  #bkToggle:hover { background: color-mix(in srgb, var(--text) 12%, transparent); color: var(--text); }
+  #bkToggle .chev { width: 16px; height: 16px; display: flex; color: var(--accent-text); transition: transform .18s ease; }
+  #bkToggle .chev svg { width: 100%; height: 100%; }
+  #bkHead[aria-expanded=true] #bkToggle .chev { transform: rotate(180deg); }
+
+  #bkRowWrap { min-height: 0; max-height: 0; overflow: hidden; scrollbar-width: none; }
+  #bkBox.open #bkRowWrap { max-height: none; overflow-y: auto; overscroll-behavior: contain; }
+  #bkRow {
+    display: flex; flex-wrap: wrap; gap: var(--g);
+    padding-top: var(--edge);
+  }
+
+
+  .badd {
+    flex: none; width: var(--d); height: var(--tile-h, var(--d));
+    border-radius: 9px;
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--accent-text); cursor: pointer;
+    transition: background .12s, border-color .12s;
+  }
+  .badd:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: var(--accent-border); border-style: solid; }
+  .badd svg { width: 44%; height: 44%; }
+  .badd.busy { opacity: .5; pointer-events: none; }
+
+  .btile { flex: none; width: var(--d); height: var(--tile-h, var(--d)); cursor: pointer; position: relative; }
+  .btile .bimg {
+    position: relative; width: 100%; height: 100%;
+    border-radius: 9px; overflow: hidden;
+    border: 1px solid var(--inset-border);
+    background: var(--btn-bg);
+    transition: border-color .12s;
+  }
+  .btile:hover .bimg { border-color: var(--accent-border); }
+  .btile .bimg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .btile .add, .btile .bx {
+    position: absolute; top: 2px; width: 17px; height: 17px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity .12s; cursor: pointer;
+  }
+  .btile .add { left: 2px; background: color-mix(in srgb, var(--accent) 85%, #000); color: #08111a; }
+  .btile .bx { right: 2px; background: rgba(10, 18, 28, .8); border: 1px solid rgba(255, 255, 255, .16); color: #fff; }
+  .btile:hover .add, .btile:hover .bx { opacity: 1; }
+  .btile .add svg { width: 10px; height: 10px; }
+  .btile .bx svg { width: 9px; height: 9px; }
+  .btile.inMain .add { opacity: 1; background: rgba(10, 18, 28, .72); border: 1px solid var(--accent-border); color: var(--accent-text); }
+  #body.small .btile :is(.add, .bx) { width: 14px; height: 14px; border-radius: 4px; }
+
+  #status { position: absolute; z-index: 8; inset: auto 6px 4px; padding: 4px 6px;
+    border-radius: 7px; background: var(--option-bg); color: var(--err);
+    font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; pointer-events: none; }
+  #status:not(.err), #status:empty, body.hide-card-titles :is(#topName, #bkTitle) { display: none; }
+  #head .lg-return { width: 20px; height: 20px; }
+  @media (max-width: 312px) {
+    #head { gap: 4px; }
+    #topIco { display: none; }
+    #topName { font-size: 12px; }
+    #topCount { font-size: 10px; padding: 2px 4px; }
+    #bkHead { gap: 1px; }
+    #bkTitle { font-size: 11px; }
+  }
+  @media (max-width: 250px) {
+    #bkTitle { display: none; }
+  }
+  @media (max-width: 139px) {
+    #head #topCount { font-size: 0; }
+    #head #topCount::before { content: attr(data-total); font-size: 10px; }
+    #head :is(#shotRef,#bkToggle,.lg-return) { width: 18px; }
+  }
+  @media (max-width: 194px) {
+    #topName { display: none; }
+    #head { gap: 2px; }
+    #topCount { font-size: 10px; letter-spacing: 0; padding-inline: 2px; }
+    #shotRef { width: 20px; height: 20px; }
   }
 </style>
 </head>
@@ -69,91 +221,361 @@
 <script src="icons.js"></script>
 <div id="card" class="lg">
   <div id="head">
+    <span id="topIco"></span>
+    <span id="topName">参考图</span>
+    <span id="topCount"></span>
+    <span id="shotRef" data-pass title="截屏：在屏幕上拖一个框，把截下来的图直接加成参考图"></span>
     <div class="sp"></div>
+    <button id="bkHead" type="button" data-pass data-nodrag aria-label="备用图" aria-controls="bkRowWrap">
+      <span id="bkToggle"><span class="chev"></span></span>
+      <span id="bkTitle">备用图 · <b id="bkCount">0</b></span>
+    </button>
   </div>
   <div id="body">
-    <div id="refsRow">
-      <div id="btnAddRef" title="抓取PS选区作为参考图（先在PS里框选）"></div>
-      <div id="slots"></div>
+    <div id="refsRow"></div>
+    <div id="bkBox">
+      <div id="bkRowWrap"><div id="bkRow"></div></div>
     </div>
-    <div id="status"></div>
+    <span id="status" role="status" aria-live="polite"></span>
   </div>
-  <img id="refPrev" />
 </div>
 
 <script>
   const $ = (id) => document.getElementById(id);
-  const MAX_SLOTS = 10;
-  const S24 = (p) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
-  $('btnAddRef').innerHTML = S24('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>');
 
-  let refs = [];
+  const MAX_MAIN = 14;
+  const S = (p) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+  const ICON_PLUS = S('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>');
+  const ICON_X = S('<path d="m6 6 12 12M18 6 6 18"/>');
+  const ICON_CHECK = S('<path d="m5 12 5 5 9-10"/>');
+  const ICON_CHEV = S('<path d="m6 9 6 6 6-6"/>');
+
+  const ICON_SCISSORS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.2" cy="6.2" r="2.6"/><circle cx="6.2" cy="17.8" r="2.6"/><path d="M8.3 7.9 20 17.6"/><path d="M8.3 16.1 20 6.4"/></svg>';
+
+  $('topIco').innerHTML = (window.ORANGE_ICONS && ORANGE_ICONS.refs) || '';
+  $('bkToggle').querySelector('.chev').innerHTML = ICON_CHEV;
+  $('shotRef').innerHTML = ICON_SCISSORS;
+
+  let refs = [], backup = [];
+  let busyMain = false, busyBack = false;
+  let bkOpen = (localStorage.getItem('refs.bkOpen') || '0') === '1';
+  let layoutTimer = 0;
 
   function setStatus(t, cls) { const s = $('status'); s.className = cls || ''; s.textContent = t; }
-  function toast(t, cls) { setStatus(t, cls); setTimeout(() => { if ($('status').textContent === t) setStatus(''); }, 1600); }
+  function toast(t, cls) { setStatus(t, cls); setTimeout(() => { if ($('status').textContent === t) setStatus(''); }, 2400); }
 
-  // refs存config.gen.refs：全模块共享（AI生图/半合成/特效跑图都带上）
-  function save() { window.orange.setConfig({ gen: { refs: refs.slice() } }); }
+  function save() {
+    window.orange.setConfig({ gen: { refs: refs.slice(), refsBackup: backup.slice() } });
+  }
 
-  // 有参考图时：卡牌边框红色警示爆闪（0904用户裁定，与批处理/抗截断同款warnring）——
-  // 参考图挂着会影响每一次生成，必须一眼看见
   function updateEdgeBlink() {
     const lg = document.getElementById('card');
     let ring = lg.querySelector(':scope > .warnring');
     if (refs.length > 0) {
-      if (!ring) {
-        ring = document.createElement('div');
-        ring.className = 'glowring warnring';
-        lg.appendChild(ring);
-      }
-    } else if (ring) {
-      ring.remove();
-    }
+      if (!ring) { ring = document.createElement('div'); ring.className = 'glowring warnring'; lg.appendChild(ring); }
+    } else if (ring) ring.remove();
   }
 
-  function renderSlots() {
+  function peek(f, on) { try { if (window.orange.refPeek) window.orange.refPeek(on ? f : null); } catch (e) {} }
+  const fileUrl = (f) => 'file:///' + String(f).replace(/\\/g, '/');
+  const baseName = (f) => String(f).split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
+  const pad2 = (i) => String(i + 1).padStart(2, '0');
+
+  function fit() {
+    const row = $('refsRow'), body = $('body'), css = getComputedStyle(row);
+    const gap = parseFloat(css.columnGap), slot = parseFloat(css.getPropertyValue('--normal-d'));
+    const available = row.getBoundingClientRect().width;
+    if (!available) return null;
+
+    const cols = Math.max(1, Math.min(MAX_MAIN, Math.floor((available + gap) / (slot + gap) + .4)));
+    const size = Math.floor((available - (cols - 1) * gap) * 64 / cols) / 64;
+    body.style.setProperty('--d', size + 'px');
+    const chrome = row.getBoundingClientRect().top + parseFloat(getComputedStyle(body).paddingBottom)
+      + parseFloat(getComputedStyle($('card')).bottom) + parseFloat(getComputedStyle($('card')).borderBottomWidth);
+    const gutter = parseFloat(getComputedStyle($('bkRow')).paddingTop);
+    const room = document.body.getBoundingClientRect().height - chrome;
+
+
+    const availableH = bkOpen ? Math.min(size,(room - gutter) / 2) : Math.min(62, room);
+    const h = Math.abs(availableH - size) < 1 ? size : Math.max(28, availableH);
+    body.style.setProperty('--tile-h', h + 'px');
+    body.classList.toggle('small', Math.min(h, size) < 39);
+    const rows = Math.ceil($('bkRow').childElementCount / cols);
+    return {base: chrome + size, extra: bkOpen && rows ? gutter + rows * size + (rows - 1) * gap : 0};
+  }
+
+
+  function scheduleLayout(delay = 0) {
+    clearTimeout(layoutTimer);
+    layoutTimer = setTimeout(async () => {
+      if (document.hidden) return;
+      const layout = fit();
+      if (!layout) return;
+      const row = $('refsRow'), style = getComputedStyle(row);
+      const frame = document.body.getBoundingClientRect().width - row.getBoundingClientRect().width;
+      const width = frame + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+        + MAX_MAIN * parseFloat(style.getPropertyValue('--normal-d')) + (MAX_MAIN - 1) * parseFloat(style.columnGap);
+      const {base, extra} = layout;
+      try {
+        const result = await window.orange.refsLayout({ width, base, extra });
+        if (result?.defer) scheduleLayout(80);
+      } catch (e) { console.warn('参考图布局更新失败', e); }
+    }, delay);
+  }
+
+  function slotEl(f, i) {
+    const d = document.createElement('div');
+    d.className = 'slot';
+    d.setAttribute('data-pass', '');
+    const img = document.createElement('img');
+    img.src = fileUrl(f);
+    img.draggable = false;
+    img.title = '点击右上角 × 删掉这张';
+    d.appendChild(img);
+    const num = document.createElement('span');
+    num.className = 'num';
+    num.textContent = pad2(i);
+    d.appendChild(num);
+    const rm = document.createElement('div');
+    rm.className = 'rm';
+    rm.title = '删掉这张';
+    rm.innerHTML = ICON_X;
+    rm.addEventListener('click', (e) => { e.stopPropagation(); peek(f, false); removeMain(i); });
+    d.appendChild(rm);
+    d.addEventListener('pointerenter', () => peek(f, true));
+    d.addEventListener('pointerleave', () => peek(f, false));
+    d.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); peek(f, false); removeMain(i); });
+    return d;
+  }
+
+  function renderMain() {
     updateEdgeBlink();
-    const box = $('slots');
-    box.innerHTML = '';
-    for (let i = 0; i < MAX_SLOTS; i++) {
-      const d = document.createElement('div');
-      d.className = 'slot';
-      if (refs[i]) {
-        const img = document.createElement('img');
-        img.src = 'file:///' + refs[i].replace(/\\/g, '/');
-        img.title = '点击移除 · 悬停看大图';
-        img.addEventListener('click', () => { refs.splice(i, 1); save(); renderSlots(); $('refPrev').style.display = 'none'; });
-        img.addEventListener('mouseenter', () => { $('refPrev').src = img.src; $('refPrev').style.display = 'block'; });
-        img.addEventListener('mouseleave', () => { $('refPrev').style.display = 'none'; });
-        d.appendChild(img);
+    const row = $('refsRow');
+    row.innerHTML = '';
+
+    for (let i = 0; i < MAX_MAIN; i++) {
+      if (refs[i]) { row.appendChild(slotEl(refs[i], i)); continue; }
+      if (i === refs.length) {
+        const add = document.createElement('div');
+        add.id = 'btnAddRef';
+        add.className = 'addTile';
+        add.setAttribute('data-nodrag', '');
+        add.title = '抓取 PS 选区作为参考图（先在 PS 里框选）';
+        add.innerHTML = ICON_PLUS;
+        add.classList.toggle('busy', busyMain);
+        add.addEventListener('click', () => grab(true));
+        row.appendChild(add);
+        continue;
       }
-      box.appendChild(d);
+      const e = document.createElement('div');
+      e.className = 'slot empty';
+      const num = document.createElement('span');
+      num.className = 'num';
+      num.textContent = pad2(i);
+      e.appendChild(num);
+      row.appendChild(e);
+    }
+    $('topCount').dataset.total = refs.length;
+    $('topCount').textContent = refs.length + ' / ' + MAX_MAIN;
+    fit();
+  }
+
+  function renderBackup() {
+    const row = $('bkRow');
+    row.innerHTML = '';
+    const add = document.createElement('div');
+    add.id = 'btnAddBackup';
+    add.className = 'badd';
+    add.setAttribute('data-nodrag', '');
+    add.title = '抓取 PS 选区，只存进备用图';
+    add.innerHTML = ICON_PLUS;
+    add.classList.toggle('busy', busyBack);
+    add.addEventListener('click', () => grab(false));
+    row.appendChild(add);
+    backup.forEach((f, i) => {
+      const inMain = refs.indexOf(f) >= 0;
+      const t = document.createElement('div');
+      t.className = 'btile' + (inMain ? ' inMain' : '');
+      t.setAttribute('data-nodrag', '');
+      t.title = inMain ? '已在本次选中（点图不重复加入，右键移出备用图）' : '点击加入本次选中';
+      const box = document.createElement('div');
+      box.className = 'bimg';
+      const img = document.createElement('img');
+      img.src = fileUrl(f);
+      img.draggable = false;
+      box.appendChild(img);
+      const bAdd = document.createElement('div');
+      bAdd.className = 'add';
+      bAdd.innerHTML = inMain ? ICON_CHECK : ICON_PLUS;
+      bAdd.title = inMain ? '已在本次选中' : '加入本次选中';
+      bAdd.addEventListener('click', (e) => { e.stopPropagation(); addToMain(f); });
+      box.appendChild(bAdd);
+      const bx = document.createElement('div');
+      bx.className = 'bx';
+      bx.title = '从备用图移出（本次选中不受影响）';
+      bx.innerHTML = ICON_X;
+      bx.addEventListener('click', (e) => { e.stopPropagation(); peek(f, false); removeBackup(i); });
+      box.appendChild(bx);
+      t.appendChild(box);
+      t.addEventListener('click', () => addToMain(f));
+      t.addEventListener('pointerenter', () => peek(f, true));
+      t.addEventListener('pointerleave', () => peek(f, false));
+      t.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); peek(f, false); removeBackup(i); });
+      row.appendChild(t);
+    });
+    $('bkCount').textContent = backup.length;
+    applyBkOpen();
+  }
+
+  function applyBkOpen() {
+    $('bkBox').classList.toggle('open', bkOpen);
+    $('bkHead').setAttribute('aria-expanded', String(bkOpen));
+    $('bkHead').title = bkOpen ? '收起备用图' : '展开备用图';
+    scheduleLayout();
+  }
+
+  function renderAll() { renderMain(); renderBackup(); }
+
+
+
+  function removeMain(i) {
+    const f = refs.splice(i, 1)[0];
+    save(); renderAll();
+    if (f) toast('已删掉');
+  }
+
+  function removeBackup(i) {
+    backup.splice(i, 1);
+    save(); renderBackup();
+  }
+
+  function addToMain(f) {
+    if (refs.indexOf(f) >= 0) { toast('这张已经在本次选中里'); return; }
+    if (refs.length >= MAX_MAIN) { toast('本次已满 ' + MAX_MAIN + ' 张，先点 × 移出几张', 'err'); return; }
+    refs.push(f);
+    save(); renderMain(); renderBackup();
+    requestAnimationFrame(() => revealRef(refs.length - 1));
+  }
+
+  function remember(f) {
+    const at = backup.indexOf(f);
+    if (at >= 0) backup.splice(at, 1);
+    backup.unshift(f);
+    $('bkRowWrap').scrollTop = 0;
+  }
+
+
+  function setCaptureBusy(intoMain, active) {
+    if (intoMain) busyMain = active; else busyBack = active;
+
+    const ids = intoMain ? ['shotRef', 'btnAddRef'] : ['btnAddBackup'];
+    for (const id of ids) $(id)?.classList.toggle('busy', active);
+  }
+
+  async function shotAdd() {
+    if (busyMain) return;
+    if (refs.length >= MAX_MAIN) { toast('本次已满 ' + MAX_MAIN + ' 张，先删几张', 'err'); return; }
+    if (!window.orange || !window.orange.shotRun) { toast('这个版本没有截屏功能', 'err'); return; }
+    setCaptureBusy(true, true);
+    toast('在屏幕上拖一个框…');
+    try {
+      const r = await window.orange.shotRun({ addOnly: true });
+      if (!r || !r.ok) { toast(r && r.canceled ? '已取消' : ((r && r.error) || '截图失败'), r && r.canceled ? '' : 'err'); return; }
+      const f = r.file;
+      if (!f) { toast('截图没拿到文件', 'err'); return; }
+      if (refs.indexOf(f) < 0) refs.push(f);
+      save(); renderAll();
+      toast('已加入本次 · ' + refs.length + ' 张', 'ok');
+      requestAnimationFrame(() => revealRef(refs.length - 1));
+    } catch (e) {
+      toast((e && e.message) || '截图失败', 'err');
+    } finally {
+      setCaptureBusy(true, false);
+    }
+  }
+  $('shotRef').addEventListener('click', (e) => { e.stopPropagation(); shotAdd(); });
+
+  async function grab(intoMain) {
+    if (intoMain ? busyMain : busyBack) return;
+    if (intoMain && refs.length >= MAX_MAIN) { toast('本次已满 ' + MAX_MAIN + ' 张，先点 × 移出几张', 'err'); return; }
+    setCaptureBusy(intoMain, true);
+    toast('正在抓取 PS 选区…');
+    try {
+      const r = await window.orange.captureRef();
+      if (!r || !r.ok) { toast((r && r.error) || '抓取失败', 'err'); return; }
+      const f = r.file;
+      let added = false;
+      if (intoMain) {
+
+        if (refs.indexOf(f) < 0) { refs.push(f); added = true; }
+      } else {
+        remember(f);
+      }
+      save(); renderAll();
+      if (added) { toast('已加入本次 · ' + refs.length + ' 张', 'ok'); requestAnimationFrame(() => revealRef(refs.length - 1)); }
+      else if (intoMain) toast('已在本次选中里');
+      else toast('已存进备用图', 'ok');
+    } catch (e) {
+      toast((e && e.message) || '抓取失败', 'err');
+    } finally {
+      setCaptureBusy(intoMain, false);
     }
   }
 
-  $('btnAddRef').addEventListener('click', async () => {
-    if (refs.length >= MAX_SLOTS) { toast('参考图已满，点缩略图可删除'); return; }
-    setStatus('抓取选区中…');
-    const r = await window.orange.captureRef();
-    if (r.ok) { refs.push(r.file); save(); renderSlots(); toast('已添加选区参考图', 'ok'); }
-    else toast(r.error || '抓取失败');
+  function revealRef(k) {
+    const el = $('refsRow').querySelectorAll('.slot')[k];
+    if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  }
+
+  $('bkHead').addEventListener('click', () => {
+    bkOpen = !bkOpen;
+    try { localStorage.setItem('refs.bkOpen', bkOpen ? '1' : '0'); } catch (e) {}
+    applyBkOpen();
   });
 
-  // 外部改动（清缓存等）实时同步
-  if (window.orange.onGenVars) {
-    window.orange.onGenVars((g) => {
-      if (g && Array.isArray(g.refs) && JSON.stringify(g.refs) !== JSON.stringify(refs)) {
-        refs = g.refs.slice();
-        renderSlots();
-      }
-    });
+  function applyGen(g) {
+    if (!g) return false;
+    const r = Array.isArray(g.refs) ? g.refs.slice() : [];
+    const b = Array.isArray(g.refsBackup) ? g.refsBackup.slice() : [];
+    const refsChanged = JSON.stringify(r) !== JSON.stringify(refs);
+    const backChanged = JSON.stringify(b) !== JSON.stringify(backup);
+    if (!refsChanged && !backChanged) return false;
+    refs = r; backup = b;
+    if (refsChanged) renderMain();
+    renderBackup();
+    return true;
   }
+
+  if (window.orange.onGenVars) window.orange.onGenVars((g) => { applyGen(g); });
 
   (async () => {
     const cfg = await window.orange.getConfig();
-    refs = (cfg.gen && Array.isArray(cfg.gen.refs)) ? cfg.gen.refs.slice() : [];
-    renderSlots();
+    const g = cfg.gen || {};
+    refs = Array.isArray(g.refs) ? g.refs.slice() : [];
+    backup = Array.isArray(g.refsBackup) ? g.refsBackup.slice() : [];
+
+    if (!Array.isArray(g.refsBackup) && refs.length) { backup = refs.slice(); save(); }
+    renderAll();
   })();
+
+
+  $('refsRow').addEventListener('wheel', (e) => {
+    const row = $('refsRow');
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || row.scrollWidth <= row.clientWidth) return;
+    e.preventDefault();
+    row.scrollLeft += e.deltaY;
+  }, { passive: false });
+
+  document.addEventListener('mouseleave', () => peek(null, false));
+  window.orange.onRefsLayoutRefresh(() => scheduleLayout());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) peek(null, false);
+    else scheduleLayout();
+  });
+  window.addEventListener('resize', () => {
+    fit();
+    scheduleLayout(60);
+  });
 </script>
 <script src="glass.js"></script>
 </body>

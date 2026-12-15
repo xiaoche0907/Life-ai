@@ -2,6 +2,7 @@
 <html lang="zh">
 <head>
 <meta charset="UTF-8" />
+<script>if (window.parent !== window && !window.orange) window.orange = window.parent.orange;</script>
 <link rel="stylesheet" href="theme.css" />
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
@@ -14,128 +15,200 @@
     overflow: hidden;
     color: var(--text);
   }
+
+
+
+
+
   #head {
+    position: absolute; left: 0; right: 0; top: 0; height: 34px; z-index: 6;
     display: flex; align-items: center; gap: 8px;
-    padding: 12px 14px 8px;
+    padding: 0 12px;
     cursor: grab;
-    flex: 0 1 auto; min-height: 30px; overflow: hidden;
   }
   #head:active { cursor: grabbing; }
-  #head .title { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: #fff; }
-  #head .title svg { width: 16px; height: 16px; color: var(--accent-text); }
+  #head .title { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 600; color: rgba(255,255,255,.9); pointer-events: none;
+    height: 22px; padding: 0 9px 0 7px; border-radius: 11px; background: rgba(0,0,0,.45); }
+  #head .title svg { width: 14px; height: 14px; color: var(--accent-text); }
   #head .sp { flex: 1; }
-  #stepTag { font-size: 9.5px; color: var(--text-dim); white-space: nowrap; }
+  #stepTag { font-size: 9.5px; color: rgba(255,255,255,.82); white-space: nowrap; pointer-events: none;
+    height: 22px; line-height: 22px; padding: 0 9px; border-radius: 11px; background: rgba(0,0,0,.45); }
+  #stepTag:empty { display: none; }
 
-  /* 响应式：wrap撑满卡片，控件区锚定底部跟随拉伸 */
-  #wrap { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 14px; display: flex; flex-direction: column; gap: 9px; }
+
+  #wrap { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0; display: flex; flex-direction: column; gap: 9px; position: relative; }
   #wrap::-webkit-scrollbar { width: 0; }
 
-  /* 预览台：始终1:1正方形；边长由 fitSquares() 按剩余高度算出（0910：能放下的最大正方形，按钮行永远可见且不留空档） */
+  #wrap { padding-top: 0; padding-bottom: 0; }
+
+
+
+
+
   #stage {
     position: relative; flex: 0 0 auto;
-    width: 100%; margin: auto auto 0; aspect-ratio: 1 / 1;
-    border-radius: 12px; overflow: hidden;
-    background: var(--inset-bg); border: 1px solid var(--inset-border);
+    width: 100%; height: 100%; margin: 0 auto;
+    border-radius: 16px; overflow: hidden;
+    background: #101012; border: none;
     display: flex; align-items: center; justify-content: center;
+    cursor: crosshair; touch-action: none;
   }
-  #cv { max-width: 100%; max-height: 100%; display: block; }
-  #stageHint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text-dim); text-align: center; line-height: 1.8; pointer-events: none; }
+  #stage.dragging { cursor: none; }
 
-  /* 光盘+右列：固定区域，不滚动；margin-bottom:auto 与方台的 margin-top:auto 配对=整块垂直居中；
-     整组水平居中（宽卡时不再缩在左下角，与居中的方台对齐），右列宽度封顶=6 个按钮的自然宽度 */
-  #padRow { display: flex; gap: 12px; align-items: center; justify-content: center; flex: none; margin-top: 0; margin-bottom: auto; }
-  #pad {
-    width: 112px; height: 112px; border-radius: 50%; flex: none;
-    background: radial-gradient(circle at 38% 34%, var(--btn-bg-hover), var(--inset-bg) 72%);
-    border: 1px solid var(--inset-border);
-    position: relative; cursor: crosshair;
-    touch-action: none;
-  }
-  #pad::before, #pad::after {
-    content: ''; position: absolute; background: var(--inset-border); pointer-events: none;
-  }
-  #pad::before { left: 50%; top: 8%; bottom: 8%; width: 1px; }
-  #pad::after { top: 50%; left: 8%; right: 8%; height: 1px; }
+  #cv { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  #stage.fit-contain #cv { object-fit: contain; }
+  #stageHint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text-dim); text-align: center; line-height: 1.9; pointer-events: none; padding: 0 18px; }
+  #stageHint b { color: var(--text); font-weight: 600; }
+
+  #stage:not(.has-img) { background: #101012; }
+
   #puck {
-    position: absolute; width: 16px; height: 16px; border-radius: 50%;
-    background: var(--accent); box-shadow: 0 0 10px var(--accent);
+    position: absolute; left: 50%; top: 50%; z-index: 2;
+    width: 16px; height: 16px; border-radius: 50%;
     transform: translate(-50%, -50%); pointer-events: none;
-    left: 50%; top: 50%;
+    border: 2px solid rgba(255,255,255,0.92);
+    transition: opacity 0.15s, width 0.12s, height 0.12s;
   }
-  /* 轨道摆灯gizmo（机位选择器式）：图片立板+球坐标轨道环+发光灯球 */
-  /* 方台在上、控件行在下，整体在剩余高度里垂直居中（首尾 auto 边距=滚动安全的居中法；方台宽度受限时不再一头堆空档） */
-  #gzwrap { position: relative; flex: none; display: none; width: 100%; margin: auto auto 0; }
-  #gizmo { width: 100%; aspect-ratio: 1 / 1; display: block; border-radius: 12px; background: var(--inset-bg); border: 1px solid var(--inset-border); cursor: grab; touch-action: none; }
+  #puck.out { opacity: 0.45; border-style: dashed; }
+
+
+  #hsvPop {
+    position: absolute; z-index: 20; width: 190px;
+    padding: 9px 11px 10px; border-radius: 12px;
+    background: rgba(24,25,30,0.95); border: 1px solid var(--inset-border);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    display: flex; flex-direction: column; gap: 9px; cursor: default;
+  }
+  #hsvPop[hidden] { display: none; }
+  #hsvPop .hrow { display: flex; flex-direction: row; align-items: center; gap: 7px; }
+  #hsvPop .hrow span { flex: none; width: 36px; font-size: 10px; color: var(--text-dim); }
+  #hsvPop .hrow b { flex: none; width: 28px; text-align: right; font-size: 10px; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+
+  #hsvPop input[type="range"] { flex: 1; min-width: 0; height: 16px; margin: 0; }
+  #hH { --trk: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+
+
+  #lightChips { display: none; flex: none; flex-wrap: wrap; gap: 6px; padding: 0 10px; }
+  .mode-ai #lightChips { display: flex; }
+  .lchip {
+    pointer-events: auto; position: relative;
+    display: flex; flex-direction: row; align-items: center; gap: 5px;
+    height: 24px; padding: 0 9px; border-radius: 12px;
+    background: rgba(20,21,26,0.78); border: 1px solid var(--inset-border);
+    font-size: 10.5px; color: var(--text-dim); cursor: pointer;
+  }
+  .lchip:hover { color: var(--text); border-color: var(--accent-border); }
+  .lchip.on { color: #fff; border-color: var(--accent-border); background: rgba(20,21,26,0.94); }
+  .lchip i { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 6px currentColor; }
+  .lchip em { font-style: normal; font-size: 9.5px; color: var(--accent-text); }
+  .lchip .x { width: 14px; height: 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text-dim); }
+  .lchip .x:hover { color: var(--err); }
+  .lchip.add { padding: 0; width: 24px; justify-content: center; font-size: 14px; }
+
+
+  #padRow { position: relative; flex: none; z-index: 4;
+    display: flex; gap: 12px; align-items: flex-end; justify-content: center; padding: 0 10px 10px; pointer-events: none; }
+  #padRow > * { pointer-events: auto; }
+
+
+  #gzwrap { position: relative; flex: none; display: none; width: 100%; margin: 0 auto; }
+  #gizmo { width: 100%; height: 100%; display: block; border-radius: 16px; background: #101012; border: none; cursor: grab; touch-action: none; }
   #gzhint { position: absolute; left: 8px; top: 6px; font-size: 8.5px; color: var(--text-dim); pointer-events: none; }
-  #gzread { position: absolute; left: 0; right: 0; bottom: 5px; text-align: center; pointer-events: none; }
+  #gzread { display: none; flex: none; padding: 0 10px; text-align: center; pointer-events: none; }
+  .mode-ai #gzread { display: block; }
   #gzread .big { font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
   #gzread .sm { font-size: 8.5px; color: var(--text-dim); }
 
+
+  #viewRow, #fxRow { display: none; flex: none; padding: 0 10px; align-items: center; gap: 6px; }
+  .mode-ai #viewRow, .mode-ai #fxRow { display: flex; }
+  #viewBtns { display: flex; gap: 3px; padding: 2px; border-radius: 9px; flex: none;
+    background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.1); }
+  .vbtn { font-size: 10px; line-height: 1; padding: 5px 8px; border-radius: 7px; white-space: nowrap;
+    color: rgba(255,255,255,.6); cursor: pointer; transition: background .15s, color .15s; }
+  .vbtn:hover { color: #fff; }
+  .vbtn.on { background: rgba(255,255,255,.16); color: var(--accent-text); font-weight: 600; }
+  #distBox { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; }
+  #distBox > span, #fxRow > span { flex: none; font-size: 9px; color: var(--text-dim); }
+  #distBox input[type="range"] { flex: 1 1 auto; min-width: 40px; height: 16px; margin: 0; }
+  #distVal { flex: none; width: 46px; text-align: right; font-size: 9.5px; font-weight: 600; color: var(--text);
+    font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #fxWrap { position: relative; display: flex; align-items: center; flex: none; }
+  #fxSel {
+    appearance: none; -webkit-appearance: none; min-width: 120px; max-width: 200px;
+    font-size: 10px; line-height: 1; padding: 5px 20px 5px 9px; border-radius: 8px; cursor: pointer;
+    color: var(--text); background: var(--inset-bg); border: 1px solid var(--inset-border);
+  }
+  #fxSel:hover { border-color: var(--accent-border); }
+  #fxSel option { background: #1b1c21; color: #fff; }
+  #fxWrap::after { content: "▾"; position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
+    font-size: 9px; color: var(--text-dim); pointer-events: none; }
+  #fxHint { flex: 1 1 80px; min-width: 0; font-size: 8.5px; color: var(--text-dim);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
   #padCol { flex: 0 1 auto; width: 100%; max-width: 424px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-  /* 按钮一横排、固定高度、单个封顶 64px（0910）：原来 3 列网格+强制 1:1，卡片一宽就变成 200px 大方块两行放不下 */
-  #controlRow { display: flex; gap: 8px; width: 100%; justify-content: center; }
-  #controlRow > * { flex: 1 1 0; min-width: 0; width: auto; max-width: 64px; height: 48px; }
+
+
+  #controlRow { display: flex; flex-wrap: wrap; gap: 7px; width: 100%; justify-content: center; align-items: center; }
+  #controlRow > * { flex: 1 1 32px; min-width: 30px; width: auto; max-width: 58px; height: 42px; }
+  #controlRow > .sep { flex: none; width: 1px; max-width: 1px; height: 24px; background: var(--inset-border); margin: 0 2px; }
   #actionRow { display: flex; gap: 8px; }
-  #swCustom {
-    width: 52px; height: 52px;
-    border: 1px solid var(--accent);
-    padding: 0;
-    background: rgba(0,0,0,0.3);
-    border-radius: 12px;
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: all .2s;
-  }
-  #swCustom:hover {
-    background: rgba(0,0,0,0.4);
-    box-shadow: 0 0 20px rgba(var(--accent-rgb, 25,181,188), 0.3);
-  }
-  #swCustom::-webkit-color-swatch-wrapper { padding: 8px; }
-  #swCustom::-webkit-color-swatch { border: none; border-radius: 6px; }
-  .mbtn {
-    width: 52px; height: 52px;
-    border-radius: 12px;
-    cursor: pointer;
-    background: rgba(0,0,0,0.3);
-    border: 1px solid var(--accent);
-    color: var(--accent);
+  .mbtn, .fbig {
+    border-radius: 11px; cursor: pointer;
+    background: var(--btn-bg); border: 1px solid var(--inset-border);
+    color: var(--text);
     display: flex; align-items: center; justify-content: center;
-    transition: all .2s;
+    transition: background .15s, border-color .15s, color .15s, opacity .15s;
   }
-  .mbtn svg {
-    width: 24px; height: 24px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+  .mbtn svg, .fbig svg {
+    width: 20px; height: 20px;
+    fill: none; stroke: currentColor; stroke-width: 1.9;
+    stroke-linecap: round; stroke-linejoin: round;
     pointer-events: none;
   }
-  .mbtn:hover {
-    background: rgba(0,0,0,0.4);
-    box-shadow: 0 0 20px rgba(var(--accent-rgb, 25,181,188), 0.3);
-  }
-  .mbtn.on {
-    background: rgba(var(--accent-rgb, 25,181,188), 0.15);
-    box-shadow: 0 0 20px rgba(var(--accent-rgb, 25,181,188), 0.5);
-  }
+  .mbtn:hover, .fbig:hover { background: var(--btn-bg-hover); border-color: var(--accent-border); color: #fff; }
 
-  /* 模式分页：🎚实时打光(数学·免费实时) / ✨AI打光(轨道摆灯·一次一算·能照后方) */
-  #modeTabs { flex: none; display: flex; gap: 6px; padding: 0 14px 6px; }
-  .mtab { flex: 1; text-align: center; font-size: 11px; padding: 6px 0; border-radius: 9px; background: var(--btn-bg); border: 1px solid var(--inset-border); color: var(--text-dim); cursor: pointer; }
-  .mtab.on { color: var(--accent-text); border-color: var(--accent-border); background: var(--accent-soft); }
+  .mbtn.on { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
+
+
+  #modeTabs { position: absolute; left: 50%; transform: translateX(-50%); top: 36px; z-index: 5;
+    flex: none; display: flex; gap: 3px; padding: 3px; border-radius: 11px; width: max-content; white-space: nowrap;
+    background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.1); backdrop-filter: none; }
+  .mtab { flex: 1; text-align: center; font-size: 11.5px; padding: 5px 12px; border-radius: 8px; color: rgba(255,255,255,.62); cursor: pointer; transition: background .15s, color .15s; text-shadow: 0 1px 2px rgba(0,0,0,.5); white-space: nowrap; }
+  .mtab:hover { color: #fff; }
+  .mtab.on { background: rgba(255,255,255,.14); color: var(--accent-text); font-weight: 600; }
   .mode-ai #stage { display: none; }
-  .mode-ai #pad { display: none; }
   .mode-ai #gzwrap { display: block; }
   .mode-ai .mathonly { display: none !important; }
+  .mbtn.busy { opacity: 0.6; pointer-events: none; }
   #btnAi { display: none; }
   .mode-ai #btnAi { display: flex; }
   #btnUpload { display: none; }
   .mode-ai #btnUpload { display: flex; }
-  /* AI模式没有光盘：按钮略放大，右列封顶随之放宽 */
   .mode-ai #padCol { max-width: 460px; }
-  .mode-ai #controlRow > * { max-width: 70px; height: 54px; }
-  /* 循环切换胶囊：免抢焦点窗口里原生下拉打不开，点击/滚轮循环是全app通用交互 */
+  .mode-ai #wrap { gap: 6px; }
+  .mode-ai #padRow { padding-bottom: 6px; }
+  .mode-ai #controlRow > *:not(.sep) { flex: 0 0 34px; max-width: 34px; height: 32px; border-radius: 9px; }
+  .mode-ai #controlRow > .sep { display: none; }
+  #controlRow > #cardGenerate { display: none; }
+  .mode-ai #controlRow > #cardGenerate { display: flex; align-items: center; justify-content: center; flex: 1 1 92px; min-width: 92px; max-width: none; margin-left: 0; padding: 0 4px; gap: 3px; white-space: nowrap; }
+  .mode-ai #controlRow svg { width: 17px; height: 17px; }
+  #card.mode-ai > .card-gen-foot { padding: 0 12px 6px; }
+  #card.mode-ai > .card-gen-foot:has(#genStatus:empty) { display: none; }
+
+
+  #controlRow > #srcSw { flex: none; max-width: none; width: auto; height: 42px; display: flex; flex-direction: column; gap: 2px; padding: 2px; box-sizing: border-box;
+    border-radius: 11px; background: var(--inset-bg); border: 1px solid var(--inset-border); }
+  #controlRow > #srcSw[hidden] { display: none; }
+  #srcSw > [data-src] { flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 7px; border-radius: 8px;
+    font-size: 10.5px; line-height: 1; white-space: nowrap; color: var(--text-dim); cursor: pointer; transition: background .15s, color .15s; }
+  #srcSw > [data-src]:hover { color: var(--text); }
+  #srcSw > [data-src].on { background: var(--btn-bg-hover); color: var(--accent-text); font-weight: 600; }
+
+  #controlRow > #btnFit { flex: none; max-width: none; width: auto; padding: 0 8px; font-size: 10.5px; white-space: nowrap; }
+
   .gp2 {
     display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px;
     border-radius: 8px; background: var(--inset-bg); border: 1px solid var(--inset-border);
@@ -144,53 +217,39 @@
   .gp2:hover { border-color: var(--accent-border); }
   .gp2 span { font-size: 9px; color: var(--text-dim); flex: none; }
   .gp2 b { font-size: 10px; color: var(--text); font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; flex: 1; text-align: right; }
-  /* 多张候选条：AI一次生成多张灯光层,点缩略图切换 */
+
   #aiVars { display: none; gap: 5px; flex-wrap: wrap; flex: none; }
   .mode-ai #aiVars.has { display: flex; }
   #aiVars img { height: 46px; border-radius: 8px; border: 2px solid transparent; cursor: pointer; }
   #aiVars img.on { border-color: var(--accent-text); }
 
-  /* 状态行+底部：固定不滚动 */
-  #msg { flex: none; font-size: 9.5px; color: var(--text-dim); padding: 0 14px 12px; min-height: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  #msg.err { color: var(--err); }
-  .fbig {
-    width: 52px; height: 52px;
-    border-radius: 12px;
-    border: 1px solid var(--accent);
-    background: rgba(0,0,0,0.3);
-    color: var(--accent);
-    cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    transition: all .2s;
-    flex: none;
-  }
-  .fbig svg {
-    width: 24px; height: 24px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    pointer-events: none;
-  }
-  .fbig:hover {
-    background: rgba(0,0,0,0.4);
-    box-shadow: 0 0 20px rgba(var(--accent-rgb, 25,181,188), 0.3);
-  }
-  .fbig.acc {
-    background: rgba(var(--accent-rgb, 25,181,188), 0.1);
-  }
-  .fbig.acc:hover {
-    background: rgba(var(--accent-rgb, 25,181,188), 0.15);
-    box-shadow: 0 0 25px rgba(var(--accent-rgb, 25,181,188), 0.4);
-  }
-  .fbig:disabled {
-    opacity: 0.3;
-    cursor: not-allowed;
-  }
-  .fbig:disabled:hover {
-    background: rgba(0,0,0,0.3);
-    box-shadow: none;
+
+  #msg { position: relative; flex: none; margin: 0 12px 6px; z-index: 5; pointer-events: none;
+    font-size: 9.5px; color: rgba(255,255,255,.78); text-align: center; min-height: 14px; padding: 0;
+    overflow-wrap: anywhere; text-shadow: 0 1px 3px rgba(0,0,0,.95); }
+  #msg:empty { display: none; }
+  #msg.err { color: #ff9a9a; }
+
+  .fbig { flex: none; }
+  .fbig.acc { background: var(--accent); border-color: transparent; color: #fff; }
+
+
+  .fbig.acc:hover { background: color-mix(in srgb, var(--accent) 84%, #fff); color: #fff; }
+
+
+  #card #controlRow .mbtn { background: rgba(0,0,0,.55) !important; border-color: rgba(255,255,255,.14) !important; color: rgba(255,255,255,.9); }
+  #card #controlRow .mbtn:hover { background: rgba(0,0,0,.78) !important; color: var(--accent-text); }
+  #card #controlRow .mbtn.on { background: rgba(0,0,0,.72) !important; border-color: var(--accent-border) !important; color: var(--accent-text); }
+  #card #controlRow #srcSw { background: rgba(0,0,0,.55) !important; border-color: rgba(255,255,255,.14) !important; }
+  #card #controlRow #srcSw > [data-src] { color: rgba(255,255,255,.6); }
+  #card #controlRow #srcSw > [data-src].on { background: rgba(255,255,255,.16); color: var(--accent-text); }
+  #card .fbig.acc { background: var(--accent) !important; border-color: transparent !important; color: #fff !important; }
+  #card .fbig.acc:hover { background: color-mix(in srgb, var(--accent) 84%, #fff) !important; }
+  #card #btnBake:not(:disabled) { background: rgba(0,0,0,.55) !important; border-color: var(--accent-border) !important; color: var(--accent-text); }
+  #card #btnBake:not(:disabled):hover { background: rgba(0,0,0,.78) !important; }
+  .fbig:disabled, #btnBake:disabled {
+    opacity: 0.35; cursor: not-allowed;
+    background: var(--btn-bg); border-color: var(--inset-border); color: var(--text-dim);
   }
   .fbig.busy { opacity: 0.6; }
 </style>
@@ -205,60 +264,78 @@
   </div>
 
   <div id="modeTabs" data-nodrag data-pass data-arm>
-    <div class="mtab on" data-mode="math">实时打光</div>
-    <div class="mtab" data-mode="ai">AI打光</div>
+    <div class="mtab on" data-mode="math">人像打光</div>
+    <div class="mtab" data-mode="ai">生成式打光</div>
   </div>
 
   <div id="wrap">
-    <div id="stage" data-nodrag>
-      <canvas id="cv"></canvas>
+    <div id="stage" data-nodrag data-pass data-arm title="拖动=灯照在哪（拖到图外=画外侧光/逆光）· 滚轮=照射大小 · 右键=调光色">      <canvas id="cv"></canvas>
+      <div id="stageHint" data-note><div>点 <b>＋</b> 添加图片，再点 <b>▶</b> 开始跑图<br>就绪后<b>直接在图上拖动</b>摆灯 · 滚轮调照射大小 · 右键调光色</div></div>
+      <div id="puck"></div>
     </div>
 
-    <div id="gzwrap" data-nodrag title="左键拖=灯绕主体走 · 中键拖=灯离主体远近 · 右键拖=转动观察视角 · 滚轮=拉近推远镜头">
+    <div id="gzwrap" data-nodrag title="拖灯球=摆这盏灯 · 拖网格/图片/空白=转视角 · 指着灯球滚轮=软硬 · 右键点灯球=调光色 · 中键拖灯球=灯离主体远近 · 中键拖空白=镜头拉近推远 · 空白处滚轮=拉近推远">
       <canvas id="gizmo"></canvas>
-      <div id="gzread"></div>
     </div>
+    <div id="viewRow" data-nodrag data-pass data-arm>
+      <div id="viewBtns" title="换角度看看灯和模特的位置：竖拍=从侧面看，灯在模特前面还是后面、离多远一眼看清，打轮廓光最快">
+        <div class="vbtn on" data-v="oblique">斜视</div>
+        <div class="vbtn" data-v="front">正面</div>
+        <div class="vbtn" data-v="side">竖拍</div>
+        <div class="vbtn" data-v="top">俯视</div>
+      </div>
+      <div id="distBox"><span>灯距</span><input type="range" id="distRng" min="5" max="60" step="1" value="26" title="灯离主体多远：往左=贴近（光更硬、衰减快、明暗对比强），往右=拉远（光更均匀、轮廓光更细）" /><b id="distVal">2.6 米</b></div>
+    </div>
+    <div id="fxRow" data-nodrag data-pass data-arm>
+      <span>光效</span>
+      <div id="fxWrap"><select id="fxSel" title="选光的形状：树叶光斑、百叶窗、闪光灯直闪……只改光的分布和形状，不改灯位、方向、光色、功率"></select></div>
+      <span id="fxHint"></span>
+    </div>
+    <div id="gzread"></div>
+    <div id="lightChips" data-nodrag data-pass data-arm></div>
 
     <div id="aiVars" data-nodrag data-pass style="display: none !important;"></div>
 
     <div id="padRow">
-      <div id="pad" data-nodrag data-pass data-arm title="拖动=灯的位置（中心=正上方，拖到边缘=画外侧逆光）· 滚轮=照射大小"><div id="puck"></div></div>
       <div id="padCol">
         <div id="controlRow" data-nodrag data-pass data-arm>
-          <input type="color" id="swCustom" value="#ffd2a0" title="点击选光色" />
-          <div class="mbtn" id="btnSubject" title="点亮=光只落在人物身上（置入时PS自动识别主体打蒙版，预览不显示）">
+          <div class="mbtn mathonly ico-btn" id="btnAdd" data-pass title="添加图片：抓取PS当前选区放进预览（只抓图，不跑）">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-              <circle cx="12" cy="7" r="4"/>
+              <path d="M12 5v14M5 12h14"/>
             </svg>
           </div>
-          <div class="mbtn mathonly" id="btnYflip" title="上下方向反了就点它">
+          <div class="mbtn ico-btn" id="btnUpload" data-pass title="添加图片：抓取PS当前选区放进摆灯台（不添加也行，点 ▶ 会自动抓）">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M12 5v14M19 12l-7 7-7-7"/>
+              <path d="M12 5v14M5 12h14"/>
             </svg>
           </div>
-          <div class="mbtn" id="btnReset" title="恢复默认参数">
+          <div class="mbtn mathonly ico-btn" id="btnYflip" title="上下方向反了就点它">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/>
+            </svg>
+          </div>
+          <div class="mbtn mathonly" id="btnFit" data-pass title="铺满：图按卡片铺满、边缘裁掉一点（默认）· 点一下切「完整」：整张图都在，边上留深色底">铺满</div>
+          <div class="mbtn ico-btn" id="btnReset" title="恢复默认参数">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
             </svg>
           </div>
-          <button class="fbig acc mathonly" id="btnGo" data-pass title="识别PS选区，生成法线和深度图">
+          <span class="sep" aria-hidden="true"></span>
+          <div id="srcSw" class="mathonly" data-pass hidden>
+            <div data-src="local" data-pass title="本地：用软件自带的深度模型算法线和深度——不花钱、约 5 秒、和原图像素对齐，人身上前后关系更准">本地</div>
+            <div data-src="cloud" data-pass title="云端：让生图渠道画法线图和深度图——表面更光滑，但每次两张图的钱、要等出图，AI 重画可能和原图对不齐">云端</div>
+          </div>
+          <button class="fbig acc mathonly" id="btnGo" data-pass title="开始跑图：给预览里的图生成法线和深度（还没添加图片会先自动抓一次PS选区）">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
               <polygon points="5 3 19 12 5 21 5 3"/>
             </svg>
           </button>
-          <div class="mbtn" id="btnUpload" data-pass title="识别PS当前选区并载入贴板（AI打光也会自动识别，这个按钮用于手动换选区）">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-              <circle cx="12" cy="13" r="4"/>
-            </svg>
-          </div>
           <button class="fbig acc" id="btnAi" data-pass title="把当前灯位坐标/光色/功率写进提示词，AI直出灰底灯光层——能照亮后方（逆光轮廓/发丝光/透光/背景光晕），一次一算">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
               <polygon points="5 3 19 12 5 21 5 3"/>
             </svg>
           </button>
-          <button class="fbig acc" id="btnBake" data-pass disabled title="将灯光层置入PS">
+          <button class="fbig ico-btn" id="btnBake" data-pass disabled title="将灯光层置入PS">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
               <polyline points="7 10 12 15 17 10"/>
@@ -272,13 +349,18 @@
   </div>
 
   <div id="msg"></div>
+  <div id="hsvPop" data-nodrag data-pass data-arm hidden>
+    <div class="hrow"><span>色相</span><input type="range" class="rng-color" id="hH" min="0" max="360" step="1" value="30" /><b id="hHv"></b></div>
+    <div class="hrow"><span>饱和度</span><input type="range" class="rng-color" id="hS" min="0" max="100" step="1" value="37" /><b id="hSv"></b></div>
+    <div class="hrow"><span>明度</span><input type="range" class="rng-color" id="hV" min="0" max="100" step="1" value="100" /><b id="hVv"></b></div>
+  </div>
 </div>
 
 <script>
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  // 全局错误兜底：任何运行时错误红字显示+落glass日志，绝不无声失灵
+
   window.onerror = (m2, src, ln) => {
     try {
       const el = document.getElementById('msg');
@@ -288,9 +370,9 @@
   };
   $('ico').innerHTML = (window.ORANGE_ICONS && window.ORANGE_ICONS.relight) || '';
 
-  // ============================================================
-  // 法线图AOV提示词（自研）：AI只输出几何朝向数据图，打光交给本地数学
-  // ============================================================
+
+
+
   const NORMAL_PROMPT = `{
   "scene_type": "CGI Camera-Space Normal Map AOV·相机空间法线图通道(几何朝向数据图·非艺术图)",
 
@@ -337,9 +419,9 @@
   ]
 }`;
 
-  // ============================================================
-  // 深度图AOV提示词（自研）：距离数据图——三维灯位与遮挡投影的地基
-  // ============================================================
+
+
+
   const DEPTH_PROMPT = `{
   "scene_type": "CGI Depth Map AOV·相机空间深度图通道(距离数据图·非艺术图)",
 
@@ -383,10 +465,10 @@
   ]
 }`;
 
-  // ============================================================
-  // 状态
-  // ============================================================
-  const ZS = 0.7;   // 深度幅度：场景纵深相对画面长边的比例
+
+
+
+  const ZS = 0.7;
   const DEF = { px: -0.42, py: -0.42, intensity: 1.0, size: 1.0, shape: 0, sat: 1.0, height: 1.0, lightz: 0.15, occl: 0, detail: 0.35, ambient: 0.15, wrap: 0.3, shadow: 0.3, spec: 0, shine: 24, opacity: 100, blend: 'overlay', maskMode: 'all', color: [1, 0.824, 0.627], yflip: false, zflip: false };
   const st = {
     capB64: null,
@@ -398,14 +480,37 @@
     view: 'result',
     p: Object.assign({}, DEF, { color: DEF.color.slice() }),
     dirty: false,
-    rev: 0,          // 灯参数版本号：一动就+1
-    aiLight: null,   // AI生成的灯光层 {dataUrl, D(预览ImageData), rev}——rev不匹配=已失效
+    rev: 0,
+    aiLight: null,
   };
-  // 灯参数变动→AI灯光层作废（预览与置入自动退回数学层；混合模式/不透明度不算）
+
   const dirtyAi = () => { st.rev++; };
-  // AI打光页状态：独立球坐标灯位，完全无夹取——可360°绕到主体身后
+
+
+
   st.aiMode = false;
-  st.ai = { az: -0.7, el: 0.45, dist: 1.3 };
+  const AI_MAX = 5;
+  const newLight = (o) => Object.assign({ az: -0.7, el: 0.45, dist: 1.3, color: DEF.color.slice(), power: null, hard: null }, o || {});
+  st.aiLights = [newLight()];
+  st.aiCur = 0;
+  Object.defineProperty(st, 'ai', { get: () => st.aiLights[st.aiCur] || st.aiLights[0] });
+
+  const PW = [0.35, 0.75, 1.2, 1.75], PW_T = ['弱', '中', '强', '极强'];
+  const powerOf = (lt) => (lt.power != null ? lt.power : st.p.intensity);
+  const powerIdx = (v) => (v < 0.5 ? 0 : v < 1 ? 1 : v < 1.5 ? 2 : 3);
+
+
+  const HARD_T = ['极柔', '柔', '中', '硬', '极硬'];
+  const HARD_DESC = [
+    '极柔的大面积散射光(柔光箱/阴天感)——受光区向灰基线极宽缓地过渡、看不出明暗交界线，高光宽而淡',
+    '柔光——受光区与灰基线之间过渡宽缓，光池边缘柔和，高光柔和铺开',
+    '软硬适中——明暗交界清楚但留有一段过渡，光池边缘略收',
+    '硬光——受光区与灰基线的交界清晰利落，光池边缘收紧，高光集中成小而亮的光斑',
+    '极硬的点光源(直射阳光/裸灯泡感)——明暗交界刀切般锐利，光池边缘硬(束光筒感)，高光呈锐利小亮点',
+  ];
+  const hardIdx = (lt) => (lt.hard != null ? lt.hard : (st.p.shape > 0.5 ? 3 : 1));
+  const to255 = (c) => c.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255));
+  const rgbCss = (c) => 'rgb(' + to255(c).join(',') + ')';
 
   const msg = (t) => { const m = $('msg'); m.textContent = t || ''; m.classList.remove('err'); };
   const err = (t) => { const m = $('msg'); m.textContent = t || ''; m.classList.add('err'); };
@@ -413,23 +518,26 @@
 
   function loadImg(dataUrl) {
     return new Promise((res, rej) => {
+
+      const s = typeof dataUrl === 'string' ? dataUrl : '';
+      if (!s) { rej(new Error('图片地址为空')); return; }
       const img = new Image();
       img.onload = () => res(img);
       img.onerror = () => {
-        if (dataUrl.startsWith('data:image/png')) {
+        if (s.startsWith('data:image/png')) {
           const j = new Image();
           j.onload = () => res(j);
           j.onerror = () => rej(new Error('图片解码失败'));
-          j.src = dataUrl.replace('data:image/png', 'data:image/jpeg');
+          j.src = s.replace('data:image/png', 'data:image/jpeg');
         } else rej(new Error('图片解码失败'));
       };
-      img.src = dataUrl;
+      img.src = s;
     });
   }
 
-  // ============================================================
-  // 高频细节 & 深度解码
-  // ============================================================
+
+
+
   function boxBlur(src, w, h, r) {
     const tmp = new Float32Array(src.length), out = new Float32Array(src.length);
     const win = r * 2 + 1;
@@ -466,7 +574,7 @@
     return hp;
   }
   function makeZ(d, w, h, flip) {
-    // 默认白=近：z=0贴镜头,z=1最深；深反按钮翻转
+
     const n = w * h;
     const z = new Float32Array(n);
     for (let i = 0; i < n; i++) {
@@ -477,9 +585,9 @@
     return z;
   }
 
-  // ============================================================
-  // 预览数据准备（长边≤480）
-  // ============================================================
+
+
+
   function grabData(img, w, h) {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
@@ -495,7 +603,13 @@
     st.ph = Math.max(2, Math.round(H * sc));
     st.origD = grabData(st.origImg, st.pw, st.ph);
     st.hpP = makeHighpass(st.origD.data, st.pw, st.ph);
-    st.normD = st.normImg ? grabData(st.normImg, st.pw, st.ph) : null;
+
+    if (st.normImg && st.normCleanSrc !== st.normImg) {
+      try { st.normClean = cleanNormals(st.normImg, st.origImg); } catch (e) { st.normClean = null; }
+      st.normCleanSrc = st.normImg;
+    }
+    if (!st.normImg) { st.normClean = null; st.normCleanSrc = null; }
+    st.normD = st.normImg ? grabData(normSrc(), st.pw, st.ph) : null;
     st.depthD = st.depthImg ? grabData(st.depthImg, st.pw, st.ph) : null;
     st.zP = st.depthD ? makeZ(st.depthD.data, st.pw, st.ph, st.p.zflip) : null;
     const c = document.createElement('canvas');
@@ -505,17 +619,18 @@
     $('cv').width = st.pw; $('cv').height = st.ph;
     const hint = $('stageHint');
     if (hint) hint.style.display = 'none';
+    fitSquares();
   }
 
-  // ============================================================
-  // 数学打光核心
-  // 平面模式：点光源悬在画面前方(灯高)；深度模式：三维灯位(光盘XY+灯深Z)+可选遮挡投影
-  // 形状=光池聚拢(自带聚光衰减+边缘变硬)；饱和度=光色浓淡(以最大通道为轴缩放色度)
-  // 灰基线128灯光层：阴影深度=0时逐像素≥128绝不压暗（AOV家训）
-  // ============================================================
+
+
+
+
+
+
   const clamp255 = (v) => v < 0 ? 0 : v > 255 ? 255 : v;
-  function effColor() {
-    const [r, g, b] = st.p.color;
+  function effColor(col) {
+    const [r, g, b] = col || st.p.color;
     const mx = Math.max(r, g, b) || 1;
     const s = st.p.sat;
     return [
@@ -524,8 +639,19 @@
       Math.max(0, mx + (b - mx) * s),
     ];
   }
-  function computeLight(nd, hp, zArr, out, w, h) {
+
+
+
+
+
+
+
+
+
+  const toLin = (v) => Math.pow(v, 2.2);
+  function computeLight(nd, hp, zArr, out, w, h, opt) {
     const p = st.p;
+    const fast = !!(opt && opt.fast);
     const m = Math.max(w, h);
     const aw = w / m, ah = h / m;
     const lim = Math.max(aw, ah);
@@ -534,17 +660,29 @@
     const useZ = !!zArr;
     const hgt = p.height;
     const lz = useZ ? p.lightz * ZS : 0;
-    // 照射大小=光池半径(距离按size缩放)；形状=光池边缘收硬(泛光↔聚光)
     const fk = 16;
     const s2v = p.size * p.size;
     const poolPow = 1 + p.shape * 5;
     const attenN = useZ ? 1 + fk * 0.1225 / s2v : 1 + fk * hgt * hgt / s2v;
-    const occl = useZ ? p.occl : 0;
-    const OCC_STEPS = 14, OCC_BIAS = 0.05 * ZS;
-    const [cr, cg, cb] = effColor();
+
+
+    const wrapBase = Math.max(0, Math.min(0.6, p.wrap * 0.5 + 0.15 * (p.size - 1) - 0.25 * p.shape));
+    const wrapR = wrapBase + 0.15, wrapG = wrapBase + 0.05, wrapB = wrapBase;
+    const [cr0, cg0, cb0] = effColor();
+    const cr = toLin(cr0), cg = toLin(cg0), cb = toLin(cb0);
+    const K = 3.2 * p.intensity;
+    const SH = 3.0;
+    const shoulder = (x) => x / (1 + x / SH);
+    const smE = (e) => { const t = e <= 0 ? 0 : e >= 0.9 ? 1 : e / 0.9; return t * t * (3 - 2 * t); };
+    const darkK = p.shadow * 1.3;
     const yf = p.yflip ? -1 : 1;
-    const det = p.detail * 3;
+    const det = p.detail;
     const useSpec = p.spec > 0;
+    const occl = useZ ? p.occl : 0;
+    const NS = occl > 0 ? (fast ? 1 : 4) : 0;
+    const STEPS = fast ? 8 : 12, OCC_BIAS = 0.05 * ZS;
+    const rad = 0.06 * p.size;
+    const jit = [[0, 0], [rad, 0], [-rad * 0.5, rad * 0.87], [-rad * 0.5, -rad * 0.87]];
     let i = 0;
     for (let iy = 0; iy < h; iy++) {
       const sy = (iy + 0.5) / h * ah;
@@ -552,55 +690,117 @@
         const o = i * 4;
         const sx = (ix + 0.5) / w * aw;
         const zs = useZ ? zArr[i] * ZS : 0;
-        const dx = lx - sx;
-        const dyN = sy - lyS;
-        const dzC = useZ ? (zs - lz) : hgt;
+        const dx = lx - sx, dyN = sy - lyS, dzC = useZ ? (zs - lz) : hgt;
         const dist2 = dx * dx + dyN * dyN + dzC * dzC;
         const dist = Math.sqrt(dist2) || 1e-4;
         const Lx = dx / dist, Ly = dyN / dist, Lz = dzC / dist;
         let nx = nd[o] / 127.5 - 1, ny = (nd[o + 1] / 127.5 - 1) * yf, nz = nd[o + 2] / 127.5 - 1;
         const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
         nx /= nl; ny /= nl; nz /= nl;
-        let d = nx * Lx + ny * Ly + nz * Lz;
-        d = d + p.wrap; d = d > 0 ? d / (1 + p.wrap) : 0;
+        const ndl = nx * Lx + ny * Ly + nz * Lz;
+        const dR = Math.max(0, (ndl + wrapR) / (1 + wrapR));
+        const dG = Math.max(0, (ndl + wrapG) / (1 + wrapG));
+        const dB = Math.max(0, (ndl + wrapB) / (1 + wrapB));
         let atten = attenN / (1 + fk * dist2 / s2v);
-        // 光池整形：≤1的部分做指数(边缘收硬),>1的近灯溢出保留
-        if (poolPow > 1) {
-          atten = atten >= 1 ? atten : Math.pow(atten, poolPow);
+        if (poolPow > 1 && atten < 1) atten = Math.pow(atten, poolPow);
+        let vis = 1;
+        if (NS && ndl > -wrapR) {
+          let blk = 0;
+          for (let s = 0; s < NS; s++) {
+            const tx = lx + jit[s][0], ty = lyS + jit[s][1];
+            for (let s2 = 1; s2 <= STEPS; s2++) {
+              const t = s2 / (STEPS + 1);
+              const xi = Math.round((sx + (tx - sx) * t) / aw * w - 0.5);
+              const yi2 = Math.round((sy + (ty - sy) * t) / ah * h - 0.5);
+              if (xi < 0 || yi2 < 0 || xi >= w || yi2 >= h) continue;
+              if (zArr[yi2 * w + xi] * ZS < zs + (lz - zs) * t - OCC_BIAS) { blk++; break; }
+            }
+          }
+          vis = 1 - (blk / NS) * occl;
         }
+        const a = atten * vis;
+        const eR = dR * a, eG = dG * a, eB = dB * a;
         let sp = 0;
         if (useSpec) {
           const hx = Lx, hy = Ly, hz = Lz + 1;
           const hl = Math.sqrt(hx * hx + hy * hy + hz * hz);
           const ndh = (nx * hx + ny * hy + nz * hz) / hl;
-          if (ndh > 0) sp = Math.pow(ndh, p.shine) * p.spec * atten;
+          if (ndh > 0) sp = Math.pow(ndh, p.shine) * p.spec * a;
         }
-        let shadow = 0;
-        if (occl > 0 && d > 0) {
-          let blk = 0;
-          for (let s2 = 1; s2 <= OCC_STEPS; s2++) {
-            const t = s2 / (OCC_STEPS + 1);
-            const xi = Math.round((sx + dx * t) / aw * w - 0.5);
-            const yi2 = Math.round((sy + (lyS - sy) * t) / ah * h - 0.5);
-            if (xi < 0 || yi2 < 0 || xi >= w || yi2 >= h) continue;
-            const rayZ = zs + (lz - zs) * t;
-            if (zArr[yi2 * w + xi] * ZS < rayZ - OCC_BIAS) blk++;
-          }
-          shadow = Math.min(1, blk / 3) * occl;
-        }
-        const e = p.ambient + (1 - p.ambient) * d * atten * (1 - shadow);
-        sp *= (1 - shadow);
-        let df = 1 + det * hp[i];
-        if (df < 0) df = 0;
-        const lift = (e + sp) * p.intensity * df;
-        const dark = (1 - e) * p.shadow * p.intensity;
-        out[o]     = clamp255(128 + 127 * (lift * cr - dark));
-        out[o + 1] = clamp255(128 + 127 * (lift * cg - dark));
-        out[o + 2] = clamp255(128 + 127 * (lift * cb - dark));
+        const df = 1 + det * 1.5 * hp[i] * Math.min(1, eG);
+
+
+        const lR = smE(eR), lG = smE(eG), lB = smE(eB);
+        const dark = 1 - darkK * (1 - Math.max(lR, lG, lB));
+        const gR = dark * (1 + shoulder(K * (lR * lR * df * cr + sp)));
+        const gG = dark * (1 + shoulder(K * (lG * lG * df * cg + sp)));
+        const gB = dark * (1 + shoulder(K * (lB * lB * df * cb + sp)));
+
+        out[o]     = clamp255(Math.pow(gR, 0.4545) * 127.5);
+        out[o + 1] = clamp255(Math.pow(gG, 0.4545) * 127.5);
+        out[o + 2] = clamp255(Math.pow(gB, 0.4545) * 127.5);
         out[o + 3] = 255;
       }
     }
   }
+
+
+  function cleanNormals(normImg, origImg) {
+    const W0 = normImg.naturalWidth || normImg.width, H0 = normImg.naturalHeight || normImg.height;
+    const sc = Math.min(1, 1024 / Math.max(W0, H0));
+    const w = Math.max(2, Math.round(W0 * sc)), h = Math.max(2, Math.round(H0 * sc));
+    const nd = grabData(normImg, w, h).data, od = grabData(origImg, w, h).data;
+    const n = w * h;
+    const N = new Float32Array(n * 3), L = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const o = i * 4;
+      const x = nd[o] / 127.5 - 1, y = nd[o + 1] / 127.5 - 1, z = nd[o + 2] / 127.5 - 1;
+      const l = Math.sqrt(x * x + y * y + z * z) || 1;
+      N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l;
+      L[i] = (od[o] * 0.299 + od[o + 1] * 0.587 + od[o + 2] * 0.114) / 255;
+    }
+    const r = Math.max(2, Math.round(Math.max(w, h) / 220));
+    const ss = r * 0.6, sr = 0.07;
+    const ws = new Float32Array(2 * r + 1);
+    for (let k = -r; k <= r; k++) ws[k + r] = Math.exp(-(k * k) / (2 * ss * ss));
+    const lut = new Float32Array(1025);
+    for (let q = 0; q <= 1024; q++) { const dl = q / 1024; lut[q] = Math.exp(-(dl * dl) / (2 * sr * sr)); }
+    const pass = (src, horiz) => {
+      const dst = new Float32Array(n * 3);
+      for (let yy = 0; yy < h; yy++) {
+        for (let xx = 0; xx < w; xx++) {
+          const i = yy * w + xx, l0 = L[i];
+          let ax = 0, ay = 0, az = 0, wt = 0;
+          for (let k = -r; k <= r; k++) {
+            const x2 = horiz ? xx + k : xx, y2 = horiz ? yy : yy + k;
+            if (x2 < 0 || y2 < 0 || x2 >= w || y2 >= h) continue;
+            const j = y2 * w + x2;
+            const ww = ws[k + r] * lut[Math.min(1024, Math.round(Math.abs(L[j] - l0) * 1024))];
+            ax += src[j * 3] * ww; ay += src[j * 3 + 1] * ww; az += src[j * 3 + 2] * ww; wt += ww;
+          }
+          dst[i * 3] = ax / wt; dst[i * 3 + 1] = ay / wt; dst[i * 3 + 2] = az / wt;
+        }
+      }
+      return dst;
+    };
+    const R = pass(pass(N, true), false);
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    const id = g.createImageData(w, h);
+    for (let i = 0; i < n; i++) {
+      const x = R[i * 3], y = R[i * 3 + 1], z = R[i * 3 + 2];
+      const l = Math.sqrt(x * x + y * y + z * z) || 1;
+      id.data[i * 4] = clamp255(Math.round((x / l + 1) * 127.5));
+      id.data[i * 4 + 1] = clamp255(Math.round((y / l + 1) * 127.5));
+      id.data[i * 4 + 2] = clamp255(Math.round((z / l + 1) * 127.5));
+      id.data[i * 4 + 3] = 255;
+    }
+    g.putImageData(id, 0, 0);
+    return c;
+  }
+  const normSrc = () => (st.normClean || st.normImg);
+
   function softlight(a, b) {
     if (b <= 0.5) return a - (1 - 2 * b) * a * (1 - a);
     const d = a <= 0.25 ? ((16 * a - 12) * a + 4) * a : Math.sqrt(a);
@@ -613,20 +813,21 @@
   }
 
   function render() {
+    if (st.origD) setPuck();
     if (!st.origD) return;
     const g = $('cv').getContext('2d');
     const aiOk = st.aiMode && st.aiLight && st.aiLight.rev === st.rev;
     if (!aiOk && !st.normD) { g.putImageData(st.origD, 0, 0); return; }
     let ld;
     if (aiOk) {
-      ld = st.aiLight.D.data;   // AI灯光层：预览即效果
+      ld = st.aiLight.D.data;
     } else {
-      computeLight(st.normD.data, st.hpP, st.zP, st.lightD.data, st.pw, st.ph);
+      computeLight(st.normD.data, st.hpP, st.zP, st.lightD.data, st.pw, st.ph, { fast: !!st.dragging });
       ld = st.lightD.data;
     }
     const od = st.origD.data, rd = st.outD.data;
     const op = st.p.opacity / 100;
-    const mode = aiOk ? 'softLight' : st.p.blend;   // AI灯光层固定柔光（AOV家训口径）
+    const mode = aiOk ? 'softLight' : st.p.blend;
     const n = st.pw * st.ph;
     for (let i = 0; i < n; i++) {
       const o = i * 4;
@@ -644,26 +845,133 @@
     requestAnimationFrame(() => { st.dirty = false; render(); if (st.aiMode) renderGizmo(); syncVars(); });
   }
 
-  // ============================================================
-  // 轨道摆灯gizmo（机位选择器式）：图片立板立在网格地板上，灯球锁在以板为中心的
-  // 球坐标轨道上。左键拖=灯(方位/仰角) · 滚轮=灯距离 · 右键拖=旋转观察 · 中键拖=视角前后。
-  // 与光盘读写同一组灯位参数(px/py/lightz|height)，两边实时互通；打光数学零改动。
-  // ============================================================
+
+
+
+
+
   const gv = { yaw: -0.6, pitch: 0.35, dist: 2.6 };
+
+
+  const VIEWS = {
+    oblique: { yaw: -0.6, pitch: 0.35 },
+    front: { yaw: 0, pitch: 0.06 },
+    side: { yaw: -Math.PI / 2, pitch: 0.05 },
+    top: { yaw: -0.55, pitch: 1.15 },
+  };
+  let curView = 'oblique';
+  function markView(id) {
+    curView = id || '';
+    document.querySelectorAll('#viewBtns [data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === curView));
+  }
+
+
+  function setView(id) {
+    const v = VIEWS[id];
+    if (!v) return;
+    gv.yaw = v.yaw; gv.pitch = v.pitch;
+    markView(id);
+    renderGizmo();
+  }
+  const armRelight = () => { try { window.orange.armModule && window.orange.armModule('relight'); } catch (e) {} };
+  $('viewBtns').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-v]');
+    if (!b) return;
+    armRelight();
+    setView(b.dataset.v);
+  });
+
+
+  const DIST_M = (d) => d * 2;
+  function syncDistUI() {
+    const r = $('distRng'), v = $('distVal');
+    if (!r || !v) return;
+    if (document.activeElement !== r) r.value = String(Math.round(DIST_M(st.ai.dist) * 10));
+    v.textContent = DIST_M(st.ai.dist).toFixed(1) + ' 米';
+  }
+  $('distRng').addEventListener('input', () => {
+    st.ai.dist = gclamp(Number($('distRng').value) / 20, 0.25, 3);
+    $('distVal').textContent = DIST_M(st.ai.dist).toFixed(1) + ' 米';
+    armRelight();
+    dirtyAi();
+    requestRender();
+  });
+
+
+  const FX_LIST = [
+    { id: 'none', name: '自然光', hint: '不加特殊形状', text: '' },
+    {
+      id: 'dapple', name: '树叶光斑', hint: '穿过树叶的斑驳光点',
+      text: '穿透树叶/树冠的斑驳光斑：受光区里铺着大小不一、位置随机的亮斑，斑心亮、斑边柔和地退回灰基线，斑与斑之间保留灰底；光斑沿主体表面起伏与遮挡自然断开，越往边缘越稀、越大。',
+    },
+    {
+      id: 'blind', name: '百叶窗', hint: '一条条平行的窗棂光',
+      text: '透过百叶窗的平行光条：等宽平行的亮条与暗条交替，亮条边缘清晰（硬光）或轻微柔化，条纹随主体和背景的起伏弯折贴附、在面与面的交界处转向；条纹间距一致，越靠边缘略变宽。',
+    },
+    {
+      id: 'flash', name: '闪光灯直闪', hint: '机顶灯直打，硬、平、衰减快',
+      text: '正面机顶闪光灯直闪：光沿当前灯位方向直打，亮区扁平硬朗，中心亮、向四周快速衰减回灰基线，明暗交界短促几乎没有柔光过渡；皮肤高光紧实集中，背景因距离骤降变暗。',
+    },
+    {
+      id: 'window', name: '窗光', hint: '单侧大窗，宽而柔',
+      text: '单侧大窗光：从当前灯位一侧铺进来的整片宽光，亮区大而柔、明暗过渡缓慢连续，靠光一侧更亮，背光侧柔和地退回灰基线；光池边缘柔和、形状不规则（窗框的遮挡让边缘有平直的段）。',
+    },
+    {
+      id: 'golden', name: '黄金时刻逆光', hint: '低角度暖色轮廓光',
+      text: '低角度黄金时刻逆光：光位偏低（贴近主体高度或更低）的暖色逆光/侧逆光，主体轮廓与发丝出现温暖明亮的光边，薄衣角、发丝、耳朵透光加亮；正面保持灰基线并有少量暖色环境返光。光色仍按当前灯色。',
+    },
+    {
+      id: 'neon', name: '霓虹双色', hint: '两侧不同颜色的城市光',
+      text: '城市霓虹双色光：主光保持当前光色，从主体另一侧补一层对比色的环境辉光（只作边缘与背景的环境染色，不另起一个主方向），两种颜色在皮肤和轮廓上出现交界与色边；只把对应通道升到灰基线之上，不压暗。',
+    },
+    {
+      id: 'stage', name: '舞台聚光', hint: '一束追光罩住主体',
+      text: '舞台追光：高位硬光罩住主体，亮区收成一个边界清楚的光池（圆形/椭圆），池内中心最亮、边缘略收，主体周围外侧与背景保持灰基线；池内有轻微由中心向外递减的亮度梯度，但不出现可见光锥。',
+    },
+    {
+      id: 'water', name: '水下光斑', hint: '水波焦散的亮线网格',
+      text: '水下焦散光斑：受光区覆盖着细碎、不断变形的波浪状亮线网格，亮线细而亮、线与线之间柔和；网格随主体和背景的起伏扭曲变形，离灯越远、越深处亮线越淡越稀。',
+    },
+  ];
+  let fxId = 'none';
+  try { const s = localStorage.getItem('relight.fx'); if (s && FX_LIST.some((f) => f.id === s)) fxId = s; } catch (e) {}
+  const fxSel = $('fxSel');
+  fxSel.innerHTML = FX_LIST.map((f) => '<option value="' + f.id + '">' + f.name + '</option>').join('');
+  fxSel.value = fxId;
+  const fxCur = () => FX_LIST.find((f) => f.id === fxId) || FX_LIST[0];
+  function syncFxUI() {
+    const h = $('fxHint');
+    if (h) h.textContent = fxCur().hint;
+    if (fxSel.value !== fxId) fxSel.value = fxId;
+  }
+  fxSel.addEventListener('change', () => {
+    fxId = FX_LIST.some((f) => f.id === fxSel.value) ? fxSel.value : 'none';
+    try { localStorage.setItem('relight.fx', fxId); } catch (e) {}
+    syncFxUI();
+    dirtyAi();
+    armRelight();
+    msg(fxId === 'none' ? '光效：自然光' : '光效：' + fxCur().name + '（只改光的形状，灯位/方向/光色不变）');
+  });
+  syncFxUI();
+  let gzBoard = null;
+  let gzAnim = 0;
   const gclamp = (v, a, b) => v < a ? a : v > b ? b : v;
   function gzDims() {
     if (st.pw && st.ph) { const m = Math.max(st.pw, st.ph); return { aw: st.pw / m, ah: st.ph / m }; }
     return { aw: 0.8, ah: 1 };
   }
-  // AI灯=纯球坐标(az/el/dist)直接换算世界系坐标——无任何范围夹取，后方随便去
-  function aiLampG() {
-    const ce = Math.cos(st.ai.el);
+
+  function lampG(lt) {
+    const ce = Math.cos(lt.el);
     return {
-      gx: st.ai.dist * ce * Math.sin(st.ai.az),
-      gy: st.ai.dist * Math.sin(st.ai.el),
-      gz: st.ai.dist * ce * Math.cos(st.ai.az),
+      gx: lt.dist * ce * Math.sin(lt.az),
+      gy: lt.dist * Math.sin(lt.el),
+      gz: lt.dist * ce * Math.cos(lt.az),
     };
   }
+  const aiLampG = () => lampG(st.ai);
+
+  const gzFront = () => Math.cos(gv.yaw) * Math.cos(gv.pitch) > 0;
   function gzBasis() {
     const cy = Math.cos(gv.yaw), sy = Math.sin(gv.yaw);
     const cp = Math.cos(gv.pitch), sp = Math.sin(gv.pitch);
@@ -682,7 +990,7 @@
     const s = Math.min(W, H) * 1.15 / vz;
     return { x: W / 2 + vx * s, y: H / 2 - vy * s, vz, s };
   }
-  // 单元仿射贴图：三角对齐三个角，细分后透视误差可忽略
+
   function texCell(g, img, sx, sy, sw, sh, p00, p10, p01) {
     const a = (p10.x - p00.x) / sw, b = (p10.y - p00.y) / sw;
     const c = (p01.x - p00.x) / sh, d = (p01.y - p00.y) / sh;
@@ -721,7 +1029,7 @@
     g.clearRect(0, 0, W, H);
     const { aw, ah } = gzDims();
     const floorY = -ah / 2 - 0.03;
-    // 地板网格
+
     g.strokeStyle = 'rgba(255,255,255,0.07)';
     g.lineWidth = 1;
     for (let i2 = -4; i2 <= 4; i2++) {
@@ -729,10 +1037,12 @@
       gzPath(g, (u) => [t, floorY, -1.4 + u * 2.8], 0, 1, 8, W, H);
       gzPath(g, (u) => [-1.4 + u * 2.8, floorY, t], 0, 1, 8, W, H);
     }
-    // 图片立板（6×6仿射细分贴原图；没抓图时=半透明灰板+📷）
+
+
     const corner = (u, v) => [-aw / 2 + u * aw, ah / 2 - v * ah, 0];
     const q4 = [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)].map((c2) => gzProject(c2[0], c2[1], c2[2], W, H));
-    if (st.origImg) {
+    gzBoard = q4.every(Boolean) ? q4 : null;
+    if (st.origImg && gzFront()) {
       const N = 6;
       const iw = st.origImg.naturalWidth, ih = st.origImg.naturalHeight;
       for (let j = 0; j < N; j++) {
@@ -742,6 +1052,13 @@
           const p01 = gzProject(...corner(i2 / N, (j + 1) / N), W, H);
           if (p00 && p10 && p01) texCell(g, st.origImg, i2 / N * iw, j / N * ih, iw / N, ih / N, p00, p10, p01);
         }
+      }
+    } else if (st.origImg) {
+      if (q4.every(Boolean)) {
+        g.fillStyle = '#2a2b30';
+        g.beginPath(); g.moveTo(q4[0].x, q4[0].y);
+        q4.slice(1).forEach((p2) => g.lineTo(p2.x, p2.y));
+        g.closePath(); g.fill();
       }
     } else if (q4.every(Boolean)) {
       g.fillStyle = 'rgba(255,255,255,0.06)';
@@ -761,69 +1078,180 @@
       q4.slice(1).forEach((p2) => g.lineTo(p2.x, p2.y));
       g.closePath(); g.stroke();
     }
-    // 球坐标读出（AI灯：直接取球坐标状态）
+
     const L3 = aiLampG();
     const dist = st.ai.dist;
     const el = st.ai.el;
     const az = st.ai.az;
-    // 方位环（过灯高度的水平圆）+ 仰角弧（当前方位面上的立弧）
+
     g.strokeStyle = 'rgba(96,170,255,0.45)';
     gzPath(g, (t) => { const rr = dist * Math.cos(el); return [rr * Math.sin(t), L3.gy, rr * Math.cos(t)]; }, 0, Math.PI * 2, 56, W, H);
     g.strokeStyle = 'rgba(190,130,255,0.45)';
     gzPath(g, (t) => [dist * Math.cos(t) * Math.sin(az), dist * Math.sin(t), dist * Math.cos(t) * Math.cos(az)], -1.45, 1.45, 40, W, H);
-    // 牵引线 + 发光灯球（球大小跟随照射大小）
-    const lp = gzProject(L3.gx, L3.gy, L3.gz, W, H);
+
+
     const oc2 = gzProject(0, 0, 0, W, H);
     const acc = (getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#ff9f0a').trim();
-    if (lp && oc2) {
-      g.strokeStyle = acc; g.globalAlpha = 0.55;
-      g.beginPath(); g.moveTo(lp.x, lp.y); g.lineTo(oc2.x, oc2.y); g.stroke();
+    const order = st.aiLights.map((lt, i) => i).filter((i) => i !== st.aiCur).concat([st.aiCur]);
+    let settling = false;
+    for (const i of order) {
+      const lt = st.aiLights[i];
+      const P = lampG(lt);
+      const lp = gzProject(P.gx, P.gy, P.gz, W, H);
+      lt._sp = lp ? { x: lp.x, y: lp.y } : null;
+      if (!lp) continue;
+      const cur = i === st.aiCur;
+      const col = rgbCss(lt.color);
+      if (oc2) {
+        g.strokeStyle = cur ? acc : col; g.globalAlpha = cur ? 0.55 : 0.3;
+        g.beginPath(); g.moveTo(lp.x, lp.y); g.lineTo(oc2.x, oc2.y); g.stroke();
+        g.globalAlpha = 1;
+      }
+      const r = Math.max(4, Math.min(16, lp.s * (0.03 + st.p.size * 0.015))) * (cur ? 1 : 0.78);
+      lt._sr = r;
+      g.globalAlpha = cur ? 1 : 0.72;
+
+
+      const fT = [0.9, 0.62, 0.38, 0.16, 0][hardIdx(lt)];
+      if (lt._fv == null) lt._fv = fT;
+      lt._fv += (fT - lt._fv) * 0.35;
+      if (Math.abs(fT - lt._fv) < 0.004) lt._fv = fT; else settling = true;
+      const f = lt._fv;
+      const outR = r * (1 + f);
+      if (f < 0.005) {
+        g.fillStyle = col;
+        g.beginPath(); g.arc(lp.x, lp.y, r, 0, 6.2832); g.fill();
+      } else {
+        const gr = g.createRadialGradient(lp.x, lp.y, r * (1 - f * 0.85), lp.x, lp.y, outR);
+        gr.addColorStop(0, col);
+        gr.addColorStop(1, 'rgba(' + to255(lt.color).join(',') + ',0)');
+        g.fillStyle = gr;
+        g.beginPath(); g.arc(lp.x, lp.y, outR, 0, 6.2832); g.fill();
+      }
+      if (cur) {
+        g.fillStyle = 'rgba(255,255,255,0.9)';
+        g.beginPath(); g.arc(lp.x, lp.y, r * 0.38, 0, 6.2832); g.fill();
+        if (st.aiLights.length > 1) { g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 1.5; g.beginPath(); g.arc(lp.x, lp.y, outR + 3, 0, 6.2832); g.stroke(); g.lineWidth = 1; }
+      }
       g.globalAlpha = 1;
     }
-    if (lp) {
-      const r = Math.max(4, Math.min(16, lp.s * (0.03 + st.p.size * 0.015)));
-      g.shadowColor = acc; g.shadowBlur = 12;
-      g.fillStyle = acc;
-      g.beginPath(); g.arc(lp.x, lp.y, r, 0, 6.2832); g.fill();
-      g.shadowBlur = 0;
-      g.fillStyle = 'rgba(255,255,255,0.9)';
-      g.beginPath(); g.arc(lp.x, lp.y, r * 0.4, 0, 6.2832); g.fill();
-    }
-    // 读数与人话标签（方位角归一化到±180°）
+    if (settling && !gzAnim) gzAnim = requestAnimationFrame(() => { gzAnim = 0; renderGizmo(); });
+
     const azD = ((Math.round(az * 180 / Math.PI) + 180) % 360 + 360) % 360 - 180, elD = Math.round(el * 180 / Math.PI);
-    $('gzread').innerHTML = '<div class="big">' + gzLabel(azD, elD, dist) + '</div>'
-      + '<div class="sm">方位 ' + azD + '° · 仰角 ' + elD + '° · 距离 ' + dist.toFixed(2) + '</div>';
+    $('gzread').innerHTML = '<div class="big">' + (st.aiLights.length > 1 ? '灯' + (st.aiCur + 1) + ' · ' : '') + gzLabel(azD, elD, dist) + '</div>'
+      + '<div class="sm">方位 ' + azD + '° · 仰角 ' + elD + '° · 灯距 ' + DIST_M(dist).toFixed(1) + ' 米 · 软硬 ' + HARD_T[hardIdx(st.ai)] + '</div>';
+    syncDistUI();
   }
-  // gizmo交互
+
   const gizmo = $('gizmo');
   let gzDrag = null;
   gizmo.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  function lightAt(clientX, clientY) {
+    const rc = gizmo.getBoundingClientRect();
+    const sx = (clientX - rc.left) * (gizmo.width / (rc.width || 1));
+    const sy = (clientY - rc.top) * (gizmo.height / (rc.height || 1));
+    let best = -1, bd = 1e9;
+    st.aiLights.forEach((lt, i) => {
+      if (!lt._sp) return;
+      const d = Math.hypot(lt._sp.x - sx, lt._sp.y - sy);
+      if (d < Math.max(14, (lt._sr || 8) + 8) && d < bd) { bd = d; best = i; }
+    });
+    return best;
+  }
+
+  function lightClientPos(lt) {
+    const rc = gizmo.getBoundingClientRect();
+    if (!lt._sp) return { x: rc.left + rc.width / 2, y: rc.top + rc.height / 2 };
+    return { x: rc.left + lt._sp.x * (rc.width / (gizmo.width || 1)), y: rc.top + lt._sp.y * (rc.height / (gizmo.height || 1)) };
+  }
+
+  function onBoard(clientX, clientY) {
+    if (!gzBoard) return false;
+    const rc = gizmo.getBoundingClientRect();
+    const x = (clientX - rc.left) * (gizmo.width / (rc.width || 1)), y = (clientY - rc.top) * (gizmo.height / (rc.height || 1));
+    let inside = false;
+    for (let i = 0, j = gzBoard.length - 1; i < gzBoard.length; j = i++) {
+      const a = gzBoard[i], b = gzBoard[j];
+      if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+  }
+
+  function clearImage() {
+    st.imgGen = (st.imgGen || 0) + 1;
+    dirtyAi();
+    st.capB64 = null; st.pctx = null;
+    st.origImg = null; st.origD = null; st.pw = 0; st.ph = 0;
+    st.normImg = null; st.normD = null; st.depthImg = null; st.depthD = null; st.zP = null;
+    st.aiLight = null; st.aiVars = null;
+    setDepthMode(false);
+    $('btnBake').disabled = true;
+    const cv = $('cv'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+    const hint = $('stageHint'); if (hint) hint.style.display = '';
+    closeHsv(); fitSquares(); renderGizmo(); setPuck();
+  }
   gizmo.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     gizmo.setPointerCapture(e.pointerId);
-    gzDrag = { btn: e.button, sx: e.clientX, sy: e.clientY };
+
+
+    const hit = lightAt(e.clientX, e.clientY);
+    if (e.button === 0 && hit >= 0 && st.aiLights.length > 1 && hit !== st.aiCur) {
+      st.aiCur = hit; renderChips(); renderGizmo();
+    }
+
+    const mode = e.button === 2 ? 'orbit'
+      : e.button === 1 ? (hit >= 0 ? 'ldist' : 'zoom')
+        : (hit >= 0 ? 'lamp' : 'orbit');
+    gzDrag = { btn: e.button, mode, lamp: hit >= 0 ? st.aiLights[hit] : (st.aiLights[st.aiCur] || st.ai), sx: e.clientX, sy: e.clientY, moved: 0 };
+    gzLastMove = Date.now();
+
+
+
+    window.addEventListener('pointermove', gzMove, true);
+    window.addEventListener('pointerup', gzUp, true);
+    window.addEventListener('pointercancel', gzEnd, true);
   });
   gizmo.addEventListener('pointermove', (e) => {
-    if (!gzDrag) return;
+    if (gzDrag) return;
+
+    const over = lightAt(e.clientX, e.clientY) >= 0;
+    gizmo.style.cursor = over ? 'grab' : 'move';
+  });
+  let gzLastMove = 0;
+  function gzMove(e) {
+    if (!gzDrag || !e.isTrusted) return;
+
+
+
+    gzLastMove = Date.now();
     const dx = e.clientX - gzDrag.sx, dy = e.clientY - gzDrag.sy;
     gzDrag.sx = e.clientX; gzDrag.sy = e.clientY;
-    if (gzDrag.btn === 2) {          // 右键拖=旋转观察
+    gzDrag.moved += Math.abs(dx) + Math.abs(dy);
+    if (gzDrag.mode === 'orbit') {
       gv.yaw += dx * 0.01;
       gv.pitch = gclamp(gv.pitch + dy * 0.008, -1.2, 1.2);
+      markView('');
       renderGizmo();
-    } else if (gzDrag.btn === 1) {   // 中键拖=灯到中心点的距离（轨道半径）
-      st.ai.dist = gclamp(st.ai.dist * (1 + dy * 0.006), 0.25, 3);
+    } else if (gzDrag.mode === 'zoom') {
+      gv.dist = gclamp(gv.dist * (1 + dy * 0.006), 1.2, 6);
+      renderGizmo();
+    } else if (gzDrag.mode === 'ldist') {
+      const lt = gzDrag.lamp || st.ai;
+      lt.dist = gclamp(lt.dist * (1 + dy * 0.006), 0.25, 3);
       dirtyAi();
       requestRender();
-    } else {                         // 左键拖=灯沿轨道走——数值雅可比换算，任意视角下灯球都精确跟手
+    } else {
+      const lt = gzDrag.lamp || st.ai;
       const W = gizmo.width || 330, H = gizmo.height || 200;
       const pl = (a2, e2) => {
         const ce2 = Math.cos(e2);
-        return gzProject(st.ai.dist * ce2 * Math.sin(a2), st.ai.dist * Math.sin(e2), st.ai.dist * ce2 * Math.cos(a2), W, H);
+        return gzProject(lt.dist * ce2 * Math.sin(a2), lt.dist * Math.sin(e2), lt.dist * ce2 * Math.cos(a2), W, H);
       };
       const EPS = 0.01;
-      const p0 = pl(st.ai.az, st.ai.el), pa = pl(st.ai.az + EPS, st.ai.el), pe = pl(st.ai.az, st.ai.el + EPS);
-      let dAz = dx * 0.012, dEl = -dy * 0.01;   // 兜底：投影失败时退回线性映射
+      const p0 = pl(lt.az, lt.el), pa = pl(lt.az + EPS, lt.el), pe = pl(lt.az, lt.el + EPS);
+      let dAz = dx * 0.012, dEl = -dy * 0.01;
       if (p0 && pa && pe) {
         const a11 = (pa.x - p0.x) / EPS, a21 = (pa.y - p0.y) / EPS;
         const a12 = (pe.x - p0.x) / EPS, a22 = (pe.y - p0.y) / EPS;
@@ -833,28 +1261,148 @@
           dEl = (-a21 * dx + a11 * dy) / det;
         }
       }
-      st.ai.az += gclamp(dAz, -0.25, 0.25);
-      st.ai.el = gclamp(st.ai.el + gclamp(dEl, -0.25, 0.25), -1.45, 1.45);
+      lt.az += gclamp(dAz, -0.25, 0.25);
+      lt.el = gclamp(lt.el + gclamp(dEl, -0.25, 0.25), -1.45, 1.45);
       dirtyAi();
       requestRender();
     }
-  });
-  const gzEnd = () => { gzDrag = null; };
-  gizmo.addEventListener('pointerup', gzEnd);
-  gizmo.addEventListener('pointercancel', gzEnd);
-  gizmo.addEventListener('wheel', (e) => {   // 滚轮=镜头拉近推远（只动观察视角，灯位不变→不dirtyAi）
+  }
+  function gzEnd() {
+    gzDrag = null;
+    window.removeEventListener('pointermove', gzMove, true);
+    window.removeEventListener('pointerup', gzUp, true);
+    window.removeEventListener('pointercancel', gzEnd, true);
+  }
+  window.addEventListener('blur', gzEnd);
+  gizmo.addEventListener('lostpointercapture', gzEnd);
+
+  setInterval(() => { if (gzDrag && Date.now() - gzLastMove > 5000) gzEnd(); }, 1000);
+
+
+  function gzUp(e) {
+    const d = gzDrag;
+    gzEnd();
+    if (!d || d.btn !== 2 || d.moved > 4 || !e.isTrusted) return;
+    const hit = lightAt(e.clientX, e.clientY);
+    if (hit >= 0) {
+      if (hit !== st.aiCur) { st.aiCur = hit; renderChips(); renderGizmo(); }
+      const pos = lightClientPos(st.ai);
+      openHsv(st.ai, pos.x, pos.y, gizmo.getBoundingClientRect());
+      return;
+    }
+    if (st.origImg && onBoard(e.clientX, e.clientY)) { clearImage(); msg('已移除图片——点 ＋ 重新添加'); }
+  }
+  gizmo.addEventListener('wheel', (e) => {
     e.preventDefault();
+
+
+    const hit = lightAt(e.clientX, e.clientY);
+    if (hit >= 0) {
+      const lt = st.aiLights[hit];
+      const k = Math.max(0, Math.min(4, hardIdx(lt) + (e.deltaY < 0 ? 1 : -1)));
+      st.aiCur = hit;
+      if (lt.hard !== k) { lt.hard = k; dirtyAi(); }
+      renderChips(); requestRender();
+      msg('灯' + (hit + 1) + ' 软硬：' + HARD_T[k] + '（指着灯球滚轮 · 上=更硬 下=更柔）');
+      return;
+    }
     gv.dist = gclamp(gv.dist * (e.deltaY > 0 ? 1.07 : 0.93), 1.2, 6);
     renderGizmo();
   });
-  // 模式分页：🎚实时打光 ↔ ✨AI打光（各自独立的灯位控制，共享光色/亮度/大小/形状/饱和度）
-  document.querySelectorAll('.mtab').forEach((t) => {
-    t.addEventListener('click', () => {
-      st.aiMode = t.dataset.mode === 'ai';
-      document.querySelectorAll('.mtab').forEach((x) => x.classList.toggle('on', x === t));
+
+
+
+
+
+  function renderChips() {
+    const box = $('lightChips');
+    if (!box) return;
+    const many = st.aiLights.length > 1;
+    box.innerHTML = st.aiLights.map((lt, i) => {
+      const c = rgbCss(lt.color);
+      return '<div class="lchip' + (i === st.aiCur ? ' on' : '') + '" data-i="' + i + '" title="点=选这盏灯 · 滚轮=这盏灯的强弱 · 指着台上的灯球滚轮=软硬' + (many ? ' · ×=删掉' : '') + '">'
+        + '<i style="background:' + c + ';color:' + c + '"></i>灯' + (i + 1) + '<em>' + PW_T[powerIdx(powerOf(lt))] + '·' + HARD_T[hardIdx(lt)] + '</em>'
+        + (many ? '<span class="x" data-x="' + i + '">×</span>' : '') + '</div>';
+    }).join('') + (st.aiLights.length < AI_MAX ? '<div class="lchip add" data-add title="加一盏灯（第 2 盏放在当前灯的另一侧当辅光；再往后自动放到离现有灯最远的方向）">＋</div>' : '');
+  }
+  function addLight() {
+    if (st.aiLights.length >= AI_MAX) return;
+    const c = st.ai;
+    let az, el;
+    if (st.aiLights.length === 1) {
+
+      az = Math.abs(c.az) < 0.05 ? 0.9 : -c.az; el = c.el * 0.5;
+    } else {
+
+      const angGap = (a, b) => { const d = Math.abs(((a - b) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); return d; };
+      let best = 0, bestGap = -1;
+      for (let k = 0; k < 12; k++) {
+        const cand = -Math.PI + k * (Math.PI / 6);
+        const gap = Math.min(...st.aiLights.map((lt) => angGap(cand, lt.az)));
+        if (gap > bestGap) { bestGap = gap; best = cand; }
+      }
+      az = best; el = 0.35;
+    }
+
+    st.aiLights.push(newLight({
+      az, el, dist: c.dist,
+      color: c.color.slice(), power: PW[Math.max(0, powerIdx(powerOf(c)) - 1)],
+    }));
+    st.aiCur = st.aiLights.length - 1;
+    fitLightsInView();
+    dirtyAi(); renderChips(); requestRender();
+    msg('已加灯' + st.aiLights.length + '——按住台上的球拖它 · 右键点它调光色 · 灯签上滚轮调强弱');
+  }
+
+
+  function fitLightsInView() {
+    const cvs = $('gizmo');
+    const W = cvs.width || 330, H = cvs.height || 200, m = 18;
+    for (let k = 0; k < 14 && gv.dist < 6; k++) {
+      const allIn = st.aiLights.every((lt) => {
+        const P = lampG(lt);
+        const q = gzProject(P.gx, P.gy, P.gz, W, H);
+        return q && q.x > m && q.x < W - m && q.y > m + 30 && q.y < H - m - 34;
+      });
+      if (allIn) return;
+      gv.dist = Math.min(6, gv.dist * 1.1);
+    }
+  }
+  function removeLight(i) {
+    if (st.aiLights.length <= 1 || !st.aiLights[i]) return;
+    st.aiLights.splice(i, 1);
+    if (st.aiCur > i || st.aiCur >= st.aiLights.length) st.aiCur = Math.max(0, st.aiCur - 1);
+    dirtyAi(); renderChips(); requestRender();
+  }
+  $('lightChips').addEventListener('click', (e) => {
+    const x = e.target.closest('[data-x]');
+    if (x) { removeLight(+x.dataset.x); return; }
+    if (e.target.closest('[data-add]')) { addLight(); return; }
+    const c = e.target.closest('.lchip[data-i]');
+    if (c && +c.dataset.i !== st.aiCur) { st.aiCur = +c.dataset.i; renderChips(); renderGizmo(); }
+  });
+  $('lightChips').addEventListener('wheel', (e) => {
+    const c = e.target.closest('.lchip[data-i]');
+    if (!c) return;
+    e.preventDefault(); e.stopPropagation();
+    const lt = st.aiLights[+c.dataset.i];
+    if (!lt) return;
+    const k = Math.max(0, Math.min(3, powerIdx(powerOf(lt)) + (e.deltaY > 0 ? -1 : 1)));
+    if (PW[k] === lt.power) return;
+    lt.power = PW[k];
+    dirtyAi(); renderChips(); requestRender();
+  });
+
+  window.setRelightMode = (mode) => {
+      st.aiMode = mode === 'ai';
+      document.querySelectorAll('.mtab').forEach((x) => x.classList.toggle('on', x.dataset.mode === mode));
       $('card').classList.toggle('mode-ai', st.aiMode);
+      closeHsv();
       fitSquares();
       if (st.aiMode) {
+        renderChips();
+        syncDistUI();
+        syncFxUI();
         renderGizmo();
         try { $('wrap').scrollTop = 0; } catch {}
         msg('');
@@ -862,84 +1410,209 @@
         msg('');
       }
       requestRender();
-    });
-  });
+  };
+  document.querySelectorAll('.mtab').forEach(t => t.addEventListener('click', () => window.setRelightMode(t.dataset.mode)));
 
-  // 预览台/摆灯台 = 卡内能放下的最大正方形（0910用户反馈"AI打光布局丑"：方台被 CSS 高度封顶后与按钮行之间留一大片空）
-  // 边长 = min(可用宽, 可用高 − 按钮行 − 间距)；卡片缩放/切模式时重算，摆灯台重算后重绘
+
+
+
+
+  let fitKey = '';
   function fitSquares() {
     const wrap = $('wrap');
     const cs = getComputedStyle(wrap);
     const gap = parseFloat(cs.rowGap) || 9;
-    const innerW = wrap.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
-    const varsH = $('aiVars').offsetHeight;   // 多张候选缩略条占位（display:none 时为 0）
-    const availH = wrap.clientHeight - $('padRow').offsetHeight - gap - (varsH ? varsH + gap : 0) - 2;
-    const side = Math.max(120, Math.floor(Math.min(innerW, availH))) + 'px';
-    if ($('stage').style.width === side) return;
-    $('stage').style.width = side;
-    $('gzwrap').style.width = side;
+
+    const wr = wrap.getBoundingClientRect();
+    const innerW = wr.width - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+
+
+
+    const controlsH = ['aiVars', 'viewRow', 'fxRow', 'gzread', 'lightChips', 'padRow'].reduce((sum, id) => { const height = $(id).offsetHeight; return sum + (height ? height + gap : 0); }, 0);
+    const availH = wr.height - (parseFloat(cs.paddingBottom) || 0) - (parseFloat(cs.paddingTop) || 0) - controlsH - 2;
+    const maxW = Math.max(120, Math.floor(innerW)), maxH = Math.max(120, Math.floor(availH));
+    let w, h;
+    if (st.aiMode) { w = maxW; h = maxH; }
+    else { w = maxW; h = maxH; }
+    const key = (st.aiMode ? 'a' : 'm') + w + 'x' + h;
+    if (key === fitKey) return;
+    fitKey = key;
+    $('stage').style.width = w + 'px'; $('stage').style.height = h + 'px';
+    $('gzwrap').style.width = w + 'px'; $('gizmo').style.height = h + 'px';
+    stageShown();
     if (st.aiMode) renderGizmo();
+    else requestAnimationFrame(setPuck);
   }
-  // 回调里改尺寸要推到下一帧，否则 Chromium 报 "ResizeObserver loop completed with undelivered notifications"
+
+  let cvFit = 'cover';
+  function stageShown() {
+    const s = $('stage');
+    if (!s) return;
+    s.classList.toggle('fit-contain', cvFit === 'contain');
+    s.classList.toggle('has-img', !!(st.pw && st.ph));
+  }
+  function setFit(mode) {
+    cvFit = mode === 'contain' ? 'contain' : 'cover';
+    try { window.orange.relightLocal('setFit', { fit: cvFit }); } catch (e) {}
+    const b = $('btnFit');
+    if (b) { b.textContent = cvFit === 'contain' ? '完整' : '铺满'; b.classList.toggle('on', cvFit === 'contain'); }
+    stageShown(); requestAnimationFrame(setPuck); requestRender();
+  }
+
   let fitRaf = 0;
   const queueFit = () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fitSquares); };
   try {
     const ro = new ResizeObserver(queueFit);
-    ro.observe($('wrap')); ro.observe($('padRow')); ro.observe($('aiVars'));
+    ro.observe($('wrap')); ro.observe($('padRow')); ro.observe($('aiVars')); ro.observe($('lightChips')); ro.observe($('gzread'));
   } catch (e) { window.addEventListener('resize', queueFit); }
   fitSquares();
 
-  // ============================================================
-  // 光盘交互：拖=灯位置，滚轮=强度
-  // ============================================================
-  const pad = $('pad'), puck = $('puck');
+
+
+
+
+
+
+
+
+  const stage = $('stage'), cvEl = $('cv'), puck = $('puck');
+  const imgAspect = () => { if (st.pw && st.ph) { const m = Math.max(st.pw, st.ph); return { aw: st.pw / m, ah: st.ph / m }; } return { aw: 1, ah: 1 }; };
+
+
+  function imgRect() {
+    const r = cvEl.getBoundingClientRect();
+    if (!st.pw || !st.ph) return r;
+    const s = cvFit === 'contain' ? Math.min(r.width / st.pw, r.height / st.ph) : Math.max(r.width / st.pw, r.height / st.ph);
+    const w = st.pw * s, h = st.ph * s;
+    return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h };
+  }
   function setPuck() {
-    puck.style.left = (50 + st.p.px * 46) + '%';
-    puck.style.top = (50 + st.p.py * 46) + '%';
-    // 圆球大小跟随「照射大小」：一眼看出光池多大
+    const { aw, ah } = imgAspect();
+    const ir = imgRect(), sr = stage.getBoundingClientRect();
+    if (!ir.width || !sr.width) return;
+    let u = 0.5 + 0.75 * st.p.px / aw, v = 0.5 + 0.75 * st.p.py / ah;
+    const out = u < 0 || u > 1 || v < 0 || v > 1;
+    u = Math.min(1, Math.max(0, u)); v = Math.min(1, Math.max(0, v));
+    puck.classList.toggle('out', out);
+    puck.style.left = (ir.left - sr.left + u * ir.width) + 'px';
+    puck.style.top = (ir.top - sr.top + v * ir.height) + 'px';
+
     const d = Math.round(10 + st.p.size * 9);
     puck.style.width = d + 'px';
     puck.style.height = d + 'px';
-    puck.style.boxShadow = '0 0 ' + Math.round(6 + st.p.size * 6) + 'px var(--accent)';
+    const [r, g, b] = st.p.color.map((x) => Math.round(Math.min(1, Math.max(0, x)) * 255));
+    puck.style.background = 'rgb(' + r + ',' + g + ',' + b + ')';
+    puck.style.boxShadow = '0 0 ' + Math.round(8 + st.p.size * 8) + 'px rgba(' + r + ',' + g + ',' + b + ',0.85), 0 0 0 1px rgba(0,0,0,0.35)';
   }
-  function padPoint(e) {
-    const r = pad.getBoundingClientRect();
-    let x = ((e.clientX - r.left) / r.width - 0.5) * 2;
-    let y = ((e.clientY - r.top) / r.height - 0.5) * 2;
+  function stagePoint(e) {
+    const { aw, ah } = imgAspect();
+    const ir = imgRect();
+    if (!ir.width || !ir.height) return;
+    let x = ((e.clientX - ir.left) / ir.width - 0.5) * aw / 0.75;
+    let y = ((e.clientY - ir.top) / ir.height - 0.5) * ah / 0.75;
     const d = Math.sqrt(x * x + y * y);
     if (d > 0.95) { x = x / d * 0.95; y = y / d * 0.95; }
     st.p.px = x; st.p.py = y;
     dirtyAi(); setPuck(); requestRender();
   }
-  let padDrag = false;
-  pad.addEventListener('pointerdown', (e) => { e.preventDefault(); padDrag = true; pad.setPointerCapture(e.pointerId); padPoint(e); });
-  pad.addEventListener('pointermove', (e) => { if (padDrag) padPoint(e); });
-  pad.addEventListener('pointerup', () => { padDrag = false; });
-  pad.addEventListener('pointercancel', () => { padDrag = false; });
-  pad.addEventListener('wheel', (e) => {
+  let stageDrag = false;
+  const endStageDrag = () => {
+    if (!stageDrag) return;
+    stageDrag = false; stage.classList.remove('dragging');
+    st.dragging = false; requestRender();
+    window.removeEventListener('pointermove', onStageMove, true);
+    window.removeEventListener('pointerup', endStageDrag, true);
+    window.removeEventListener('pointercancel', endStageDrag, true);
+  };
+  function onStageMove(e) { if (stageDrag && e.isTrusted) stagePoint(e); }
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !e.isTrusted || stageDrag) return;
+    e.preventDefault();
+    stageDrag = true; stage.classList.add('dragging'); st.dragging = true;
+
+    try { window.orange.armModule('relight'); } catch {}
+    window.addEventListener('pointermove', onStageMove, true);
+    window.addEventListener('pointerup', endStageDrag, true);
+    window.addEventListener('pointercancel', endStageDrag, true);
+    stagePoint(e);
+  });
+  window.addEventListener('blur', endStageDrag);
+  stage.addEventListener('wheel', (e) => {
     e.preventDefault();
     st.p.size = Math.max(0.15, Math.min(2.5, st.p.size + (e.deltaY > 0 ? -0.08 : 0.08)));
     dirtyAi(); setPuck(); requestRender();
   });
 
-  // ============================================================
-  // 光色 / 滑块 / 小按钮 / 混合模式 / 深度模式
-  // ============================================================
-  const hex2rgb = (x) => [parseInt(x.slice(1, 3), 16) / 255, parseInt(x.slice(3, 5), 16) / 255, parseInt(x.slice(5, 7), 16) / 255];
-  $('swCustom').addEventListener('input', () => {
-    st.p.color = hex2rgb($('swCustom').value);
-    dirtyAi(); requestRender();
-  });
-  // 按钮状态同步
-  function syncSubjectBtn() {
-    $('btnSubject').classList.toggle('on', st.p.maskMode === 'subject');
+
+
+
+
+
+
+  const hsvPop = $('hsvPop');
+  let hsvOwner = null;
+  function rgb2hsv([r, g, b]) {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0;
+    if (d > 1e-6) {
+      if (mx === r) h = ((g - b) / d) % 6;
+      else if (mx === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60; if (h < 0) h += 360;
+    }
+    return [h, mx ? d / mx : 0, mx];
   }
-  $('btnSubject').addEventListener('click', () => {
-    st.p.maskMode = st.p.maskMode === 'subject' ? 'all' : 'subject';
-    syncSubjectBtn();
-    if (st.p.maskMode === 'subject') msg('已开启只照人物——置入时PS自动识别主体打蒙版（预览不显示）');
-    else msg('已恢复全画面照射');
+  function hsv2rgb(h, s, v) {
+    const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+    return [f(5), f(3), f(1)];
+  }
+  function syncHsvUi() {
+    const H = +$('hH').value, S = +$('hS').value / 100, V = +$('hV').value / 100;
+    $('hHv').textContent = Math.round(H) + '°';
+    $('hSv').textContent = String(Math.round(S * 100));
+    $('hVv').textContent = String(Math.round(V * 100));
+
+    $('hS').style.setProperty('--trk', 'linear-gradient(90deg, ' + rgbCss(hsv2rgb(H, 0, V)) + ', ' + rgbCss(hsv2rgb(H, 1, V)) + ')');
+    $('hV').style.setProperty('--trk', 'linear-gradient(90deg, #000, ' + rgbCss(hsv2rgb(H, S, 1)) + ')');
+  }
+
+  function openHsv(owner, ax, ay, box) {
+    hsvOwner = owner;
+    const [h, s, v] = rgb2hsv(owner.color);
+    $('hH').value = Math.round(h); $('hS').value = Math.round(s * 100); $('hV').value = Math.round(v * 100);
+    syncHsvUi();
+    hsvPop.hidden = false;
+    const cr = $('card').getBoundingClientRect();
+    const pw = hsvPop.offsetWidth, ph = hsvPop.offsetHeight;
+    const L = box.left - cr.left + 6, T = box.top - cr.top + 6, R = box.right - cr.left - 6, B = box.bottom - cr.top - 6;
+    const px = ax - cr.left, py = ay - cr.top;
+    let x = px + 16, y = py + 16;
+    if (x + pw > R) x = px - 16 - pw;
+    if (y + ph > B) y = py - 16 - ph;
+    hsvPop.style.left = Math.round(Math.max(L, Math.min(R - pw, x))) + 'px';
+    hsvPop.style.top = Math.round(Math.max(T, Math.min(B - ph, y))) + 'px';
+  }
+  const closeHsv = () => { hsvPop.hidden = true; hsvOwner = null; };
+  stage.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const pr = puck.getBoundingClientRect();
+    openHsv(st.p, pr.left + pr.width / 2, pr.top + pr.height / 2, stage.getBoundingClientRect());
   });
+  ['hH', 'hS', 'hV'].forEach((id) => $(id).addEventListener('input', () => {
+    if (!hsvOwner) return;
+    hsvOwner.color = hsv2rgb(+$('hH').value, +$('hS').value / 100, +$('hV').value / 100);
+    syncHsvUi(); dirtyAi();
+    if (hsvOwner === st.p) setPuck(); else renderChips();
+    requestRender();
+  }));
+
+  window.addEventListener('pointerdown', (e) => { if (!hsvPop.hidden && !e.target.closest('#hsvPop')) closeHsv(); }, true);
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeHsv(); });
+
+
+
+
+
   function setDepthMode(on) {
     document.querySelectorAll('.depthonly').forEach((x) => { if (x) x.style.display = on ? '' : 'none'; });
     document.querySelectorAll('.flatonly').forEach((x) => { if (x) x.style.display = on ? 'none' : ''; });
@@ -954,17 +1627,17 @@
   $('btnReset').addEventListener('click', () => {
     const keep = { yflip: st.p.yflip, zflip: st.p.zflip };
     st.p = Object.assign({}, DEF, { color: DEF.color.slice() }, keep);
-    $('swCustom').value = '#ffd2a0';
-    dirtyAi(); setPuck(); syncSubjectBtn(); requestRender();
+    closeHsv();
+    dirtyAi(); setPuck(); renderChips(); requestRender();
   });
 
-  // ============================================================
-  // 一键流程：识别选区 → 法线+深度并行生成 → 就绪
-  // ============================================================
+
+
+
   function busy(btn, on, text) {
     btn.disabled = on;
     btn.classList.toggle('busy', on);
-    // 不设置textContent，避免清空SVG图标
+
   }
   async function captureSel() {
     const r = await window.orange.psExec('captureInput', {}, 30000);
@@ -980,51 +1653,119 @@
     setDepthMode(false);
     $('btnBake').disabled = true;
     st.origImg = await loadImg('data:image/png;base64,' + res.image);
+
+
+    st.imgGen = (st.imgGen || 0) + 1;
+    dirtyAi();
     prep(); render();
     if (st.aiMode) renderGizmo();
     return true;
   }
 
+
+  $('btnAdd').addEventListener('click', async () => {
+    if ($('btnAdd').classList.contains('busy')) return;
+    $('btnAdd').classList.add('busy');
+    try {
+      if (await captureSel()) {
+        step('点 ▶ 开始跑图');
+        msg('已添加图片 ' + st.origImg.naturalWidth + '×' + st.origImg.naturalHeight + '——点 ▶ 开始跑图');
+      }
+    } finally { $('btnAdd').classList.remove('busy'); }
+  });
+
+
+
+  st.localOk = false; st.mapSrc = 'cloud';
+
+
+  (async () => {
+    try { const c = (await window.orange.getConfig()) || {}; if (c.relight && c.relight.viewFit === 'contain') setFit('contain'); } catch (e) {}
+  })();
+  $('btnFit').addEventListener('click', () => setFit(cvFit === 'contain' ? 'cover' : 'contain'));
+  const syncSrc = () => document.querySelectorAll('#srcSw [data-src]').forEach((x) => x.classList.toggle('on', x.dataset.src === st.mapSrc));
+  (async () => {
+    try {
+      if (typeof window.orange.relightLocal !== 'function') return;
+      const r = await window.orange.relightLocal('status');
+      if (!r || !r.ok || !r.available) return;
+      st.localOk = true;
+      st.mapSrc = r.src === 'cloud' ? 'cloud' : 'local';
+      syncSrc();
+      $('srcSw').hidden = false;
+    } catch (e) {}
+  })();
+  $('srcSw').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-src]');
+    if (!b || b.dataset.src === st.mapSrc) return;
+    st.mapSrc = b.dataset.src === 'cloud' ? 'cloud' : 'local';
+    syncSrc();
+    try { window.orange.relightLocal('setSrc', { src: st.mapSrc }); } catch (e2) {}
+    msg(st.mapSrc === 'local'
+      ? '法线/深度改用本地算：不花钱、约 5 秒——点 ▶ 生效'
+      : '法线/深度改用云端画：每次两张图的钱、约 10-30 秒——点 ▶ 生效');
+  });
+
   $('btnGo').addEventListener('click', async () => {
     busy($('btnGo'), true, '识别选区…');
     try {
-      if (!(await captureSel())) return;
+
+      if (!st.capB64 && !(await captureSel())) return;
 
       busy($('btnGo'), true, '生成中…');
       step('生成中…');
-      msg('分析画面几何与空间中…（约10-30秒）');
-      const [rn, rd] = await Promise.all([
-        window.orange.aiGenerate({ prompt: NORMAL_PROMPT, inputImage: st.capB64, inputMime: 'image/png' }),
-        window.orange.aiGenerate({ prompt: DEPTH_PROMPT, inputImage: st.capB64, inputMime: 'image/png' }),
-      ]);
-      if (!rn.ok) return err('分析失败: ' + (rn.error || ''));
-      st.normImg = await loadImg(rn.dataUrl);
-      if (rd.ok) {
-        try { st.depthImg = await loadImg(rd.dataUrl); } catch (e2) { st.depthImg = null; }
+      const g0 = st.imgGen;
+      let srcNote = '';
+      if (st.localOk && st.mapSrc === 'local') {
+
+        msg('本地分析画面远近中…（约 5 秒，不花钱）');
+        const r = await window.orange.relightLocal('maps', { image: st.capB64 });
+        if (st.imgGen !== g0) { msg('跑图期间换了图片——这次的结果作废，请对新图重新点 ▶'); return; }
+        if (!r || !r.ok) return err('本地分析失败: ' + ((r && r.error) || '') + '——可以切到「云端」再试');
+        st.normImg = await loadImg(r.normal);
+        st.depthImg = await loadImg(r.depth);
+        srcNote = '（本地 ' + r.sec + ' 秒）';
+      } else {
+        const { gen: settings } = await window.getCardGenerationConfig();
+        const generation = { provider: settings.provider, model: settings.model, ratio: settings.ratio, size: settings.size };
+        msg('分析画面几何与空间中…（约10-30秒，进度看生成进度卡）');
+
+        const tb = 'rl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        try { window.orange.showCard('progress'); } catch (e) {}
+        const [rn, rd] = await Promise.all([
+          window.orange.aiGenerate({ ...generation, prompt: NORMAL_PROMPT, inputImage: st.capB64, inputMime: 'image/png', track: { batchId: tb, tag: '[人像打光] 法线图 · 深度图', kind: '法线图', brief: '人像打光' } }),
+          window.orange.aiGenerate({ ...generation, prompt: DEPTH_PROMPT, inputImage: st.capB64, inputMime: 'image/png', track: { batchId: tb, tag: '[人像打光] 法线图 · 深度图', kind: '深度图', brief: '人像打光' } }),
+        ]);
+        if (st.imgGen !== g0) { msg('跑图期间换了图片——这次的结果作废，请对新图重新点 ▶'); return; }
+        if (!rn.ok) return err('分析失败: ' + (rn.error || ''));
+        st.normImg = await loadImg(rn.dataUrl);
+        if (rd.ok) {
+          try { st.depthImg = await loadImg(rd.dataUrl); } catch (e2) { st.depthImg = null; }
+        }
       }
       prep();
       setDepthMode(!!st.depthImg);
       render();
       if (st.aiMode) renderGizmo();
       $('btnBake').disabled = false;
-      step('拖光盘摆灯 → 置入');
+      step('在图上拖动摆灯 → 置入');
       msg(st.depthImg
-        ? '就绪——拖光盘摆灯；「灯深」滑到1=灯到人身后打轮廓光'
-        : '就绪（深度生成失败，本次为平面灯位）——拖光盘摆灯');
+        ? '就绪' + srcNote + '——在图上拖动摆灯，右键调光色，点「置入」贴回 PS'
+        : '就绪（深度生成失败，本次为平面灯位）——在图上拖动摆灯');
     } catch (e) { err(e.message || String(e)); }
     finally { busy($('btnGo'), false, '开始打光'); }
   });
 
-  // ============================================================
-  // AI打光：把当前灯位坐标/光色/功率写进提示词，AI直出灰底Lighting-Only AOV灯光层
-  // 数学模式照不了的它全能画：逆光轮廓/发丝光/半透明透光/背景光晕。一次生成一次计费。
-  // ============================================================
-  function aiHexColor() {
-    const c2 = effColor().map((v) => Math.round(gclamp(v, 0, 1) * 255));
+
+
+
+
+  function aiHexColor(col) {
+    const c2 = effColor(col).map((v) => Math.round(gclamp(v, 0, 1) * 255));
     return '#' + c2.map((v) => v.toString(16).padStart(2, '0')).join('');
   }
-  function aiColorName() {
-    const [r, g, b] = effColor();
+  function aiColorName(col) {
+    const [r, g, b] = effColor(col);
     const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
     if (mx - mn < 0.08) return '中性白';
     let h;
@@ -1034,30 +1775,70 @@
     h = h * 60;
     return h < 20 ? '红' : h < 45 ? '暖橙' : h < 70 ? '金黄' : h < 160 ? '绿' : h < 200 ? '青' : h < 260 ? '蓝' : h < 320 ? '品红紫' : '红';
   }
+
+  function lightInfo(lt) {
+    const dist = lt.dist;
+    const azD = ((Math.round(lt.az * 180 / Math.PI) + 180) % 360 + 360) % 360 - 180;
+    const elD = Math.round(lt.el * 180 / Math.PI);
+    const power = powerOf(lt);
+    return {
+      dist, azD, elD, power,
+      meters: +DIST_M(dist).toFixed(1),
+      label: gzLabel(azD, elD, dist),
+      behind: Math.abs(azD) > 90,
+      powerT: power < 0.5 ? '弱' : power < 1 ? '中等' : power < 1.5 ? '强' : '极强',
+      distT: dist < 0.55 ? '贴近·强烈局部' : dist < 1.0 ? '近距' : dist < 1.8 ? '中距' : '远距·大面均匀',
+      hex: aiHexColor(lt.color), cname: aiColorName(lt.color),
+      shapeT: lt.hard != null ? HARD_DESC[lt.hard] : null,
+    };
+  }
+
+  function aiLabel() {
+    const L = st.aiLights.map(lightInfo);
+    if (L.length === 1) return L[0].label;
+    return L.length + '灯：' + L.map((x) => x.label.split(' | ')[0]).join(' + ');
+  }
+
   function buildAiLightPrompt() {
-    const dist = st.ai.dist;
-    const azD = ((Math.round(st.ai.az * 180 / Math.PI) + 180) % 360 + 360) % 360 - 180;
-    const elD = Math.round(st.ai.el * 180 / Math.PI);
-    const label = gzLabel(azD, elD, dist);
-    const behind = Math.abs(azD) > 90;
+    const L = st.aiLights.map(lightInfo);
+    const one = L.length === 1;
     const p = st.p;
-    const powerT = p.intensity < 0.5 ? '弱' : p.intensity < 1 ? '中等' : p.intensity < 1.5 ? '强' : '极强';
-    const distT = dist < 0.55 ? '贴近·强烈局部' : dist < 1.0 ? '近距' : dist < 1.8 ? '中距' : '远距·大面均匀';
     const sizeT = p.size < 0.7 ? '窄束' : p.size < 1.4 ? '常规覆盖' : '宽泛大面';
     const shapeT = p.shape > 0.5 ? '光池边缘锐利(束光筒感)' : '光池边缘柔和过渡';
+    const block = (x, ind) => `{
+${ind}"空间位置": "${x.label}——方位角${x.azD}°(0°=主体正前方,±90°=正侧方,±180°=正后方,正值在右负值在左)，仰角${x.elD}°(正=高于主体俯照,负=低于主体仰照)，距离约${x.meters}米(${x.distT})",
+${ind}"灯在主体${x.behind ? '后方(逆光位)' : '前方'}": "光从该位置射向主体",
+${ind}"光色": "${x.hex}(${x.cname})，照亮区饱和度25-50%不卡通染色",
+${ind}"功率": "${x.powerT}(${x.power.toFixed(2)}/2)——功率同时决定峰值亮度与覆盖范围",
+${ind}"覆盖": "${sizeT}，${x.shapeT || shapeT}"
+${ind.slice(2)}}`;
+    const params = one
+      ? `"灯光参数": ${block(L[0], '    ')}`
+      : `"灯光参数(共${L.length}盏·同时照明·能量叠加)": {\n` + L.map((x, i) => `    "灯${i + 1}": ${block(x, '      ')}`).join(',\n') + '\n  }';
+    const multiRule = one ? '' : `
+  "⚠️多灯叠加_SUPREME": "${L.length}盏灯同时照明：每盏灯各自按其位置/光色/功率计算照明，再把全部能量逐像素累加到同一张灰底上；不同光色的灯在重叠区按加色混合。每盏灯的亮区都必须落在它自己的方位、彼此可辨——严禁把几盏灯合并成一盏、严禁漏掉任何一盏。",
+`;
+    const lampCheck = one
+      ? `亮区分布符合${L[0].label}的灯位吗？${L[0].behind ? '主体正面大部分应保持灰基线、轮廓边缘亮' : '朝灯面亮、背灯面保持基线'}？不符=重做。`
+      : '逐盏核对——' + L.map((x, i) => `灯${i + 1}(${x.label})${x.behind ? '应是轮廓边缘亮' : '应是朝灯面亮'}`).join('；') + '。每盏灯的亮区都在各自方位吗？少了任何一盏或方位不符=重做。';
+    const fxo = fxCur();
+    const fxBlock = fxo.id === 'none' ? '' : `
+  "光线形态(光效)": "${fxo.text}",
+
+  "⚠️光效只改光形_SUPREME": "光效只改变光照的分布、纹理和边界形状。灯的空间位置、照射方向、光色、功率、亮区所在方位，一律严格按上面的灯光参数，不得改变。不得画出制造这种光的道具本体(树叶/树冠/窗帘/百叶窗/水面/灯具/烟雾)，也不得画可见光束、光锥或光源。",
+`;
+    const fxNeg = fxo.id === 'none' ? '' : `
+    "无产生光效的道具本体(树叶/百叶窗/窗帘/水面/灯具/烟雾)，无可见光束/光锥",`;
+
+    const fxCheck = fxo.id === 'none' ? '' : `,
+    "4_光形检": "光的形状符合「${fxo.name}」吗？同时灯位、亮区方位、光色有没有被光效带偏？带偏=重做。"`;
     return `{
   "scene_type": "CGI Lighting-Only AOV Pass·中性灰底纯光照能量图层(无Albedo无物体信息·柔光叠加用)",
 
-  "system_role": "你是资深CGI灯光合成师，以多通道渲染思维工作：Beauty = Albedo × Lighting。下方给出一盏虚拟灯的精确空间参数，你据此只渲染【Lighting-Only光照AOV通道】，画在中性灰底上。这张图只含光照能量信息——哪里被照到、多亮、什么光色；不含任何物体表面颜色、纹理、细节、五官、发丝、服装图案、背景内容。用户将在PS以柔光模式叠回原图。",
+  "system_role": "你是资深CGI灯光合成师，以多通道渲染思维工作：Beauty = Albedo × Lighting。下方给出${one ? '一盏虚拟灯' : L.length + '盏同时照明的虚拟灯'}的精确空间参数，你据此只渲染【Lighting-Only光照AOV通道】，画在中性灰底上。这张图只含光照能量信息——哪里被照到、多亮、什么光色；不含任何物体表面颜色、纹理、细节、五官、发丝、服装图案、背景内容。用户将在PS以柔光模式叠回原图。",
 
-  "灯光参数": {
-    "空间位置": "${label}——方位角${azD}°(0°=主体正前方,±90°=正侧方,±180°=正后方,正值在右负值在左)，仰角${elD}°(正=高于主体俯照,负=低于主体仰照)，距离${dist.toFixed(2)}(${distT})",
-    "灯在主体${behind ? '后方(逆光位)' : '前方'}": "光从该位置射向主体",
-    "光色": "${aiHexColor()}(${aiColorName()})，照亮区饱和度25-50%不卡通染色",
-    "功率": "${powerT}(${p.intensity.toFixed(2)}/2)——功率同时决定峰值亮度与覆盖范围",
-    "覆盖": "${sizeT}，${shapeT}"
-  },
-
+  ${params},
+${fxBlock}${multiRule}
   "⚠️核心机制_纯光照剥离Albedo_SUPREME": "只输出光照能量数据：被光照到的表面按法线朝向与距离升出灰基线，未照到处=干净中性灰底。绝不包含物体固有色/皮肤色/发色/织物颜色/材质纹理/五官/妆容/背景内容/主体剪影。未照亮区若显出原图内容即为错误。心智模型：手电筒照向一块空的哑光灰幕，只记录光能量的亮度分布。",
 
   "⚠️绝对亮度下限_SUPREME": "中性灰打底，每个像素≥灰基线，任何情况无例外。彩色光只把对应通道升到基线之上，绝不把任何通道压到基线之下。禁止一切隐性压暗：Albedo渗漏/阴影渲染/遮蔽压暗。",
@@ -1069,10 +1850,10 @@
   "几何与材质": "用原图三维几何(法线/遮挡/深度)只决定'光照到哪个面、多亮'：朝灯的面受光，被遮挡的面保持灰基线。材质只调节加亮幅度绝不注入物体色：皮肤柔和SSS、金属锐利镜面、织物宽缓滚降、头发各向异性高光带。",
 
   "execution_order": [
-    "1.按灯光参数在三维空间中放置这盏灯",
+    "1.按灯光参数在三维空间中放置这${one ? '' : L.length}盏灯",
     "2.分析原图几何与材质(仅用于光照计算)",
     "3.画布初始化为均匀中性灰基线",
-    "4.计算这盏灯的直射+间接反弹能量，逐像素加到基线上",
+    "${one ? '4.计算这盏灯的直射+间接反弹能量，逐像素加到基线上' : '4.逐盏计算每盏灯的直射+间接反弹能量，全部逐像素累加到同一条基线上(重叠区加色混合)'}",
     "5.逐像素≥基线校验、照亮区与灰底间羽化过渡",
     "6.执行validation三检，全过才输出"
   ],
@@ -1080,10 +1861,10 @@
   "validation_protocol": {
     "1_物体信息检": "把输出当没见过原图来看：能认出主体长相/穿着/背景吗？能=混入Albedo，重做。",
     "2_基线检": "逐像素≥灰基线？有低于者重做。",
-    "3_灯位检": "亮区分布符合${label}的灯位吗？${behind ? '主体正面大部分应保持灰基线、轮廓边缘亮' : '朝灯面亮、背灯面保持基线'}？不符=重做。"
+    "3_灯位检": "${lampCheck}"${fxCheck}
   },
 
-  "negative_prompts": [
+  "negative_prompts": [${one ? '' : '\n    "不得把几盏灯合并成一盏、不得漏掉任何一盏",'}${fxNeg}
     "无任何物体颜色纹理信息、无主体剪影、无背景内容复制",
     "无低于灰基线的像素、无阴影生成、无压暗",
     "无可见光束/光锥/光斑/发光灯体",
@@ -1092,9 +1873,9 @@
   ]
 }`;
   }
-  // 生成设置全部跟随「生图模式」卡（0910用户裁定）：渠道/模型/张数/比例/分辨率一律读全局 config，本卡不再单独选
 
-  // 多张候选条：点缩略图切换当前灯光层
+
+
   function syncVars() {
     const box = $('aiVars');
     const alive = st.aiVars && st.aiVars.rev === st.rev && st.aiVars.list.length > 1;
@@ -1110,7 +1891,7 @@
       im.classList.toggle('on', st.aiLight && st.aiLight.dataUrl === v.dataUrl);
       im.title = '第' + (i + 1) + '张';
       im.addEventListener('click', () => {
-        st.aiLight = { dataUrl: v.dataUrl, D: v.D, rev: st.aiVars.rev };
+        st.aiLight = { dataUrl: v.dataUrl, file: v.file, D: v.D, rev: st.aiVars.rev };
         box.querySelectorAll('img').forEach((x) => x.classList.toggle('on', x === im));
         requestRender();
       });
@@ -1119,37 +1900,57 @@
     syncVars();
   }
 
+  let aiRequestSeq = 0;
   async function runAiLight() {
-    if ($('btnAi').disabled) return { ok: false, error: '正在生成中' };
-    if (!st.aiMode) { err('请先切到「AI打光」页'); return { ok: false, error: '不在AI打光页' }; }
-    busy($('btnAi'), true, '生成中…');
+    if ($('btnAi').disabled) return { ok: false, error: '正在读取选区，请稍后重试' };
+    if (!st.aiMode) { err('请先切到「生成式打光」页'); return { ok: false, error: '不在生成式打光页' }; }
+    const requestId = ++aiRequestSeq;
+    busy($('btnAi'), true, '读取选区…');
     try {
       if (!st.capB64) { if (!(await captureSel())) return { ok: false, error: '未识别到选区' }; }
-      const g = ((await window.orange.getConfig()) || {}).gen || {};
-      const n = Math.max(1, Math.min(4, Number(g.count) || 1));
-      msg('AI按当前灯位生成灯光层 ×' + n + '…（进度看生图日志卡）');
+      const { gen: g } = await window.getCardGenerationConfig();
+      const n = Math.max(1, Math.min(100, Math.round(Number(g.count) || 1)));
+      msg('AI按当前' + (st.aiLights.length > 1 ? st.aiLights.length + '盏灯' : '灯位') + '生成灯光层 ×' + n + '…（进度看生成进度卡）');
+
+      try { window.orange.showCard('progress'); } catch (e) {}
       const rev = st.rev;
-      const rr = await window.orange.relightAiGen({
+      const g0 = st.imgGen;
+
+      const aiGen = window.__relightAiGenStub || window.orange.relightAiGen;
+      const pending = aiGen({
         prompt: buildAiLightPrompt(), inputImage: st.capB64, inputMime: 'image/png',
         ratio: g.ratio || 'Auto',
         size: g.size || 'Auto',
+        provider: g.provider, model: g.model,
         count: n,
         pctx: st.pctx,
-        label: ($('gzread').textContent || '').split('方位')[0].trim(),
-        // 自动置入所需（跟随生图模式卡「自动回传」开关，由主进程裁决）
-        blend: 'softLight', opacity: st.p.opacity, maskMode: st.p.maskMode,
+        label: aiLabel(),
+
+        blend: 'softLight', opacity: st.p.opacity, maskMode: 'all',
       });
-      if (!rr.ok) { err('AI打光失败: ' + (rr.error || '')); return rr; }
+      busy($('btnAi'), false, '生成式打光');
+      const rr = await pending;
+      if (requestId !== aiRequestSeq) return rr.ok ? { ok: true } : rr;
+      if (!rr.ok) { err('生成式打光失败: ' + (rr.error || '')); return rr; }
+
+      if (st.imgGen !== g0) { msg('生成期间换了图片——本批作废' + (rr.placed ? '（已自动贴回到原来那张图）' : '') + '，可对新图重新生成'); return { ok: true }; }
       const list = [];
       for (const r2 of rr.results) {
         try {
-          const img = await loadImg(r2.dataUrl);
-          list.push({ dataUrl: r2.dataUrl, D: grabData(img, st.pw, st.ph) });
+
+
+
+
+          const src = r2.dataUrl || (r2.file ? await window.orange.readImageThumb(r2.file, 640) : null);
+          if (!src) continue;
+          const img = await loadImg(src);
+          list.push({ dataUrl: src, file: r2.file || null, D: grabData(img, st.pw, st.ph) });
         } catch {}
       }
       if (!list.length) { err('灯光层解码失败'); return { ok: false, error: '灯光层解码失败' }; }
+      if (requestId !== aiRequestSeq || st.imgGen !== g0 || st.rev !== rev) return { ok: true };
       st.aiVars = { list, rev };
-      st.aiLight = { dataUrl: list[0].dataUrl, D: list[0].D, rev };
+      st.aiLight = { dataUrl: list[0].dataUrl, file: list[0].file, D: list[0].D, rev };
       showVars();
       if (st.rev !== rev) { msg('生成期间灯参数改过——本批已按旧参数作废，可重新生成'); return { ok: true }; }
       render();
@@ -1159,38 +1960,47 @@
         ? '✓ AI灯光层已自动置入PS（柔光 ' + Math.round(st.p.opacity) + '%）——还想再叠一层就点置入'
         : 'AI灯光层就绪 ×' + list.length + (list.length > 1 ? '（点缩略图切换）' : '') + '——置入PS落地；改灯参数会作废');
       return { ok: true };
-    } catch (e) { err(e.message || String(e)); return { ok: false, error: e.message || String(e) }; }
-    finally { busy($('btnAi'), false, 'AI打光'); }
+    } catch (e) { if (requestId === aiRequestSeq) err(e.message || String(e)); return { ok: false, error: e.message || String(e) }; }
+    finally { if (requestId === aiRequestSeq) busy($('btnAi'), false, '生成式打光'); }
   }
   $('btnAi').addEventListener('click', () => { runAiLight(); });
-  // 总控「生成」键武装到打光卡时走这里（照 Forge 的 __fireForge 同一套）
+
   window.__fireRelight = () => runAiLight();
 
-  // 识别PS选区（AI打光会自动识别，这个按钮用于手动换选区）
+
   $('btnUpload').addEventListener('click', async () => {
     const ok = await captureSel();
-    if (ok) { renderGizmo(); msg('已识别选区 ' + st.origImg.naturalWidth + '×' + st.origImg.naturalHeight + '——摆好灯点「AI打光」'); }
+    if (ok) { renderGizmo(); msg('已识别选区 ' + st.origImg.naturalWidth + '×' + st.origImg.naturalHeight + '——摆好灯点「生成式打光」'); }
   });
 
   $('btnBake').addEventListener('click', async () => {
     const aiOk = st.aiMode && st.aiLight && st.aiLight.rev === st.rev;
     if (!st.origImg) return err('先抓选区或上传图');
-    if (st.aiMode && !aiOk) return err('先点「AI打光」生成灯光层');
-    if (!st.aiMode && !st.normImg) return err('先点「开始打光」');
+    if (st.aiMode && !aiOk) return err('先点「生成式打光」生成灯光层');
+    if (!st.aiMode && !st.normImg) return err('先点 ▶「开始跑图」');
     busy($('btnBake'), true, '置入中…');
     try {
-      // AI灯光层：直接用全分辨率原始生成图置入（placeBatch会拉伸对齐选区）
+
+
+
       if (aiOk) {
+        const files = ((st.aiVars && st.aiVars.rev === st.rev && st.aiVars.list) || []).map((v) => v.file).filter(Boolean);
+        if (files.length) {
+          const r = await window.orange.relightPlaceAll({ files, pctx: st.pctx, blend: 'softLight', opacity: st.p.opacity });
+          if (!r || !r.ok) return err((r && r.error) || '置入失败');
+          msg('✓ 已把这次的 ' + r.n + ' 张灯光层打组贴回 PS（柔光 ' + Math.round(st.p.opacity) + '%）——再点一次再贴一组');
+          return;
+        }
         const r = await window.orange.relightBake({
-          dataUrl: st.aiLight.dataUrl,
+          file: st.aiLight.file || null,
+          dataUrl: st.aiLight.file ? '' : st.aiLight.dataUrl,
           pctx: st.pctx,
-          blend: 'softLight',   // AI灯光层固定柔光
+          blend: 'softLight',
           opacity: st.p.opacity,
-          maskMode: st.p.maskMode,
+          maskMode: 'all',
         });
         if (!r.ok) return err(r.error || '置入失败');
-        const scopeTxt2 = st.p.maskMode === 'subject' ? '·只照人物' : '';
-        msg('✓ AI灯光层已置入（柔光 ' + Math.round(st.p.opacity) + '%' + scopeTxt2 + '）');
+        msg('✓ AI灯光层已置入（柔光 ' + Math.round(st.p.opacity) + '%）');
         return;
       }
       const W = st.origImg.naturalWidth, H = st.origImg.naturalHeight;
@@ -1207,33 +2017,92 @@
       const c = document.createElement('canvas');
       c.width = W; c.height = H;
       const g = c.getContext('2d', { willReadFrequently: true });
-      g.drawImage(st.normImg, 0, 0, W, H);
+      g.drawImage(normSrc(), 0, 0, W, H);
       const nd = g.getImageData(0, 0, W, H);
       const out = g.createImageData(W, H);
-      computeLight(nd.data, hpF, zF, out.data, W, H);
+      computeLight(nd.data, hpF, zF, out.data, W, H, { fast: false });
       g.putImageData(out, 0, 0);
       const r = await window.orange.relightBake({
         dataUrl: c.toDataURL('image/png'),
         pctx: st.pctx,
         blend: st.p.blend,
         opacity: st.p.opacity,
-        maskMode: st.p.maskMode,
+        maskMode: 'all',
       });
       if (!r.ok) return err(r.error || '置入失败');
-      const scopeTxt = st.p.maskMode === 'subject' ? '·只照人物' : st.p.maskMode === 'background' ? '·只照背景' : '';
-      msg('✓ 已置入（' + ({ softLight: '柔光', overlay: '叠加', linearLight: '线性光' }[st.p.blend] || st.p.blend) + ' ' + Math.round(st.p.opacity) + '%' + scopeTxt + '）——可继续调再置入一层');
+      msg('✓ 已置入（' + ({ softLight: '柔光', overlay: '叠加', linearLight: '线性光' }[st.p.blend] || st.p.blend) + ' ' + Math.round(st.p.opacity) + '%）——可继续调再置入一层');
     } catch (e) { err(e.message || String(e)); }
     finally { busy($('btnBake'), false, '置入PS'); }
   });
 
-  // ============================================================
-  // 初始化
-  // ============================================================
-  $('swCustom').value = '#ffd2a0';
+
+
+
   setPuck();
-  syncSubjectBtn();
+  renderChips();
+
+  window.__relightProbe = {
+    get: () => ({
+      px: st.p.px, py: st.p.py, size: st.p.size, color: st.p.color.slice(),
+      puckOut: puck.classList.contains('out'), puckL: parseFloat(puck.style.left) || 0, puckT: parseFloat(puck.style.top) || 0,
+      puckBg: puck.style.background, hsvOpen: !hsvPop.hidden, hsvIsAi: !!hsvOwner && hsvOwner !== st.p,
+      lights: st.aiLights.length, cur: st.aiCur, curColor: st.ai.color.slice(), hard: st.ai.hard, gzDist: gv.dist,
+      stageWH: [$('stage').offsetWidth, $('stage').offsetHeight], gizmoWH: [$('gizmo').offsetWidth, $('gizmo').offsetHeight],
+      hasImg: !!st.origImg,
+      lightPeak: (() => { if (!st.lightD) return null; const dd = st.lightD.data; let mx = 0; for (let k = 1; k < dd.length; k += 4) if (dd[k] > mx) mx = dd[k]; return mx; })(),
+    }),
+    set: (p) => { Object.assign(st.p, p); if (p.color) st.p.color = p.color.slice(); setPuck(); requestRender(); },
+    prompt: () => buildAiLightPrompt(),
+    label: () => aiLabel(),
+    front: (yaw) => { if (yaw != null) { gv.yaw = yaw; renderGizmo(); } return gzFront(); },
+    yaw: () => gv.yaw,
+    pitch: () => gv.pitch,
+    view: () => curView,
+    setView: (id) => { setView(id); return curView; },
+    dist: () => st.ai.dist,
+    light: () => ({ az: st.ai.az, el: st.ai.el, dist: st.ai.dist }),
+    distM: () => +DIST_M(st.ai.dist).toFixed(1),
+    setDist: (d) => { st.ai.dist = gclamp(Number(d), 0.25, 3); dirtyAi(); requestRender(); return st.ai.dist; },
+    fx: () => fxId,
+    setFx: (id) => { fxSel.value = id; fxSel.dispatchEvent(new Event('change')); return fxId; },
+    inView: () => { const c = $('gizmo'); return st.aiLights.every((lt) => lt._sp && lt._sp.x > 0 && lt._sp.x < c.width && lt._sp.y > 0 && lt._sp.y < c.height); },
+    lightPos: (i) => { const p = lightClientPos(st.aiLights[i] || st.ai); return [p.x, p.y]; },
+    resetLights: () => { st.aiLights = [newLight()]; st.aiCur = 0; dirtyAi(); renderChips(); requestRender(); return 1; },
+
+
+    loadTestFull: async (o, n, d, params) => {
+      st.origImg = await loadImg(o); st.normImg = n ? await loadImg(n) : null; st.depthImg = d ? await loadImg(d) : null;
+      st.capB64 = st.capB64 || 'smoke-test';
+      if (params) Object.assign(st.p, params);
+      const t0 = performance.now();
+      prep(); setDepthMode(!!st.depthImg);
+      const t1 = performance.now();
+      render();
+      const t2 = performance.now();
+      return { url: $('cv').toDataURL('image/png'), prepMs: Math.round(t1 - t0), renderMs: Math.round(t2 - t1) };
+    },
+
+    lightUrl: () => {
+      if (!st.lightD) return null;
+      const c = document.createElement('canvas'); c.width = st.pw; c.height = st.ph;
+      c.getContext('2d').putImageData(st.lightD, 0, 0);
+      return c.toDataURL('image/png');
+    },
+    loadTest: async (url, clear) => {
+      if (clear) {
+        st.origImg = null; st.origD = null; st.pw = 0; st.ph = 0; st.capB64 = null; st.aiLight = null; st.aiVars = null;
+        const cv = $('cv'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+        const hint = $('stageHint'); if (hint) hint.style.display = '';
+        fitSquares(); renderGizmo(); return [0, 0];
+      }
+      st.origImg = await loadImg(url); st.capB64 = st.capB64 || 'smoke-test'; prep(); render(); if (st.aiMode) renderGizmo();
+      return [st.pw, st.ph];
+    },
+    ai: () => ({ file: st.aiLight ? st.aiLight.file : null, hasD: !!(st.aiLight && st.aiLight.D), aiBusy: $('btnAi').disabled, bakeOn: !$('btnBake').disabled, msg: $('msg').textContent, msgErr: $('msg').classList.contains('err') }),
+  };
 })();
 </script>
+<script src="card-generate.js"></script>
 <script src="glass.js"></script>
 </body>
 </html>

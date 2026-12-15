@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<style>
+
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  #box { position: absolute; inset: 12px; border-radius: 12px; overflow: hidden; background: rgba(12,13,16,.92);
+    box-shadow: 0 2px 7px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.14); opacity: 0; }
+  #box.on { opacity: 1; transition: opacity .045s; }
+  img { width: 100%; height: 100%; object-fit: contain; display: block; }
+</style>
+</head>
+<body>
+<div id="box"><img id="img" /></div>
+<script>
+  const box = document.getElementById('box');
+  let img = document.getElementById('img'), hint = null, requested = '';
+  window.orange.onRefPeek(d => {
+    if (d?.hint) {
+      if (hint?.src === d.hint || img.src === d.hint) return;
+      if (hint) hint.removeAttribute('src');
+      hint = new Image();
+      hint.src = d.hint;
+      hint.decode().catch(() => {});
+      return;
+    }
+    if (!d?.url) return;
+    requested = d.url;
+    if (img.src === requested && img.naturalWidth) { box.classList.add('on'); return; }
+    const next = hint?.src === requested ? hint : new Image();
+    if (next === hint) hint = null;
+    const swap = () => {
+      if (d.url !== requested) return;
+      next.id = 'img';
+      img.replaceWith(next);
+      img = next;
+      box.classList.add('on');
+    };
+    if (next.complete && next.naturalWidth) swap();
+    else {
+      box.classList.remove('on');
+      next.onload = swap;
+      if (next.src !== requested) next.src = requested;
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<style>
+
+
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  :root { --pp-accent: #ff9f0a; }
+  #panel {
+    position: absolute; inset: 12px;
+    border-radius: 13px; background: #1e1f23;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  #hd { flex: none; height: 32px; display: flex; align-items: center; padding: 0 12px; font-size: 12px; font-weight: 600; color: #fff; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+  #hd .sub { font-weight: 400; font-size: 10px; color: rgba(255, 255, 255, 0.38); margin-left: 6px; }
+  #list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px; }
+  #list::-webkit-scrollbar { width: 4px; }
+  #list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 2px; }
+  .pi { display: flex; flex-direction: row; align-items: center; gap: 8px; height: 32px; padding: 0 9px; border-radius: 8px; font-size: 12.5px; color: rgba(255, 255, 255, 0.9); cursor: pointer; }
+  .pi:hover { background: rgba(255, 255, 255, 0.09); }
+  .pi .st { width: 8px; height: 8px; border-radius: 3px; flex: none; background: rgba(255, 255, 255, 0.16); }
+  .pi .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pi.busy { pointer-events: none; opacity: 0.6; }
+  .pi.run .st { background: var(--pp-accent); animation: ppblink 0.9s ease-in-out infinite; }
+  @keyframes ppblink { 50% { opacity: 0.25; } }
+  #ft { flex: none; height: 24px; display: flex; align-items: center; padding: 0 12px; font-size: 10px; color: rgba(255, 255, 255, 0.34); }
+  .empty { padding: 14px 10px; font-size: 12px; line-height: 1.6; color: rgba(255, 255, 255, 0.45); text-align: center; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <div id="hd">快速预设<span class="sub">贴到 PS 当前这一层</span></div>
+  <div id="list"></div>
+  <div id="ft">点一套 = 直接修好贴回 · 点外面取消</div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let busy = false;
+  window.orange.onPresetPopData((d) => {
+    const list = (d && d.presets) || [];
+    $('list').innerHTML = list.length
+      ? list.map((x) => '<div class="pi" data-id="' + esc(x.id) + '" title="' + esc(x.name) + '"><span class="st"></span><span class="nm">' + esc(x.name) + '</span></div>').join('')
+      : '<div class="empty">还没有预设<br>展开人像精修，调好参数后在「预设」里存一套</div>';
+  });
+  $('list').addEventListener('click', (e) => {
+    const it = e.target.closest('.pi[data-id]');
+    if (!it || busy) return;
+    busy = true;
+    it.classList.add('run');
+    for (const x of $('list').children) x.classList.add('busy');
+    window.orange.presetPopPick(it.dataset.id);
+  });
+</script>
+</body>
+</html>

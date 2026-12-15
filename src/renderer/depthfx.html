@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<style>
+
+
+
+
+
+
+
+
+
+
+
+
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; cursor: default; }
+  :root { --fx-accent: #ff9f0a; --fx-accent-dim: color-mix(in srgb, var(--fx-accent) 45%, transparent); }
+  body.blindmode [data-note] { display: none !important; }
+  #panel { position: absolute; inset: 12px; border-radius: 14px; overflow: hidden; background: rgba(16, 16, 18, 0.96); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4); }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  body.busy #cv, body.prep #cv { cursor: progress; }
+  #frame { position: absolute; pointer-events: none; border-radius: 14px; }
+  #frame.waiting { animation: fxWait 900ms ease-in-out infinite; }
+  @keyframes fxWait {
+    0%, 100% { box-shadow: inset 0 0 0 2px var(--fx-accent-dim); }
+    50% { box-shadow: inset 0 0 0 3px var(--fx-accent), inset 0 0 24px 4px var(--fx-accent-dim); }
+  }
+  .chip { position: absolute; padding: 3px 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.55); color: rgba(255,255,255,.92); font-size: 11px; pointer-events: none; white-space: nowrap; transition: opacity 200ms; }
+  #state { top: 42px; left: 10px; }
+  #state.err { color: #ff8a80; }
+  #state.hide { opacity: 0; }
+  #hint { top: 42px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 200px); overflow: hidden; text-overflow: ellipsis; opacity: .85; }
+  #tip { top: 68px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 80px); overflow: hidden; text-overflow: ellipsis; opacity: 0; }
+  #tip.show { opacity: 1; }
+  #tip.err { color: #ff8a80; }
+
+  #qual { position: absolute; top: 10px; left: 10px; display: flex; gap: 3px; padding: 2px; border-radius: 9px; background: rgba(0, 0, 0, 0.5); }
+  #qual .q { padding: 2px 9px; border-radius: 7px; font-size: 11px; color: rgba(255,255,255,.75); cursor: pointer; }
+  #qual .q:hover { color: #fff; }
+  #qual .q.on { color: var(--fx-accent); background: rgba(0,0,0,.55); box-shadow: inset 0 0 0 1px var(--fx-accent-dim); }
+  body.prep #qual, body.busy #qual { opacity: .45; pointer-events: none; }
+  #x { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.5); color: rgba(255,255,255,.88); font-size: 11px; cursor: pointer; opacity: 0; transition: opacity 150ms; }
+  #panel:hover #x { opacity: 1; }
+  #x:hover { background: rgba(0, 0, 0, 0.8); color: #fff; }
+
+  #sw { position: absolute; top: 9px; right: 38px; width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(255,255,255,.85), 0 1px 4px rgba(0,0,0,.5); cursor: pointer; display: none; }
+  #sw:hover { box-shadow: 0 0 0 2px var(--fx-accent), 0 1px 4px rgba(0,0,0,.5); }
+  body.haze #sw { display: block; }
+  body.prep #sw { pointer-events: none; opacity: .6; }
+  #pal { position: absolute; top: 36px; right: 10px; width: 214px; padding: 8px 10px 6px; border-radius: 12px; background: rgba(0, 0, 0, 0.78); box-shadow: 0 4px 12px rgba(0,0,0,.45); display: none; }
+  #pal.on { display: block; }
+  body.palon #hint { display: none; }
+  #pal .dots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; margin-bottom: 6px; }
+  #pal .dot { width: 18px; height: 18px; border-radius: 50%; cursor: pointer; box-shadow: 0 0 0 1px rgba(255,255,255,.35); }
+  #pal .dot:hover { box-shadow: 0 0 0 2px var(--fx-accent); }
+  #pal .prow { height: 22px; display: flex; align-items: center; gap: 8px; }
+  #pal .plab { font-size: 11px; color: rgba(255,255,255,.88); min-width: 2.2em; }
+  #pal .ptrack { position: relative; flex: 1; height: 10px; border-radius: 5px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
+  #pal .knob { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.5), 0 1px 3px rgba(0,0,0,.5); pointer-events: none; }
+  #hueT { background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+
+  #focus { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; pointer-events: none; display: none; box-shadow: 0 0 0 1.5px var(--fx-accent), 0 0 0 3px rgba(0,0,0,.35); }
+  #focus::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: var(--fx-accent); }
+
+  #scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 140px; pointer-events: none; background: linear-gradient(to top, rgba(0,0,0,.5), rgba(0,0,0,0)); }
+  #ctl { position: absolute; left: 12px; right: 10px; bottom: 8px; display: flex; flex-direction: row; align-items: center; gap: 10px; pointer-events: none; }
+  #rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0; }
+  .row { height: 24px; display: flex; flex-direction: row; align-items: center; gap: 8px; }
+  .lab, .pct { color: rgba(255,255,255,.92); text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  .lab { font-size: 11px; opacity: .85; min-width: 2.2em; }
+  .pct { min-width: 38px; text-align: right; font-family: "Bahnschrift Condensed", "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif; font-size: 16px; font-weight: 600; line-height: 1; letter-spacing: 0.2px; transform: scaleY(1.15); transform-origin: right center; font-variant-numeric: tabular-nums; }
+  .hit { position: relative; flex: 1; height: 20px; display: flex; align-items: center; cursor: pointer; pointer-events: auto; }
+  .track { position: relative; width: 100%; height: 5px; border-radius: 3px; background: rgba(0,0,0,.32); box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); transition: height 120ms, border-radius 120ms; }
+  .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--fx-accent) 65%, #fff), var(--fx-accent)); }
+
+  .bi .track::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: rgba(255,255,255,.55); }
+  .hit:hover .track, .hit.dragging .track { height: 8px; border-radius: 4px; }
+  body.dragging, body.dragging * { cursor: grabbing !important; }
+
+  #ok { width: 40px; height: 40px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.62); color: var(--fx-accent); cursor: pointer; pointer-events: auto; box-shadow: 0 0 0 1px var(--fx-accent-dim); transition: background 150ms, opacity 150ms; }
+  #ok svg { width: 20px; height: 20px; }
+  #ok:hover { background: rgba(0, 0, 0, 0.85); }
+  body.prep #ctl, body.busy #ok { opacity: .45; pointer-events: none; }
+  body.prep #ctl * { pointer-events: none; }
+
+  .row.focusrow .track { background: linear-gradient(90deg, rgba(255,170,90,.75), rgba(200,200,200,.35), rgba(110,160,255,.75)); }
+  .row.focusrow .fill { display: none; }
+  .fknob { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px var(--fx-accent), 0 1px 3px rgba(0,0,0,.5); pointer-events: none; }
+  .ftick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: rgba(255,255,255,.85); pointer-events: none; }
+  body.haze .row.focusrow { display: none; }
+
+  #tools { position: absolute; top: 40px; left: 10px; display: flex; gap: 3px; padding: 2px; border-radius: 9px; background: rgba(0, 0, 0, 0.5); }
+  #tools .t { width: 26px; height: 22px; border-radius: 7px; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.78); cursor: pointer; }
+  #tools .t:hover { color: #fff; }
+  #tools .t.on { color: var(--fx-accent); background: rgba(0,0,0,.55); box-shadow: inset 0 0 0 1px var(--fx-accent-dim); }
+  #tools .t.off { opacity: .35; pointer-events: none; }
+  #tools svg { width: 15px; height: 15px; }
+  body.prep #tools, body.busy #tools { opacity: .45; pointer-events: none; }
+  body.tool #cv { cursor: none; }
+  #ring { position: absolute; border-radius: 50%; pointer-events: none; display: none; box-shadow: 0 0 0 1px rgba(255,255,255,.9), 0 0 0 2px rgba(0,0,0,.5); }
+  #ring.erase { box-shadow: 0 0 0 1px rgba(255,140,120,.95), 0 0 0 2px rgba(0,0,0,.5); }
+  #state { top: 72px; }
+</style>
+</head>
+<body class="prep">
+<div id="panel">
+  <canvas id="cv"></canvas>
+  <div id="frame"></div>
+  <div id="focus"></div>
+  <div id="scrim"></div>
+  <div id="ctl">
+    <div id="rows">
+      <div class="row" data-k="1"><span class="lab" id="l1">强度</span><div class="hit" id="hit1"><div class="track"><div class="fill" id="fill1"></div></div></div><span class="pct" id="pct1"></span></div>
+      <div class="row focusrow" data-k="5"><span class="lab" id="l5">对焦</span><div class="hit" id="hit5"><div class="track"><div class="fill" id="fill5"></div><div class="ftick" id="ftick"></div><div class="fknob" id="fknob"></div></div></div><span class="pct" id="pct5"></span></div>
+      <div class="row" data-k="2"><span class="lab" id="l2">景深</span><div class="hit" id="hit2"><div class="track"><div class="fill" id="fill2"></div></div></div><span class="pct" id="pct2"></span></div>
+      <div class="row" data-k="3"><span class="lab" id="l3">羽化</span><div class="hit" id="hit3"><div class="track"><div class="fill" id="fill3"></div></div></div><span class="pct" id="pct3"></span></div>
+      <div class="row bi" data-k="4"><span class="lab" id="l4">边缘</span><div class="hit" id="hit4"><div class="track"><div class="fill" id="fill4"></div></div></div><span class="pct" id="pct4"></span></div>
+    </div>
+    <div id="ok"></div>
+  </div>
+  <div class="chip" id="state">准备中…</div>
+  <div class="chip" id="hint" data-note></div>
+  <div class="chip" id="tip"></div>
+  <div id="qual"><div class="q" data-q="fast">快</div><div class="q" data-q="std">标准</div><div class="q" data-q="fine">精细</div></div>
+  <div id="tools"><div class="t" id="tAdd" data-tool="add"></div><div class="t" id="tErase" data-tool="erase"></div><div class="t off" id="tUndo"></div></div>
+  <div id="ring"></div>
+  <div id="sw"></div>
+  <div id="pal">
+    <div class="dots" id="dots"></div>
+    <div class="prow"><span class="plab">色相</span><div class="ptrack" id="hueT"><div class="knob" id="hueK"></div></div></div>
+    <div class="prow"><span class="plab">浓淡</span><div class="ptrack" id="satT"><div class="knob" id="satK"></div></div></div>
+  </div>
+  <div id="x">✕</div>
+</div>
+<script src="icons.js"></script>
+<script src="popup-resz.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  const MODK = /Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl';
+  const cv = $('cv'), g = cv.getContext('2d');
+  const log = (m) => { try { window.orange.glassLog('[depthfx] ' + m); } catch (e) {} };
+  $('ok').innerHTML = window.ORANGE_ICONS['qp-check'];
+
+  const v = [0, 40, 20, 0, 50, 50];
+  let mode = 'blur', blind = false, ready = false, busy = false, drawRect = null, tipTimer = null, workLong = 2048;
+  let quality = 'std';
+  let hazeRGB = null, colorPicked = false;
+
+  let tool = null, strokes = [], curStroke = null, brushR = 0.025;
+  let base = null;
+  let D = null;
+  const NAME = { blur: '虚化', haze: '空气透视' };
+
+  const bandOf = (range) => 0.01 + Math.pow(Math.max(0, Math.min(100, range)) / 100, 1.5) * 0.4;
+  const edgePxOf = (val, long) => ((val - 50) / 50) * long * 0.006;
+  const featherPxOf = (val, long) => (val / 100) * long * 0.008;
+  const hazeRamp = (ref, dmin, st) => { const T = Math.max(0.01, ref - dmin), d0 = ref - st * 0.85 * T; return { d0, span: Math.max(0.01, d0 - dmin, 0.35 * T) }; };
+  const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+
+  function hazeEdge(mm, k, H, I0, I1, I2, b0, b1, b2) {
+    if (mm <= 0 || k <= 0.02 || k >= 0.98) return mm;
+    const xr = H[0] - I0, xg = H[1] - I1, xb = H[2] - I2, d2 = xr * xr + xg * xg + xb * xb;
+    if (d2 <= 25) return mm;
+    const pr = ((H[0] - b0) * xr + (H[1] - b1) * xg + (H[2] - b2) * xb) / d2;
+    return Math.max(mm, Math.min(1, mm * pr));
+  }
+
+  function morph(src, w, h, r, isMax) {
+    r = Math.round(r);
+    if (r < 1) return src;
+    const tmp = new Float32Array(src.length), dst = new Float32Array(src.length), q = new Int32Array(Math.max(w, h) + 2 * r + 2);
+    const better = isMax ? (a, b) => a >= b : (a, b) => a <= b;
+    const run = (inp, out, len, count, get, set) => {
+      for (let c = 0; c < count; c++) {
+        let head = 0, tail = 0;
+        for (let i = 0; i < len + r; i++) {
+          if (i < len) { const val = get(inp, c, i); while (tail > head && better(val, get(inp, c, q[tail - 1]))) tail--; q[tail++] = i; }
+          const o = i - r;
+          if (o >= 0) { while (q[head] < o - r) head++; set(out, c, o, get(inp, c, q[head])); }
+        }
+      }
+    };
+    run(src, tmp, w, h, (a, y, x) => a[y * w + x], (a, y, x, val) => { a[y * w + x] = val; });
+    run(tmp, dst, h, w, (a, x, y) => a[y * w + x], (a, x, y, val) => { a[y * w + x] = val; });
+    return dst;
+  }
+
+
+  function paintStroke(K, w, h, s, from) {
+    const long = Math.max(w, h), rp = Math.max(0.75, s.r * long), P = s.pts.map((p) => [p[0] * w, p[1] * h]);
+    const i0 = Math.max(0, (from || 0) - 1), segs = P.length === 1 ? [[P[0], P[0]]] : [];
+    for (let i = i0; i + 1 < P.length; i++) segs.push([P[i], P[i + 1]]);
+    for (const [a, b] of segs) {
+      const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) - rp)), x1 = Math.min(w - 1, Math.ceil(Math.max(a[0], b[0]) + rp));
+      const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1]) - rp)), y1 = Math.min(h - 1, Math.ceil(Math.max(a[1], b[1]) + rp));
+      const vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const cx = x + 0.5, cy = y + 0.5;
+        let t = L2 ? ((cx - a[0]) * vx + (cy - a[1]) * vy) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const d = Math.hypot(cx - a[0] - vx * t, cy - a[1] - vy * t);
+        if (d >= rp) continue;
+        const c = 1 - smooth(0.5, 1, d / rp), i = y * w + x;
+        K[i] = s.add ? Math.max(K[i], c) : Math.min(K[i], 1 - c);
+      }
+    }
+  }
+
+  const focusOfT = (t) => D.dNear - (t / 100) * (D.dNear - D.dFar);
+  const tOfFocus = (d) => Math.max(0, Math.min(100, Math.round((D.dNear - d) / ((D.dNear - D.dFar) || 1) * 100)));
+
+  function setTitles() {
+    const t = (el, s) => { if (blind) el.removeAttribute('title'); else el.title = s; };
+    t(cv, mode === 'blur' ? '点一下=对焦在那里 · Shift 点物件=保持清晰 · ' + MODK + ' 点物件=让它也虚 · 右键关闭' : '点一下=取那里的颜色当雾色 · 右键关闭');
+    t($('hit1'), mode === 'blur' ? '虚化强度' : '雾的浓度');
+    t($('hit2'), mode === 'blur' ? '景深范围：越往右，清楚的那段前后越厚' : '起雾远近：越往右，雾从越远的地方才开始');
+    t($('hit3'), '羽化：主体边缘的过渡，越往右越柔');
+    t($('hit4'), '边缘：中间=不动，往左收缩、往右扩大主体的清晰范围');
+    t($('hit5'), '对焦：往左对焦到近处、往右对焦到远处（白色小刻度=人物）；点图也能对焦');
+    t($('tAdd'), mode === 'blur' ? '画笔：涂到哪里哪里保持清晰（再点一次收起）' : '画笔：涂到哪里哪里不起雾（再点一次收起）');
+    t($('tErase'), mode === 'blur' ? '橡皮：涂到哪里哪里跟着虚（再点一次收起）' : '橡皮：涂到哪里哪里照样起雾（再点一次收起）');
+    t($('tUndo'), '撤销上一笔');
+    t($('ok'), '贴进 PS（原图层上方新建一层）');
+    t($('x'), '关闭');
+    t($('sw'), '雾色：点开选颜色（也可以直接点图取色）');
+    document.querySelectorAll('#dots .dot').forEach((d) => t(d, PRESETS[Number(d.dataset.i)][0]));
+    setQualTitles();
+  }
+
+
+  let stText = '', stErr = false, pct = null, pctTimer = 0;
+  function showState() {
+    const s = $('state');
+    let txt = stText;
+    if (txt && !stErr && pct) { const t = Math.max(0, Date.now() - pct.t0), e = pct.est; txt += ' ' + Math.floor(t < e ? 90 * t / e : 99 - 9 * Math.exp(-(t - e) / e)) + '%'; }
+    s.textContent = txt; s.classList.toggle('err', stErr); s.classList.toggle('hide', !stText);
+  }
+  function setState(text, err) { stText = text; stErr = !!err; showState(); }
+  function pctBegin(p) {
+    if (!p || !(Number(p.est) > 0)) return;
+    pct = { est: Number(p.est), t0: Number(p.t0) || Date.now() };
+    clearInterval(pctTimer); pctTimer = setInterval(showState, 100);
+    showState();
+  }
+  function pctEnd() { clearInterval(pctTimer); pctTimer = 0; pct = null; showState(); }
+  function tip(text, kind, ms) { const t = $('tip'); clearTimeout(tipTimer); t.textContent = text; t.className = 'chip show' + (kind ? ' ' + kind : ''); if (ms) tipTimer = setTimeout(() => { t.className = 'chip'; }, ms); }
+  const loadImg = (url) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
+  function pixelsOf(im, w, h) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.drawImage(im, 0, 0, w, h);
+    return x.getImageData(0, 0, w, h).data;
+  }
+
+  function boxBlur(src, w, h, r) {
+    if (r <= 0) return Float32Array.from(src);
+    const tmp = new Float32Array(w * h), dst = new Float32Array(w * h), n = 2 * r + 1;
+    for (let y = 0; y < h; y++) {
+      const o = y * w; let s = 0;
+      for (let k = -r; k <= r; k++) s += src[o + Math.min(w - 1, Math.max(0, k))];
+      for (let x = 0; x < w; x++) { tmp[o + x] = s / n; s += src[o + Math.min(w - 1, x + r + 1)] - src[o + Math.max(0, x - r)]; }
+    }
+    for (let x = 0; x < w; x++) {
+      let s = 0;
+      for (let k = -r; k <= r; k++) s += tmp[Math.min(h - 1, Math.max(0, k)) * w + x];
+      for (let y = 0; y < h; y++) { dst[y * w + x] = s / n; s += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x]; }
+    }
+    return dst;
+  }
+
+  function rebuildK() {
+    if (!D) return;
+    const long = Math.max(D.w, D.h), e = edgePxOf(v[4], long), f = featherPxOf(v[3], long);
+    let m = D.kBase;
+    if (Math.abs(e) >= 0.5) m = morph(m, D.w, D.h, Math.abs(e), e > 0);
+    if (f >= 0.5) { const r = Math.max(1, Math.round(f * 0.9)); m = boxBlur(boxBlur(boxBlur(m, D.w, D.h, r), D.w, D.h, r), D.w, D.h, r); }
+    D.kAdj = m;
+    applyStrokes();
+  }
+
+
+  function applyStrokes() {
+    const k = Float32Array.from(D.kAdj), E = new Float32Array(D.w * D.h);
+    for (const s of strokes) { paintStroke(k, D.w, D.h, s); if (!s.add) paintStroke(E, D.w, D.h, { add: true, r: s.r, pts: s.pts }); }
+    D.kFin = k; D.erased = E;
+  }
+
+
+  let lvTimer = null;
+  function rebuildLevelsSoon() { if (mode !== 'blur' || !D) return; clearTimeout(lvTimer); lvTimer = setTimeout(rebuildLevels, 30); }
+  function rebuildLevels() {
+    if (!D || mode !== 'blur') return;
+    const { w, h, px } = D, n = w * h, wgt = new Float32Array(n), ch = new Float32Array(n);
+    for (let i = 0; i < n; i++) wgt[i] = 1 - D.kFin[i];
+    const gauss = (src, sigma) => { const r = Math.max(1, Math.round(sigma * 0.9)); return boxBlur(boxBlur(boxBlur(src, w, h, r), w, h, r), w, h, r); };
+    D.levels = [px].concat(D.R.slice(1).map((r) => {
+      const sw = gauss(wgt, r), out = new Uint8ClampedArray(n * 4);
+      for (let c = 0; c < 3; c++) {
+        for (let i = 0; i < n; i++) ch[i] = px[i * 4 + c] * wgt[i];
+        const b = gauss(ch, r);
+        for (let i = 0; i < n; i++) out[i * 4 + c] = sw[i] > 1e-3 ? b[i] / sw[i] : px[i * 4 + c];
+      }
+      for (let i = 0; i < n; i++) out[i * 4 + 3] = 255;
+      return out;
+    }));
+    redraw(false);
+  }
+
+
+  function rebuildMap() {
+    if (!D) return;
+    const n = D.w * D.h, map = D.map, E = D.erased, bm = D.bgMed;
+    const dz = (i) => (E && E[i] > 0 ? D.dzb[i] + (bm - D.dzb[i]) * E[i] : D.dzb[i]);
+    if (mode === 'blur') {
+      const band = bandOf(v[2]);
+      let dzMax = 0;
+      for (let i = 0; i < n; i++) { const d = Math.abs(dz(i) - D.focus); if (d > dzMax) dzMax = d; }
+      const span = Math.max(0.01, dzMax - band);
+      for (let i = 0; i < n; i++) map[i] = Math.max(0, Math.abs(dz(i) - D.focus) - band) / span;
+    } else {
+      const { d0, span } = hazeRamp(D.ref, D.dmin, v[2] / 100);
+      for (let i = 0; i < n; i++) map[i] = Math.pow(Math.max(0, Math.min(1, (d0 - dz(i)) / span)), D.gamma);
+    }
+  }
+
+
+
+  function composite() {
+    if (!D) return;
+    const { px, out, map, bh } = D, n = D.w * D.h, s = v[1] / 100, k = D.kFin;
+    if (mode === 'blur') {
+      const R = D.R, L = D.levels, maxR = s * D.maxR, K = R.length - 1, toFull = workLong / Math.max(D.w, D.h);
+      for (let i = 0; i < n; i++) {
+        const r = maxR * map[i], p = i * 4;
+        let c0, c1, c2;
+        let j = 0;
+        while (j < K && R[j + 1] < r) j++;
+        if (j >= K) { c0 = L[K][p]; c1 = L[K][p + 1]; c2 = L[K][p + 2]; }
+        else { const t = (r - R[j]) / ((R[j + 1] - R[j]) || 1), A = L[j], B = L[j + 1]; c0 = A[p] + (B[p] - A[p]) * t; c1 = A[p + 1] + (B[p + 1] - A[p + 1]) * t; c2 = A[p + 2] + (B[p + 2] - A[p + 2]) * t; }
+        const kk = k[i], wE = smooth(0, 0.3, kk), a = (1 - kk) * Math.min(1, r * toFull / 1.5);
+        c0 += wE * (px[p] - bh[p]); c1 += wE * (px[p + 1] - bh[p + 1]); c2 += wE * (px[p + 2] - bh[p + 2]);
+        out[p] = px[p] + (c0 - px[p]) * a; out[p + 1] = px[p + 1] + (c1 - px[p + 1]) * a; out[p + 2] = px[p + 2] + (c2 - px[p + 2]) * a;
+      }
+    } else {
+      const H = hazeRGB;
+      for (let i = 0; i < n; i++) {
+        const p = i * 4, a = s * hazeEdge(map[i] * (1 - k[i]), k[i], H, px[p], px[p + 1], px[p + 2], bh[p], bh[p + 1], bh[p + 2]);
+        out[p] = px[p] + (H[0] - px[p]) * a; out[p + 1] = px[p + 1] + (H[1] - px[p + 1]) * a; out[p + 2] = px[p + 2] + (H[2] - px[p + 2]) * a;
+      }
+    }
+    D.ctx.putImageData(D.idata, 0, 0);
+  }
+  let rafOn = false, needMap = false, needK = false;
+  function redraw(map, k) { if (map) needMap = true; if (k) needK = true; if (rafOn) return; rafOn = true; requestAnimationFrame(() => { rafOn = false; if (needK) { needK = false; rebuildK(); needMap = true; } if (needMap) { needMap = false; rebuildMap(); } composite(); draw(); }); }
+  function draw() {
+    const src = D ? D.can : base;
+    if (!src) return;
+    const r = $('panel').getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const iw = src.width || src.naturalWidth, ih = src.height || src.naturalHeight;
+    const k = Math.min(W / iw, H / ih), w = iw * k, h = ih * k, x = (W - w) / 2, y = (H - h) / 2;
+    g.clearRect(0, 0, W, H);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(src, x, y, w, h);
+    drawRect = { x: x / dpr, y: y / dpr, w: w / dpr, h: h / dpr };
+    const f = $('frame');
+    f.style.left = drawRect.x + 'px'; f.style.top = drawRect.y + 'px'; f.style.width = drawRect.w + 'px'; f.style.height = drawRect.h + 'px';
+    placeFocus();
+  }
+  function placeFocus() {
+    const fe = $('focus');
+    if (!D || mode !== 'blur' || !D.fpt || !drawRect) { fe.style.display = 'none'; return; }
+    fe.style.left = (drawRect.x + D.fpt[0] * drawRect.w) + 'px'; fe.style.top = (drawRect.y + D.fpt[1] * drawRect.h) + 'px'; fe.style.display = 'block';
+  }
+  function showVals() {
+    for (const k of [1, 2, 3]) { $('pct' + k).textContent = v[k] + '%'; $('fill' + k).style.left = '0'; $('fill' + k).style.width = v[k] + '%'; }
+
+    const px = Math.round(edgePxOf(v[4], workLong));
+    $('pct4').textContent = (px > 0 ? '+' : px < 0 ? '−' : '') + Math.abs(px);
+    $('fill4').style.left = Math.min(50, v[4]) + '%'; $('fill4').style.width = Math.abs(v[4] - 50) + '%';
+
+    $('pct5').textContent = v[5] <= 33 ? '近' : v[5] >= 67 ? '远' : '中';
+    $('fknob').style.left = v[5] + '%';
+    if (D && D.dNear > D.dFar) { $('ftick').style.display = 'block'; $('ftick').style.left = tOfFocus(D.ref) + '%'; } else $('ftick').style.display = 'none';
+  }
+  function setV(k, val) {
+    val = Math.max(0, Math.min(100, Math.round(val)));
+    if (val === v[k]) return;
+    v[k] = val; showVals();
+    if (k === 5) { if (D) { D.focus = focusOfT(val); D.fpt = null; placeFocus(); } redraw(true); return; }
+    redraw(k === 2, k >= 3);
+  }
+
+
+  const NOTCH = 100, WHEEL_STEP = 10;
+  let acc = 0;
+  document.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (busy || !ready) return;
+    if (e.target && e.target.closest && e.target.closest('#pal, #qual, #tools')) return;
+    acc += e.deltaY;
+    let n = Math.trunc(acc / NOTCH);
+    if (!n && Math.abs(e.deltaY) >= 40) n = Math.sign(acc) || Math.sign(e.deltaY);
+    if (!n) return;
+    acc = Math.sign(acc - n * NOTCH) === Math.sign(n) ? acc - n * NOTCH : 0;
+    const row = e.target && e.target.closest && e.target.closest('.row');
+    if (!row && tool) { brushR = Math.max(0.004, Math.min(0.15, brushR * Math.pow(1.18, -n))); placeRing(e.clientX, e.clientY); tip('笔大小 ' + Math.round(brushR * workLong) + ' 像素', '', 900); return; }
+    const k = row ? Number(row.dataset.k) : 1;
+    setV(k, v[k] - n * WHEEL_STEP);
+  }, { passive: false });
+  let drag = 0;
+  const pctAt = (k, clientX) => { const r = $('hit' + k).querySelector('.track').getBoundingClientRect(); return Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * 100; };
+  const endDrag = () => { if (!drag) return; $('hit' + drag).classList.remove('dragging'); drag = 0; document.body.classList.remove('dragging'); };
+  [1, 2, 3, 4, 5].forEach((k) => $('hit' + k).addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || busy || !ready) return;
+    e.preventDefault(); e.stopPropagation(); drag = k; $('hit' + k).classList.add('dragging'); document.body.classList.add('dragging'); setV(k, pctAt(k, e.clientX));
+  }));
+
+  window.addEventListener('pointermove', (e) => { if (!drag) return; if (!(e.buttons & 1)) { endDrag(); return; } setV(drag, pctAt(drag, e.clientX)); });
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+
+
+  document.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.orange.depthfxClose(); });
+  $('x').addEventListener('click', () => window.orange.depthfxClose());
+
+
+
+  const SVG = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+  $('tAdd').innerHTML = (window.ORANGE_ICONS && window.ORANGE_ICONS['qp-brush']) || SVG('<path d="M18 2l4 4-12 12H6v-4z"/>');
+  $('tErase').innerHTML = SVG('<path d="M20 20H9L3.5 14.5a2 2 0 0 1 0-2.8l8.7-8.7a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L13 17.8"/><path d="M8 9l7 7"/>');
+  $('tUndo').innerHTML = SVG('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>');
+  function setTool(t) {
+    tool = (t && t !== tool) ? t : null;
+    $('tAdd').classList.toggle('on', tool === 'add'); $('tErase').classList.toggle('on', tool === 'erase');
+    document.body.classList.toggle('tool', !!tool);
+    $('ring').classList.toggle('erase', tool === 'erase');
+    if (!tool) $('ring').style.display = 'none';
+    else tip(tool === 'add' ? '涂抹=保持清晰 · 滚轮调笔大小' : '涂抹=让它' + (mode === 'blur' ? '虚' : '起雾') + ' · 滚轮调笔大小', '', 1800);
+  }
+  const showUndo = () => $('tUndo').classList.toggle('off', !strokes.length);
+  $('tAdd').addEventListener('click', () => setTool('add'));
+  $('tErase').addEventListener('click', () => setTool('erase'));
+  $('tUndo').addEventListener('click', () => { if (!strokes.length || !D) return; strokes.pop(); showUndo(); applyStrokes(); rebuildLevelsSoon(); redraw(true); });
+
+  function placeRing(cx, cy) {
+    const ring = $('ring');
+    if (!tool || !drawRect || !D) { ring.style.display = 'none'; return; }
+    const pr = $('panel').getBoundingClientRect(), d = brushR * Math.max(drawRect.w, drawRect.h) * 2;
+    ring.style.width = ring.style.height = d + 'px';
+    ring.style.left = (cx - pr.left - d / 2) + 'px'; ring.style.top = (cy - pr.top - d / 2) + 'px';
+    ring.style.display = 'block';
+  }
+  const imgPt = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - drawRect.x) / drawRect.w, (e.clientY - r.top - drawRect.y) / drawRect.h]; };
+  cv.addEventListener('pointerdown', (e) => {
+    if (!tool || e.button !== 0 || busy || !ready || !drawRect) return;
+    e.preventDefault();
+    curStroke = { add: tool === 'add', r: brushR, pts: [imgPt(e)] };
+    paintStroke(D.kFin, D.w, D.h, curStroke, 0);
+    if (!curStroke.add) paintStroke(D.erased, D.w, D.h, { add: true, r: curStroke.r, pts: curStroke.pts }, 0);
+    redraw(!curStroke.add);
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (tool && e.target === cv) placeRing(e.clientX, e.clientY);
+    if (!curStroke) return;
+    if (!(e.buttons & 1)) { endStroke(); return; }
+    const p = imgPt(e), q = curStroke.pts[curStroke.pts.length - 1];
+    if (Math.hypot((p[0] - q[0]) * D.w, (p[1] - q[1]) * D.h) < Math.max(1, brushR * Math.max(D.w, D.h) * 0.25)) return;
+    curStroke.pts.push(p);
+    paintStroke(D.kFin, D.w, D.h, curStroke, curStroke.pts.length - 1);
+    if (!curStroke.add) paintStroke(D.erased, D.w, D.h, { add: true, r: curStroke.r, pts: curStroke.pts }, curStroke.pts.length - 1);
+    redraw(!curStroke.add);
+  });
+  function endStroke() {
+    if (!curStroke) return;
+    strokes.push(curStroke); curStroke = null; showUndo();
+    rebuildLevelsSoon();
+  }
+  window.addEventListener('pointerup', endStroke);
+  window.addEventListener('pointercancel', endStroke);
+  cv.addEventListener('pointerleave', () => { $('ring').style.display = 'none'; });
+
+
+  cv.addEventListener('click', async (e) => {
+    if (busy || !drawRect || tool) return;
+    const r = cv.getBoundingClientRect();
+    const fxp = (e.clientX - r.left - drawRect.x) / drawRect.w, fyp = (e.clientY - r.top - drawRect.y) / drawRect.h;
+    if (fxp < 0 || fyp < 0 || fxp > 1 || fyp > 1) return;
+    if (!ready) { tip('还在计算远近，稍等一下', '', 1500); return; }
+    const ix = Math.min(D.w - 1, Math.floor(fxp * D.w)), iy = Math.min(D.h - 1, Math.floor(fyp * D.h));
+    if (mode === 'haze') {
+
+      const c = [0, 0, 0]; let n = 0;
+      for (let y = Math.max(0, iy - 2); y <= Math.min(D.h - 1, iy + 2); y++) for (let x = Math.max(0, ix - 2); x <= Math.min(D.w - 1, ix + 2); x++) { const p = (y * D.w + x) * 4; c[0] += D.px[p]; c[1] += D.px[p + 1]; c[2] += D.px[p + 2]; n++; }
+      setHaze(c.map((x) => Math.round(x / n)), true);
+      return;
+    }
+
+    const ctl = e.ctrlKey || e.metaKey;
+    if (e.shiftKey || ctl) {
+      const add = !!e.shiftKey && !ctl;
+      busy = true; document.body.classList.add('busy');
+      setState('识别这一件…');
+      let res = null;
+      try { res = await window.orange.depthfxEdit(fxp, fyp, add); } catch (err) { res = { ok: false, error: err && err.message }; }
+      if (res && res.ok) {
+        const [kim, dbim, bhim, ...lims] = await Promise.all([loadImg(res.subj), loadImg(res.dbg), loadImg(res.bhat)].concat(res.levels.map((L) => loadImg(L.url))));
+        if (kim && dbim && bhim && lims.every(Boolean)) {
+          D.kBase = chan(pixelsOf(kim, D.w, D.h), D.w * D.h);
+          D.dzb = dep16(pixelsOf(dbim, D.w, D.h), D.w * D.h);
+          D.bh = pixelsOf(bhim, D.w, D.h);
+          D.levels = [D.px].concat(lims.map((im) => pixelsOf(im, D.w, D.h)));
+          redraw(true, true);
+          if (strokes.length) rebuildLevelsSoon();
+          tip(add ? '这一件保持清晰' : '这一件也跟着虚', '', 1400);
+        }
+      } else tip('没选上：' + ((res && res.error) || '未知错误'), 'err', 3000);
+      setState('');
+      busy = false; document.body.classList.remove('busy');
+      return;
+    }
+    D.focus = D.dz[iy * D.w + ix];
+    D.fpt = [fxp, fyp];
+    v[5] = tOfFocus(D.focus); showVals();
+    redraw(true);
+  });
+
+
+  $('ok').addEventListener('click', async () => {
+    if (busy || !ready) return;
+    busy = true; document.body.classList.add('busy');
+    $('frame').classList.add('waiting');
+    tip(NAME[mode] + ' 贴进 PS…（大图要十几秒）');
+    setState('贴进 PS…');
+    const p = mode === 'blur' ? { strength: v[1], range: v[2], feather: v[3], edge: v[4], focus: D.focus, strokes } : { strength: v[1], start: v[2], feather: v[3], edge: v[4], color: hazeRGB, colorPicked, strokes };
+    log('贴回 ' + mode + ' ' + JSON.stringify(Object.assign({}, p, { strokes: strokes.length + ' 笔' })));
+    let r2 = null;
+    try { r2 = await window.orange.depthfxApply(p); } catch (err) { r2 = { ok: false, error: err && err.message }; }
+
+    busy = false; document.body.classList.remove('busy');
+    $('frame').classList.remove('waiting');
+    if (!(r2 && r2.ok)) { pctEnd(); setState(''); tip('贴回失败：' + ((r2 && r2.error) || '未知错误'), 'err', 4000); }
+  });
+  window.addEventListener('resize', draw);
+
+
+  function chan(px, n) { const o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = px[i * 4] / 255; return o; }
+
+  function dep16(px, n) { const o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = (px[i * 4] * 256 + px[i * 4 + 1]) / 65535; return o; }
+
+
+
+  const PRESETS = [['白雾', [232, 236, 240]], ['蓝灰', [184, 196, 208]], ['冷蓝', [150, 180, 225]], ['青', [160, 212, 208]], ['暖黄', [240, 220, 176]], ['橙霞', [240, 184, 144]], ['粉紫', [216, 184, 224]], ['灰', [168, 168, 168]]];
+  const toHsv = ([r, g, b]) => { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let hh = 0; if (d) { hh = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hh *= 60; if (hh < 0) hh += 360; } return [hh, mx ? d / mx : 0, mx]; };
+  const toRgb = (hh, s, vv) => { const c = vv * s, x = c * (1 - Math.abs(((hh / 60) % 2) - 1)), m = vv - c; const [r, g, b] = hh < 60 ? [c, x, 0] : hh < 120 ? [x, c, 0] : hh < 180 ? [0, c, x] : hh < 240 ? [0, x, c] : hh < 300 ? [x, 0, c] : [c, 0, x]; return [r, g, b].map((t) => Math.round((t + m) * 255)); };
+  let hsv = [210, 0.1, 0.9];
+  function showPal() {
+    $('hueK').style.left = (hsv[0] / 360 * 100) + '%';
+    $('satK').style.left = (hsv[1] * 100) + '%';
+    const gray = toRgb(hsv[0], 0, hsv[2]), full = toRgb(hsv[0], 1, hsv[2]);
+    $('satT').style.background = 'linear-gradient(90deg, rgb(' + gray.join(',') + '), rgb(' + full.join(',') + '))';
+  }
+  function setHaze(rgb, picked, keepHsv) {
+    hazeRGB = rgb.slice();
+    if (picked) colorPicked = true;
+    if (!keepHsv) hsv = toHsv(hazeRGB);
+    $('sw').style.background = 'rgb(' + hazeRGB.join(',') + ')';
+    showPal();
+    if (D) redraw(false);
+  }
+  $('dots').innerHTML = PRESETS.map(([nm, c], i) => '<div class="dot" data-i="' + i + '" style="background:rgb(' + c.join(',') + ')"></div>').join('');
+  $('dots').addEventListener('click', (e) => { const d = e.target.closest('.dot'); if (d) setHaze(PRESETS[Number(d.dataset.i)][1], true); });
+  $('sw').addEventListener('click', (e) => { e.stopPropagation(); const on = $('pal').classList.toggle('on'); document.body.classList.toggle('palon', on); showPal(); });
+  let palDrag = null;
+  const palAt = (id, clientX) => { const r = $(id).getBoundingClientRect(); return Math.max(0, Math.min(1, (clientX - r.left) / r.width)); };
+  const palSet = (id, clientX) => {
+    const t = palAt(id, clientX);
+    if (id === 'hueT') hsv[0] = Math.min(359.9, t * 360); else hsv[1] = t;
+    setHaze(toRgb(hsv[0], hsv[1], hsv[2]), true, true);
+  };
+  ['hueT', 'satT'].forEach((id) => $(id).addEventListener('pointerdown', (e) => { if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); palDrag = id; palSet(id, e.clientX); }));
+  window.addEventListener('pointermove', (e) => { if (!palDrag) return; if (!(e.buttons & 1)) { palDrag = null; return; } palSet(palDrag, e.clientX); });
+  window.addEventListener('pointerup', () => { palDrag = null; });
+
+
+  function showQual() { document.querySelectorAll('#qual .q').forEach((b) => b.classList.toggle('on', b.dataset.q === quality)); }
+  function setQualTitles() {
+    const T = { fast: '快：读小一点的图、不找发丝，几秒出', std: '标准：读大图、按颜色找回轮廓外的细发丝', fine: '精细：找发丝范围更宽更灵敏，上半身再单独抠一次（最慢）' };
+    document.querySelectorAll('#qual .q').forEach((b) => { if (blind) b.removeAttribute('title'); else b.title = T[b.dataset.q]; });
+  }
+  document.querySelectorAll('#qual .q').forEach((b) => b.addEventListener('click', async () => {
+    if (busy || !ready || b.dataset.q === quality) return;
+    const prev = quality;
+    quality = b.dataset.q; showQual();
+    ready = false; document.body.classList.add('prep'); setState('换精度，重新准备…');
+    let r = null;
+    try { r = await window.orange.depthfxQuality(quality); } catch (err) { r = { ok: false, error: err && err.message }; }
+    if (!r || !r.ok) { quality = prev; showQual(); ready = !!D; document.body.classList.toggle('prep', !D); setState(''); tip('换不了：' + ((r && r.error) || '未知错误'), 'err', 3000); }
+    else if (!r.rerun) { ready = !!D; document.body.classList.toggle('prep', !D); setState(''); }
+    log('精度 → ' + quality);
+  }));
+
+
+  window.orange.onFxData(async (d) => {
+    mode = d.mode || 'blur';
+    if (d.accent) { try { document.documentElement.style.setProperty('--fx-accent', d.accent); } catch (e) {} }
+    blind = !!d.blind;
+    document.body.classList.toggle('blindmode', blind);
+    document.body.classList.toggle('haze', mode === 'haze');
+    $('l1').textContent = mode === 'blur' ? '强度' : '浓度';
+    $('l2').textContent = mode === 'blur' ? '景深' : '远近';
+    $('hint').textContent = mode === 'blur' ? '点图对焦 · Shift 点加清晰 · ' + MODK + ' 点减清晰' : '点图取雾色 · 点右上色块选颜色';
+    quality = ['fast', 'std', 'fine'].includes(d.quality) ? d.quality : 'std';
+    showQual();
+
+    colorPicked = false; hazeRGB = null;
+    if (Array.isArray(d.hazeColor) && d.hazeColor.length === 3) { hazeRGB = d.hazeColor.slice(); colorPicked = true; hsv = toHsv(hazeRGB); $('sw').style.background = 'rgb(' + hazeRGB.join(',') + ')'; }
+    $('pal').classList.remove('on'); document.body.classList.remove('palon');
+    setTitles();
+    const L = d.last || {};
+    v[1] = L.strength != null ? L.strength : (mode === 'blur' ? 40 : 50);
+    v[2] = mode === 'blur' ? (L.range != null ? L.range : 20) : (L.start != null ? L.start : 0);
+    v[3] = L.feather != null ? L.feather : 0;
+    v[4] = L.edge != null ? L.edge : 50;
+    showVals();
+    ready = false; D = null; document.body.classList.add('prep');
+    pctBegin(d.pct);
+    setState('准备中…');
+    base = await loadImg(d.preview);
+    draw();
+    log('打开 ' + mode + '「' + (d.layer || '') + '」');
+  });
+  window.orange.onFxReady(async (d) => {
+    const imgs = await Promise.all([d.preview, d.depth, d.dbg, d.bhat, d.subj].concat((d.levels || []).map((L) => L.url)).map(loadImg));
+    if (imgs.some((x) => !x)) { pctEnd(); setState('预览图读不出来', true); return; }
+    const [pv, dep, dbg, bhi, sub, ...lims] = imgs;
+    const w = d.pw, h = d.ph, n = w * h;
+    workLong = Math.max(d.w || w, d.h || h);
+    if (d.quality) { quality = d.quality; showQual(); }
+    const prevFpt = D && D.fpt;
+    const can = document.createElement('canvas'); can.width = w; can.height = h;
+    const cctx = can.getContext('2d'), idata = cctx.createImageData(w, h), out = idata.data;
+    for (let i = 0; i < n; i++) out[i * 4 + 3] = 255;
+    const px = pixelsOf(pv, w, h), dz = dep16(pixelsOf(dep, w, h), n);
+    D = { w, h, px, dz, dzb: dep16(pixelsOf(dbg, w, h), n), bh: pixelsOf(bhi, w, h), kBase: chan(pixelsOf(sub, w, h), n), kAdj: null, kFin: null, erased: null, out, idata, ctx: cctx, can, map: new Float32Array(n), ref: d.ref, dmin: d.dmin, bgMed: Number.isFinite(d.bgMed) ? d.bgMed : d.dmin, focus: d.ref, fpt: null };
+
+    { const sm = []; for (let i = 0; i < n; i += 13) sm.push(dz[i]); sm.sort((a, b) => a - b); D.dFar = sm[Math.floor(sm.length * 0.01)]; D.dNear = Math.max(D.dFar + 0.01, sm[Math.floor(sm.length * 0.99)]); }
+    if (prevFpt) { D.fpt = prevFpt; D.focus = D.dz[Math.min(h - 1, Math.floor(prevFpt[1] * h)) * w + Math.min(w - 1, Math.floor(prevFpt[0] * w))]; }
+    v[5] = tOfFocus(D.focus);
+    if (mode === 'blur') { D.levels = [px].concat(lims.map((im) => pixelsOf(im, w, h))); D.R = [0].concat(d.levels.map((L) => L.r)); D.maxR = d.maxR; }
+    else { D.gamma = d.gamma; if (!colorPicked || !hazeRGB) setHaze(d.haze, false); else setHaze(hazeRGB, false); }
+    ready = true;
+    document.body.classList.remove('prep');
+    pctEnd();
+    setState('');
+    showVals();
+    rebuildK();
+    if (strokes.length) rebuildLevels();
+    redraw(true, true);
+    showUndo();
+    log('准备好 精度=' + quality + (d.hairFound ? ' 找回发丝 ' + d.hairFound + 'px' : '') + (d.headGain ? ' 上半身再抠×' + d.headGain : ''));
+  });
+  window.orange.onFxState((s) => {
+    if (s.state !== 'error') return;
+    pctEnd();
+
+    if (s.quality && D) { quality = s.quality; showQual(); ready = true; document.body.classList.remove('prep'); setState(''); tip(s.msg || '出错了', 'err', 4000); return; }
+    setState(s.msg || '出错了', true);
+  });
+
+
+  window.orange.onCutoutState((s) => {
+    if (!s || s.mode !== mode) return;
+    if (s.state === 'running' && s.phase !== 'open') pctBegin(s);
+    else if (s.state === 'idle' && (s.ok === false || s.error)) pctEnd();
+  });
+
+  if (window.attachResz) window.attachResz(() => !tool);
+</script>
+</body>
+</html>

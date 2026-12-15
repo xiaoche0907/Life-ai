@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="violet" x1="0" x2=".89" y1=".37" y2=".7">
+   <stop stop-color="#3528ac" stop-opacity=".01"/><stop offset=".67" stop-color="#7147ed" stop-opacity=".41"/>
+   <stop offset=".91" stop-color="#8e70f6"/><stop offset="1" stop-color="#ffc5fd"/>
+  </linearGradient>
+  <linearGradient id="beam" x1=".12" y1=".9" x2=".88" y2=".1">
+   <stop stop-color="#2048fb" stop-opacity="0"/><stop offset=".47" stop-color="#6370fd"/>
+   <stop offset=".64" stop-color="#c8edff"/><stop offset=".71" stop-color="#8689ff"/>
+   <stop offset="1" stop-color="#442997" stop-opacity=".06"/>
+  </linearGradient>
+  <linearGradient id="edge" x1="0" x2="1" y1=".5" y2="1">
+   <stop stop-color="#f666ff"/><stop offset=".37" stop-color="#b389ff"/>
+   <stop offset="1" stop-color="#6129fc" stop-opacity="0"/>
+  </linearGradient>
+ </defs>
+ <path d="M-40 325 215-35H338L191 192Q166 230 102 260Z" fill="url(#violet)"/>
+ <path d="M-18 326 115 252Q154 230 193 188L429-30H541L315 145Q251 194 182 218Z" fill="url(#beam)" opacity=".82"/>
+ <path d="M21 300 158 226Q169 220 193 188L387-68 182 212Z" fill="#f3e8ff" opacity=".68"/>
+ <path d="M132 326 326 138Q383 82 480 72V-30L286 151Z" fill="url(#edge)" opacity=".84"/>
+ <path d="M35 306 241 197 480 66 324 215Z" fill="url(#violet)" opacity=".47"/>
+ <path d="M-40 350 193 188 408-25M115 243 307-4M218 252 480 72" stroke="url(#beam)" fill="none" stroke-width="2"/>
+</svg>

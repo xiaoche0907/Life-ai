@@ -29,13 +29,13 @@
     padding: 2px 13px 12px;
   }
 
-  /* 时分秒输入组 */
+
   #setRow { flex: 1; display: flex; align-items: center; gap: 4px; }
   #setRow input {
     width: 100%; min-width: 0; flex: 1; height: 30px;
     border: 1px solid var(--inset-border); border-radius: 9px;
     background: var(--inset-bg); color: var(--text);
-    font-size: 12px; text-align: center; outline: none;   /* 0908 对齐控制台字号档 */
+    font-size: 12px; text-align: center; outline: none;
     font-variant-numeric: tabular-nums;
     user-select: text;
   }
@@ -43,7 +43,7 @@
   #setRow input::-webkit-inner-spin-button { -webkit-appearance: none; }
   #setRow .u { flex: none; font-size: 10.5px; color: var(--text-dim); }
 
-  /* 倒计时显示（运行中替换输入组） */
+
   #clock {
     flex: 1; display: none;
     align-items: center; justify-content: center;
@@ -53,16 +53,15 @@
   #card.running #setRow { display: none; }
   #card.running #clock { display: flex; }
 
-  /* 开始/停止：图标圆钮 */
+
+
   #btnGo {
     flex: none;
     width: 34px; height: 34px; border-radius: 50%;
-    border: 1px solid var(--accent-border);
-    background: var(--accent-soft); color: var(--accent-text);
     display: flex; align-items: center; justify-content: center;
     cursor: pointer;
   }
-  #btnGo:hover { filter: brightness(1.25); }
+  #card.running #btnGo { color: var(--accent-text); }
   #btnGo:active { transform: scale(0.94); }
   #btnGo svg { width: 15px; height: 15px; }
 </style>
@@ -81,7 +80,7 @@
       <input type="number" id="s" min="0" max="59" value="0" title="秒 · 滚轮调节" /><span class="u">秒</span>
     </div>
     <div id="clock">00:00</div>
-    <button id="btnGo" title="开始倒计时"></button>
+    <button id="btnGo" class="ico-btn" title="开始倒计时"></button>
   </div>
 </div>
 
@@ -121,7 +120,7 @@
     render();
   });
 
-  // 时分秒滚轮调节
+
   [['h', 12], ['m', 59], ['s', 59]].forEach(([id, max]) => {
     $(id).addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -130,7 +129,7 @@
     });
   });
 
-  // 每500ms刷新显示（倒计时本体在主进程，卡片关了照样到点）
+
   setInterval(() => { if (deadline) render(); }, 500);
   (async () => {
     const st = await window.orange.peeStatus();

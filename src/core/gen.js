@@ -1,51 +1,64 @@
-// AI生图链路：武装机制/单张生成(Gemini兼容)/批量并发/任务中心/缓存管理
+
 const { ipcMain, dialog, nativeImage, app } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const ctx = require('./ctx');
-const { batchDocGate } = require('./batch-doc-gate');   // 批处理逐图判定（纯函数，smoke 直测）
+const { batchDocGate } = require('./batch-doc-gate');
+const { requestGoogleOperation } = require('./google-image-operation');
+const imageOperations = require('./image-operations');
 
 const config = ctx.config;
+const batchLimits = require('./generation-limits');
+const large = require('./large-transfer');
+const wire = require('./large-wire');
+const originalPlan = Symbol('originalPlan');
 const olog = (m, t) => ctx.olog(m, t);
 const broadcast = (c, p) => ctx.broadcast(c, p);
 const saveConfig = () => ctx.saveConfig();
 const genDir = () => ctx.genDir();
 const sendToPSAwait = (cmd, t) => ctx.sendToPSAwait(cmd, t);
-// 并发唯一文件名（0905审计采纳）：Date.now同毫秒撞名会覆盖已计费结果，加随机尾巴根绝
+
 const uniq = () => Date.now() + '_' + Math.random().toString(36).slice(2, 8);
 
-// 带 CDP 调试口启动（smoke / 机测脚本）才开放的钩子全挂这个开关下；安装包永远 false
-// ⚠ ipcMain.handle 同名注册第二次直接抛错=整个软件启动失败（0916 实证），一个通道只许注册一处
-const TEST_MODE = process.argv.some((a) => String(a).startsWith('--remote-debugging-port'));
 
-// ---------- 武装机制：最后被调节的跑图模块=当前武装，整卡边缘发光，总控生成跑它 ----------
-// armedId: 'prompt-box'/'ai-gen'/'composite'/'relight'/'fx'（有跑图能力的模块）
-let armedId = 'prompt-box';   // 默认=提示词卡（普通生图流）
-const ARMED_LABELS = { 'prompt-box': '提示词', 'ai-gen': '生图模式', 'composite': '半合成', 'relight': '打光', 'fx': '特效', 'forge': 'Forge', 'comfy': 'ComfyUI' };
-function broadcastArmed() {
-  broadcast('armed', { id: armedId, label: ARMED_LABELS[armedId] || armedId });
-}
-// 武装统一入口：被 state.js set-config 拦截层调用，也供各卡显式调用（存量 arm-module 通道依然生效）
-function armModule(id) {
-  if (!ARMED_LABELS[id]) return;
-  const changed = armedId !== id;
-  armedId = id;
-  broadcastArmed();   // 同id也重播，保证光环可靠出现
-  if (changed) olog('◈ 武装切换 → ' + ARMED_LABELS[id]);
-}
-ctx.armModule = armModule;   // 挂到 ctx 上，供 state.js 调用
+
+
+const TEST_MODE = process.argv.some((a) => String(a).startsWith('--' + 'remote' + '-' + 'debugging-port'));
+
+
+
+const ARMED_LABELS = { 'prompt-box': '提示词输入框', 'ai-gen': '生图设置', 'composite': '半合成', 'relight': '生成式打光', 'fx': '特效', 'forge': 'Forge', 'comfy': 'ComfyUI' };
+
+function armModule() {}
+ctx.armModule = armModule;
 
 ipcMain.on('arm-module', (e, id) => armModule(id));
-ipcMain.handle('get-armed', () => ({ id: armedId, label: ARMED_LABELS[armedId] || armedId }));
 
-// 批处理前置：桥接件版本检查（listDocs/captureInput docId需v29+）+ 列出PS全部打开的文档
+
+
+const COMBO_PAGE = { fx: 'fx.html', composite: 'composite.html', relight: 'relight.html' };
+function armedPage(id) {
+  const w = ctx.cardWins[id];
+  if (w && !w.isDestroyed()) return { exec: (js) => w.webContents.executeJavaScript(js) };
+  const file = COMBO_PAGE[id], cw = file && ctx.cardWins.fxcombo;
+  if (!(cw && !cw.isDestroyed())) return null;
+  try {
+    const main = cw.webContents.mainFrame;
+    const fr = main.framesInSubtree.find((f) => f !== main && String(f.url || '').split(/[?#]/)[0].endsWith('/' + file));
+    return fr ? { exec: (js) => fr.executeJavaScript(js) } : null;
+  } catch (e) { return null; }
+}
+ctx.armedPage = armedPage;
+ipcMain.handle('get-armed', () => ({ id: null, label: '' }));
+
+
 async function listDocsForBatch() {
   if (ctx.bridgeVer() > 0 && ctx.bridgeVer() < 29) {
     olog('[批处理] 需要桥接件v29+（当前v' + ctx.bridgeVer() + '）——请重启一次PS完成更新', 'err');
     return { ok: false, error: '桥接件旧版' };
   }
-  // 报错说真话（0904冤案）：此前listDocs调用失败（PS未连接/弹窗模态/超时）一律
-  // 报成"没有打开的文档"——用户开着50张图被告知没文档。模态是暂时的自动重试，其余如实报
+
+
   let ld = null;
   for (let i = 0; i < 3; i++) {
     ld = await sendToPSAwait({ action: 'listDocs', params: {} }, 15000);
@@ -67,12 +80,12 @@ async function listDocsForBatch() {
   return { ok: true, docs };
 }
 
-// ---------- 通用批处理：跑遍PS里每张打开的图（Forge / ComfyUI / 未来任何"卡内自己出图"的模块） ----------
-// 卡内跑图函数 __fireXxx(docId, psCtx) 原样调用，逐图传 docId 让桥接先激活目标文档再读选区。
-// 批处理自己先采集一次（激活文档→读选区→截图），把结果**直接喂给卡内链路**（psCtx 参数），
-// 卡内不再重复采集：一次批跑每张图只付一次截图开销。
-// 无选区的图**不跑**（0918 用户裁定）：跳过并中文报错，不再套用"无选区跑全图"的兜底——
-// 批处理场景下那张图可能压根没框，跑全图会整张重绘，代价是真金白银。
+
+
+
+
+
+
 async function runBatchForCards(modId, label, fireExpr, opts) {
   const w = ctx.cardWins[modId];
   if (!(w && !w.isDestroyed())) return { ok: false, error: label + '卡未打开' };
@@ -80,10 +93,11 @@ async function runBatchForCards(modId, label, fireExpr, opts) {
   if (!bd.ok) return bd;
   olog('📚 批处理开始（' + label + '）：共' + bd.docs.length + '张图 —— 跑批期间请勿操作PS', 'ok');
   let okDocs = 0, skip = 0;
-  // 选区明确 = 用户框了区域；fullIfNoSel 关掉，没选区就如实返回 null（下面跳过并报是哪张）
+
   const capParams = Object.assign({ antiMode: 0, fullIfNoSel: false }, (opts && opts.capParams) || {});
   for (let i = 0; i < bd.docs.length; i++) {
     if (config.gen.batchAll !== '1') { olog('📚 批处理开关已关闭，第' + i + '张后停止'); break; }
+    if (opts && opts.stopRef && opts.stopRef.stop) { olog('📚 已停止批处理（跑完了 ' + i + '/' + bd.docs.length + ' 张）'); break; }
     const d = bd.docs[i];
     const probe = await sendToPSAwait({ action: 'captureInput', params: Object.assign({}, capParams, { docId: Number(d.id) }) }, 30000).catch(() => null);
     const pc = (probe && probe.ok && probe.result) || null;
@@ -95,7 +109,7 @@ async function runBatchForCards(modId, label, fireExpr, opts) {
     }
     olog('📚 批处理 ' + (i + 1) + '/' + bd.docs.length + '：' + d.name);
     try {
-      // 采集结果先塞进卡窗口的全局变量，卡内链路取它跳过重复采集（不参与下面的字符串拼接）
+
       await w.webContents.executeJavaScript('window.__batchCtx = ' + JSON.stringify(pc) + '; 1');
       const r = await w.webContents.executeJavaScript(fireExpr(Number(d.id)));
       if (r && r.ok) okDocs++;
@@ -105,7 +119,7 @@ async function runBatchForCards(modId, label, fireExpr, opts) {
     } finally {
       try { await w.webContents.executeJavaScript('window.__batchCtx = null; 1'); } catch {}
     }
-    // 等卡内running复位（成功路径380ms后才落）——立刻连发会被误判成"点停止"
+
     await new Promise((res) => setTimeout(res, (opts && opts.gap) || 700));
   }
   const tail = skip ? '，跳过' + skip + '张（无选区）' : '';
@@ -113,72 +127,123 @@ async function runBatchForCards(modId, label, fireExpr, opts) {
   return { ok: true, docs: bd.docs.length, okDocs, skipped: skip };
 }
 
-// 卡内跑图键触发批处理（0918 用户裁定：批处理不再只有生成卡能点火）——
-// Forge/ComfyUI 卡上的播放键在开关打开时走这里，先自动武装该卡再跑全批次；
-// 开关关着时返回 {batch:false}，调用方照旧跑单张。
-ipcMain.handle('batch-fire', async (_e, { modId, count }) => {
+
+
+
+
+
+
+let cardBatch = null;
+ipcMain.handle('batch-fire', async (_e, { modId, count, stop }) => {
+  if (stop) {
+    if (cardBatch) { cardBatch.stop = true; olog('📚 收到停止：当前这张跑完就不再往下跑'); }
+    return { ok: true, batch: !!cardBatch, stopping: !!cardBatch };
+  }
   if (config.gen.batchAll !== '1') return { ok: true, batch: false };
   if (!ARMED_LABELS[modId]) return { ok: false, error: '未知模块' };
-  if (armedId !== modId) { armedId = modId; broadcastArmed(); olog('◈ 武装切换 → ' + ARMED_LABELS[modId] + '（卡内跑图）'); }
-  if (modId === 'forge') return runBatchForCards('forge', 'Forge', (id) => 'window.__fireForge && window.__fireForge(' + id + ')');
-  if (modId === 'comfy') return runBatchForCards('comfy', 'ComfyUI', (id) => 'window.__fireComfy && window.__fireComfy(' + id + ', ' + (Number(count) || 1) + ')');
-  return { ok: false, error: '该模块暂不支持批处理' };
+  if (cardBatch) { cardBatch.stop = true; olog('📚 批处理进行中又按了一下 → 当前这张跑完就停'); return { ok: true, batch: true, stopping: true }; }
+  let fire = null, label = '';
+  if (modId === 'forge') { label = 'Forge'; fire = (id) => 'window.__fireForge && window.__fireForge(' + id + ')'; }
+  else if (modId === 'comfy') { label = 'ComfyUI'; fire = (id) => 'window.__fireComfy && window.__fireComfy(' + id + ', ' + (Number(count) || 1) + ')'; }
+  else return { ok: false, error: '该模块暂不支持批处理' };
+  const me = cardBatch = { modId, stop: false };
+  const win = ctx.cardWins[modId];
+  if (win && !win.isDestroyed()) win._generationBusy = (win._generationBusy || 0) + 1;
+  try { return Object.assign({}, await runBatchForCards(modId, label, fire, { stopRef: me }), { batch: true }); }
+  finally {
+    if (win && !win.isDestroyed()) win._generationBusy = Math.max(0, win._generationBusy - 1);
+    if (cardBatch === me) cardBatch = null;
+  }
 });
 
-// 总控生成：向武装模块的窗口收取生成负载（提示词+参数），拿到后走统一批量链路
-ipcMain.handle('fire-armed', async (_e, { count }) => {
+
+async function generateModule(armedId, count, params) {
+  if (!ARMED_LABELS[armedId]) return { ok: false, error: '未知生成模块' };
   olog('▶ 生成 · 来源[' + (ARMED_LABELS[armedId] || armedId) + ']');
+
+  const fail = (msg) => { olog('▶ 生成没有开始：' + msg, 'err'); return { ok: false, error: msg }; };
   const w = ctx.cardWins[armedId];
-  // Forge走自己的生成链路（SD本地API），不走Gemini批量
+
   if (armedId === 'forge') {
-    if (!(w && !w.isDestroyed())) return { ok: false, error: 'Forge卡未打开' };
+    if (!(w && !w.isDestroyed())) return fail('Forge卡未打开');
     if (config.gen.batchAll === '1') return runBatchForCards('forge', 'Forge', (id) => 'window.__fireForge && window.__fireForge(' + id + ')');
-    try { await w.webContents.executeJavaScript('window.__fireForge && window.__fireForge()'); return { ok: true }; } catch {}
-    return { ok: false, error: 'Forge卡未打开' };
+    try {
+      const r = await w.webContents.executeJavaScript('window.__fireForge && window.__fireForge()');
+
+      return (r && r.ok === false) ? { ok: false, error: r.error || 'Forge 执行失败' } : { ok: true };
+    } catch (e) {
+
+
+      const why = (e && e.message) || String(e);
+      try { ctx.dlog('[forge] 触发失败: ' + why); } catch (e2) {}
+      return fail('Forge 卡开着，但触发失败：' + why);
+    }
   }
-  // ComfyUI 与 Forge 同一套：卡内 __fireComfy(docId) 跑自己的链路；批处理逐文档传 docId
+
   if (armedId === 'comfy') {
-    if (!(w && !w.isDestroyed())) return { ok: false, error: 'ComfyUI 卡未打开' };
+    if (!(w && !w.isDestroyed())) return fail('ComfyUI 卡未打开');
     if (config.gen.batchAll === '1') return runBatchForCards('comfy', 'ComfyUI', (id) => 'window.__fireComfy && window.__fireComfy(' + id + ', ' + Number(count) + ')');
     try { const r = await w.webContents.executeJavaScript('window.__fireComfy && window.__fireComfy(null, ' + Number(count) + ')'); return r && r.ok ? { ok: true } : { ok: false, error: (r && r.error) || 'ComfyUI 执行失败' }; } catch (e) { return { ok: false, error: e.message || String(e) }; }
   }
-  // 打光走自己的链路（AI灯光层→柔光置入），不走通用批量贴回
+
   if (armedId === 'relight') {
-    if (!(w && !w.isDestroyed())) return { ok: false, error: '打光卡未打开' };
+    const rp = armedPage('relight');
+    if (!rp) return fail('打光卡未打开');
     try {
-      const r = await w.webContents.executeJavaScript('window.__fireRelight && window.__fireRelight()');
+      const r = await rp.exec('window.__fireRelight && window.__fireRelight()');
       return r && r.ok ? { ok: true } : { ok: false, error: (r && r.error) || '打光执行失败' };
     } catch (e) { return { ok: false, error: e.message || String(e) }; }
   }
-  // 找武装模块的窗口；提示词卡/未开窗的模块=直接用config.gen里的提示词跑普通流
-  let payload = null;
-  if (armedId !== 'prompt-box' && w && !w.isDestroyed()) {
+
+  let payload = params && typeof params === 'object' ? { ...params } : null;
+  const pg = armedPage(armedId);
+  if (pg && !payload) {
     try {
       payload = await Promise.race([
-        w.webContents.executeJavaScript('window.__getGenPayload ? window.__getGenPayload() : null'),
+        pg.exec('window.__getGenPayload ? window.__getGenPayload() : null'),
         new Promise((r) => setTimeout(() => r(null), 3000)),
       ]);
     } catch {}
   }
+
+
+  if (!payload && (armedId === 'fx' || armedId === 'composite')) {
+    return fail((ARMED_LABELS[armedId] || armedId) + '卡没有给出提示词（' + (pg ? '当前选项没有内置词或卡片没响应' : '卡片没打开') + '），本次不生成');
+  }
   if (!payload) {
-    // 普通生图流：提示词卡内容 + AI生图卡参数
+
     const g = config.gen || {};
-    if (!(g.prompt || '').trim()) return { ok: false, error: '提示词为空' };
+    if (!(g.prompt || '').trim()) return fail('提示词为空');
     payload = {
-      prompt: g.prompt, ratio: g.ratio || 'Auto', size: g.size || 'Auto', background: g.background || 'auto',
+      prompt: g.prompt, ratio: g.ratio || 'Auto', size: g.size || 'Auto',
       antiMode: g.antiMode || 0, chartOn: !!g.chartOn, refs: g.refs || [],
     };
+  } else if (armedId === 'fx' || armedId === 'composite') {
+
+
+    payload.fromCard = armedId;
   }
-  if (!(payload.prompt || '').trim()) return { ok: false, error: '该模块提示词为空' };
-  if (payload.background === 'transparent' && !supportsImageBackground(resolveGen(payload))) {
-    olog(TRANSPARENT_UNSUPPORTED, 'err');
-    ctx.showCard('logs');
-    return { ok: false, error: TRANSPARENT_UNSUPPORTED };
+  if (!(payload.prompt || '').trim() && !['split', 'upscale'].includes(payload.runMode)) return fail('该模块提示词为空');
+  const ownSettings = ctx.getGenerationSettings(armedId);
+  if (armedId === 'prompt-box' && payload.runMode === 'text') return runBatch({ ...ownSettings, ...payload, refs: payload.refs || [] }, count);
+  if (armedId === 'prompt-box' && ['mask', 'split', 'multi', 'upscale'].includes(payload.runMode)) {
+    return runImageOperation({ ...ownSettings, ...payload, refs: payload.refs || [] }, count);
+  }
+  if (armedId === 'prompt-box' && payload.runMode === 'normal') payload = { ...ownSettings, ...payload };
+  else Object.assign(payload, ownSettings);
+  if (ctx.video && ctx.video.isVideoPayload(payload) && ownSettings.videoRes) payload.size = ownSettings.videoRes;
+  if (payload.secs == null && payload.videoSecs != null) payload.secs = payload.videoSecs;
+
+
+
+  if (!payload.fromCard && ctx.video && ctx.video.isVideoPayload(payload)) {
+    if (config.gen.batchAll === '1') olog('🎬 视频模型不支持批处理：这次只跑当前文档', 'err');
+    return ctx.video.run(payload);
   }
 
-  // ---------- 批处理模式（控制台开关）：跑遍PS里每张打开的图 ----------
-  // 并发版：先逐张采集（PS只能一张张激活），然后全部请求同时进队并发跑图，最后逐张贴回各自原图；
-  // 各图有选区跑选区、无选区跑全图（noSelFull链路）；中途关掉开关=未发起的不再发，已完成的照常贴回
+
+
+
   if (config.gen.batchAll === '1') {
     const bd = await listDocsForBatch();
     if (!bd.ok) return bd;
@@ -186,192 +251,326 @@ ipcMain.handle('fire-armed', async (_e, { count }) => {
   }
 
   return runBatch(payload, count);
-});
+}
 
-// ---------- AI生图（Gemini兼容 generateContent，三渠道） ----------
-// 渠道解析：地址/Key/模型/有效分辨率/请求模型名/单张价格
+ipcMain.handle('generate-module', async (_e, { id, count, params }) => {
+  const w = ctx.cardWins[id] || (COMBO_PAGE[id] && ctx.cardWins.fxcombo);
+  if (!w || w.isDestroyed()) return { ok: false, error: '请先打开对应卡牌' };
+  w._generationBusy = (w._generationBusy || 0) + 1;
+  try { return await generateModule(id, count, params); }
+  finally { if (!w.isDestroyed()) w._generationBusy = Math.max(0, w._generationBusy - 1); }
+});
+ipcMain.handle('fire-armed', (_e, { count }) => generateModule('prompt-box', count));
+
+
+
 function resolveGen(p) {
   const PROVIDERS = ctx.PROVIDERS;
-  const prov = (p && p.provider) || config.provider || 'yingce';
-  // 内置渠道原样；cus_* 自定义渠道 metaOf 运行时合成（1108 恢复自定义），地址取自渠道配置
-  const meta = (ctx.providerMeta && ctx.providerMeta(prov)) || PROVIDERS[prov] || PROVIDERS.yingce;
+  const prov = (p && p.provider) || config.provider || 'momo';
+
+  const meta = (ctx.providerMeta && ctx.providerMeta(prov)) || PROVIDERS[prov] || PROVIDERS.momo;
   const pc = config.providers[prov] || {};
-  const base = (pc.base || meta.base || '').replace(/\/+$/, '');
-  const key = ctx.cleanKey(pc.key);   // 空格/换行/零宽=粘贴垃圾，静默清；中文字符留给keyIssue报人话
+
+  const base = ((meta.fixedBase ? '' : pc.base) || meta.base || '').replace(/\/+$/, '');
+  const key = ctx.cleanKey(pc.key);
   const model = (p && p.model) || pc.model || '';
   const mconf = meta.models && meta.models[model];
   let effSize = (p && p.size) || 'Auto';
-  if (mconf && (effSize === 'Auto' || !mconf.sizes.includes(effSize))) effSize = mconf.def;
+  const allowedSizes = p?.imageOperation === 'split' ? splitSizes(meta.imageActions?.[model], 'layers', mconf?.sizes) : mconf?.sizes;
+  if (mconf && (effSize === 'Auto' || !allowedSizes.includes(effSize))) effSize = mconf.def;
+  if (p?.runMode === 'text' && !mconf) {
+    const info = pc.modelInfo?.[model];
+    if (info?.sizes?.length && !info.sizes.includes(effSize)) effSize = [info.def, '2K'].find(s => info.sizes.includes(s)) || info.sizes[0];
+  }
   let requestModel = model;
-  if (mconf && mconf.suffix && model.indexOf('gemini') === -1 && effSize && effSize !== 'Auto') {
-    requestModel = model + '-' + effSize.toLowerCase();   // AJI规则：模型名带分辨率后缀
+  if (mconf && mconf.suffix && (mconf.suffixForce || model.indexOf('gemini') === -1) && effSize && effSize !== 'Auto') {
+    requestModel = model + '-' + effSize.toLowerCase();
   }
   const cost = (mconf && mconf.prices && mconf.prices[effSize] != null) ? mconf.prices[effSize] : null;
-  // 1107 渠道精简：影策/万有引力都是 /v1 站（OpenAI 兼容），动态拉来的模型统一走 OpenAI 图片接口
-  // （/v1/images/generations 文生图、/v1/images/edits 传图）。模型表里写了 api 的（历史遗留）以表为准。
-  const forceApi = (meta && meta.openai) ? 'openai' : undefined;
-  const api2 = (mconf && mconf.api) || forceApi;
-  return { prov, meta, pc, base, key, model, mconf, effSize, requestModel, cost, api: api2, rememberModel: p?.rememberModel !== false };
+  return { prov, meta, pc, base, key, model, mconf, effSize, requestModel, cost };
 }
 
-const TRANSPARENT_UNSUPPORTED = '当前模型不支持透明背景，请切换模型或选择「自动」「不透明」';
-const GEMINI_IMAGE_MODEL = /nano[-_]?banana|gemini[a-z0-9._-]*image/i;
-function supportsImageBackground(rv) {
-  return rv.api === 'openai' && /^(?:gpt-image(?:-|$)|chatgpt-image-latest$)/i.test(rv.model);
+
+
+
+const jpegCache = new Map();
+function asJpeg(buf, mime, decoded) {
+  if (!decoded && /jpe?g/i.test(mime || '')) return { buf, mime: 'image/jpeg' };
+  try {
+    const img = decoded || nativeImage.createFromBuffer(buf);
+    if (img.isEmpty()) return { buf, mime };
+    const bm = img.toBitmap();
+    for (let i = 3; i < bm.length; i += 4) if (bm[i] < 255) return { buf, mime };
+    return { buf: img.toJPEG(92), mime: 'image/jpeg' };
+  } catch (e) { return { buf, mime }; }
+}
+function refAsJpeg(fp, buf, mime) {
+  let key = fp;
+  try { key = fp + '|' + fs.statSync(fp).mtimeMs; } catch (e) {}
+  const hit = jpegCache.get(key);
+  if (hit) return hit;
+  const r = asJpeg(buf, mime);
+  jpegCache.set(key, r);
+  if (jpegCache.size > 40) jpegCache.delete(jpegCache.keys().next().value);
+  return r;
 }
 
+
+const liveImageController = Symbol('liveImageController');
+ctx.generateLiveImage = (params, controller) => generateOne({ ...params, [liveImageController]: controller });
 async function generateOne(p) {
-  // Forge 本地通道（0918）：自动修图的工序渠道选 Forge 时走这里——不走云端渠道解析，
-  // 参数整套来自工序选的 Forge 预设（模型/LoRA/重绘/步数/CFG/采样器/CN），输入图是按原图尺寸跑的。
+  return batchLimits.submit(p && (batchLimits.large(p.size) ? p.size : resolveGen(p).effSize), () => generateRequest(p));
+}
+async function generateRequest(p) {
+  p[taskPhase]?.('sending');
+
+  if (p && p.inputImage && !p.imageOperation && !p[liveImageController] && !/jpe?g/i.test(p.inputMime || 'image/jpeg')) {
+    const c = asJpeg(Buffer.from(p.inputImage, 'base64'), p.inputMime);
+    if (c.mime === 'image/jpeg') p = Object.assign({}, p, { inputImage: c.buf.toString('base64'), inputMime: 'image/jpeg' });
+  }
+
+
   if (p && p.forge) {
     if (!ctx.forgeGenerate) return { ok: false, error: 'Forge 通道未就绪（forge.js 未加载）' };
     return ctx.forgeGenerate(Object.assign({ url: config.forge && config.forge.url }, p.forge));
   }
   const rv = resolveGen(p);
   if (!rv.base || !rv.key) return { ok: false, error: '请先配置「' + rv.meta.label + '」渠道的地址和Key' };
+
+
+  if (p && p.ratio) p = Object.assign({}, p, { ratio: ratioForRoute(rv, p.ratio) });
   const kerr = ctx.keyIssue(rv.key, rv.meta.label);
-  if (kerr) return { ok: false, error: kerr };   // Key含中文字符：发请求前就拦，不让fetch抛ByteString天书
+  if (kerr) return { ok: false, error: kerr };
   if (!rv.model) return { ok: false, error: '请先选择模型' };
-  if (p.background === 'transparent' && !supportsImageBackground(rv)) {
-    return { ok: false, error: TRANSPARENT_UNSUPPORTED };
+  if (rv.prov === 'google' && !rv.mconf) return { ok: false, error: '请在 Google 官方渠道重新选择生图模型' };
+  if (p.imageOperation === 'multi' && p.refs?.length) {
+    const limit = imageInputLimit(rv) - 1;
+    if (p.refs.length > limit) return { ok: false, error: '当前模型的多图回图最多可使用 ' + limit + ' 张主选参考图' };
+    try { p = { ...p, [preparedRefs]: readRefs(p, limit) }; }
+    catch (e) { return { ok: false, error: e.message }; }
   }
-  // 0909：按 api 字段分流——'grs'=GRS 自家异步接口（历史遗留），'openai'=OpenAI 图片接口；缺省=Gemini generateContent
-  // 1107 渠道精简后：影策/万有引力 resolveGen 已强制 api='openai'，grs/gemini 两路仅为兼容保留
-  if (rv.api === 'grs') return generateViaGrs(p, rv);
-  if (rv.api === 'openai') {
-    // 影策等中转站通过 Chat 提供 Gemini 图像模型，RHPool 通过 Images 提供。
-    if (!rv.meta.rhpool && GEMINI_IMAGE_MODEL.test(rv.model)) return generateViaChat(p, rv);
-    return generateViaOpenAI(p, rv);
+  const refWeight = p[originalPlan] ? 0 : p[preparedRefs]?.reduce((sum, ref) => sum + 4 * Math.ceil(ref.buf.length / 3), 0) || 0;
+  if (!p[originalPlan] && rv.prov === 'google' && (p.imageOperation || (p.inputImage?.length || 0) + refWeight > 18 * 1024 * 1024)) {
+    try {
+      const output = await requestGoogleOperation({ ...p, imageOperation: p.imageOperation || 'normal', operationRefs: readRefs(p) }, rv, tmoOf(p));
+      if (p[liveImageController] && p.singleResult && p.wantDataUrl) {
+        const image = output.find(({ mime }) => !/svg/i.test(mime || ''));
+        return image ? saveResult(rv, image.bytes, image.mime, true) : { ok: false, error: 'Google 未返回位图预览' };
+      }
+      const saved = output.map(({ bytes, mime }) => saveResult(rv, bytes, mime, false));
+      const files = saved.filter((x) => !/\.svg$/i.test(x.file)).map((x) => x.file);
+      const svgFile = saved.find((x) => /\.svg$/i.test(x.file))?.file;
+      return { ok: !!files.length, file: files[0], files, svgFile, error: files.length ? undefined : 'Google 未返回位图预览' };
+    } catch (e) { return { ok: false, error: errText(e, tmoOf(p)) }; }
   }
+
+  if (rv.mconf && rv.mconf.video) return { ok: false, error: '当前选的是视频模型「' + (rv.mconf.name || rv.model) + '」，这里需要生图模型——请在生图模式卡换一个图片模型' };
+
+  if (isRhImage(rv)) return generateViaOpenAI(p, rv);
+  const api = (rv.mconf && rv.mconf.api) || (rv.meta && rv.meta.api);
+  if (api === 'grs') return generateViaGrs(p, rv);
+  if (api === 'openai') return generateViaOpenAI(p, rv);
+  if (api === 'agnes') return generateViaAgnes(p, rv);
+  if (api === 'volc') return generateViaVolc(p, rv);
+  if (api === 'evolink') return generateViaEvolink(p, rv);
   return generateViaGemini(p, rv);
 }
 
-// 把结果落盘（三条路共用）：buf → genDir/gen_*.ext；顺手记住当前模型
-// 0915：dataUrl 改按需（wantDataUrl）——整张结果图再编一遍 base64（4K≈几十ms 主线程同步）只有
-// 页面直调 ai-generate 预览（打光卡法线/深度）才用；批量链/打光主进程链只用 file，白编=生图期间主线程卡顿帮凶
+
+
+
 function saveResult(rv, buf, mime, wantDataUrl) {
-  const ext = /jpe?g/i.test(mime || '') ? 'jpg' : 'png';
+  const ext = /svg/i.test(mime || '') ? 'svg' : /jpe?g/i.test(mime || '') ? 'jpg' : /webp/i.test(mime || '') ? 'webp' : /gif/i.test(mime || '') ? 'gif' : 'png';
   const dir = genDir();
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, 'gen_' + uniq() + '.' + ext);
   fs.writeFileSync(file, buf);
-  if (rv.rememberModel) {
-    config.providers[rv.prov].model = rv.model;
-    saveConfig();
-  }
+
+
+
   const out = { ok: true, file };
-  try {
-    const image = nativeImage.createFromBuffer(buf);
-    if (!image.isEmpty()) {
-      const { width, height } = image.getSize();
-      out.width = width; out.height = height;
-      olog('📐 生图原始尺寸：' + width + '×' + height + ' 像素（请求 ' + rv.effSize + '，模型 ' + rv.model + '）');
-    }
-  } catch (e) { olog('⚠ 无法读取生成图尺寸：' + e.message, 'warn'); }
   if (wantDataUrl) out.dataUrl = 'data:' + (mime || 'image/png') + ';base64,' + buf.toString('base64');
   return out;
 }
-// 下载网关回的图片 URL（GRS/AJI 的 OpenAI 格式回 url）
+
 async function fetchImage(url, signal) {
   const r = await fetch(url, { signal });
   if (!r.ok) throw new Error('下载结果图失败 HTTP ' + r.status);
   const buf = Buffer.from(await r.arrayBuffer());
   const ct = r.headers.get('content-type') || '';
-  const mime = /jpe?g/i.test(ct) ? 'image/jpeg' : (/png/i.test(ct) ? 'image/png' : (buf[0] === 0xff && buf[1] === 0xd8 ? 'image/jpeg' : 'image/png'));
+  const mime = /^GIF8[79]a$/.test(buf.toString('ascii', 0, 6)) ? 'image/gif'
+    : /jpe?g/i.test(ct) ? 'image/jpeg' : (/png/i.test(ct) ? 'image/png' : (buf[0] === 0xff && buf[1] === 0xd8 ? 'image/jpeg' : 'image/png'));
   return { buf, mime };
 }
-// 参考图列表 → [{buf,mime}]（三条路共用，最多 12 张，坏文件跳过）
-function readRefs(p) {
-  const out = Buffer.isBuffer(p.maskPng) ? [{ buf: p.maskPng, mime: 'image/png' }] : [];
+
+
+async function fetchImageOwn(url) {
+  const dc = new AbortController();
+  const dt = setTimeout(() => dc.abort(), 90000);
+  try { return await fetchImage(url, dc.signal); }
+  catch (e) { if (e && e.name === 'AbortError') throw new Error('图已生成但下载超时（90 秒）'); throw e; }
+  finally { clearTimeout(dt); }
+}
+
+async function saveSeedreamLayers(rv, layers, signal) {
+  if (!Array.isArray(layers) || layers.length < 2) return { ok: false, error: '渠道没有返回底图和独立前景' };
+  const ordered = [...layers].sort((a, b) => a.z_index - b.z_index);
+  const order = ordered.map((layer) => layer.z_index);
+  if (order[0] !== 0 || order.some((z) => !Number.isInteger(z)) || new Set(order).size !== order.length) {
+    return { ok: false, error: '渠道返回的图层顺序不完整' };
+  }
+  const files = [];
+  const layerBoxes = [];
+  for (const layer of ordered) {
+    if (layer.error || (!layer.b64_json && !layer.url)) return { ok: false, error: '渠道返回的图层文件不完整' };
+    const buf = layer.b64_json ? Buffer.from(layer.b64_json, 'base64') : (await fetchImage(layer.url, signal)).buf;
+    const mime = buf[0] === 0xff && buf[1] === 0xd8 ? 'image/jpeg' : 'image/png';
+    files.push(saveResult(rv, buf, mime, false).file);
+    layerBoxes.push(layer.bounding_box?.absolute || null);
+  }
+  return { ok: true, file: files[0], files, layerBoxes };
+}
+
+
+const preparedRefs = Symbol('preparedRefs');
+function readRefs(p, limit = 12) {
+  if (p[preparedRefs]) return p[preparedRefs];
+  const out = [];
   if (!Array.isArray(p.refs)) return out;
-  for (const fp of p.refs.slice(0, 12)) {
+  for (const fp of p.refs.slice(0, limit)) {
     try {
       const buf = fs.readFileSync(fp);
+      if (!buf.length) throw new Error('参考图文件为空');
       const ext2 = path.extname(fp).toLowerCase();
-      out.push({ buf, mime: (ext2 === '.jpg' || ext2 === '.jpeg') ? 'image/jpeg' : (ext2 === '.webp' ? 'image/webp' : 'image/png') });
-    } catch {}
+      out.push(refAsJpeg(fp, buf, (ext2 === '.jpg' || ext2 === '.jpeg') ? 'image/jpeg' : (ext2 === '.webp' ? 'image/webp' : 'image/png')));
+    } catch (e) {
+      if (p.runMode === 'text' || p.imageOperation === 'multi') throw new Error('读不到主选参考图「' + path.basename(String(fp)) + '」，请在参考图卡重新添加');
+      try { olog('⚠️ 参考图读不到，这次没带上：' + path.basename(String(fp)) + '（可能被清理了，请在参考图卡里重新添加）', 'err'); } catch (e2) {}
+    }
   }
   return out;
 }
 const tmoOf = (p) => {
-  // 优先读参数显式传的；否则读配置里的 genTimeout（秒）；最后兜底 600 秒
+
   if (p && p.timeoutMs != null) return Number(p.timeoutMs);
   const sec = (config.gen && config.gen.genTimeout != null) ? Number(config.gen.genTimeout) : 600;
   return Math.max(30, Math.min(3600, sec)) * 1000;
 };
 const errText = (e, tmoMs) => (e && e.name === 'AbortError') ? '请求超时(' + Math.round(tmoMs / 1000) + '秒)' : ((e && e.message) || String(e));
 
-// ---- 路①：GRS 自家接口 POST /v1/api/generate（replyType:async）→ GET /v1/api/result?id= 轮询（官方文档 qmy27nhsd9.apifox.cn）----
-// 参数：gpt-image 系 aspectRatio 要像素 "WxH"（gpt-image-2 也认 "16:9"）；nano-banana 系 aspectRatio 比例 + imageSize 档位。
-// 状态：running / succeeded / failed / violation；结果 results[0].url。
+
+
+
 async function generateViaGrs(p, rv) {
   const { pixelSize, normRatio } = require('./img-size');
   const isGpt = /^gpt-image/i.test(rv.model);
+  const plan = p[originalPlan];
   const body = { model: rv.model, prompt: p.prompt, images: [], replyType: 'async' };
-  if (isGpt) body.aspectRatio = pixelSize(p.ratio, rv.effSize);
+  if (isGpt) {
+    const ratio = normRatio(p.ratio);
+    const pixelRatio = ratio === 'auto' && ['2K', '4K'].includes(rv.effSize) ? '1:1' : ratio;
+    body.aspectRatio = rv.mconf?.sizes?.length === 1 ? ratio : pixelSize(pixelRatio, rv.effSize);
+    if (rv.mconf?.outputFormat) body.outputFormat = rv.mconf.outputFormat;
+  }
   else { body.aspectRatio = normRatio(p.ratio); if (rv.effSize && rv.effSize !== 'Auto') body.imageSize = rv.effSize; }
+  if (rv.model === 'nano-banana-3' && p.transparent && !p.imageOperation) {
+    body.prompt += '\nReturn a PNG with a transparent background and preserve the subject’s alpha edges.';
+  }
   if (p.inputImage) body.images.push('data:' + (p.inputMime || 'image/jpeg') + ';base64,' + p.inputImage);
-  for (const r of readRefs(p)) body.images.push('data:' + r.mime + ';base64,' + r.buf.toString('base64'));
+  if (!plan) for (const r of readRefs(p)) body.images.push('data:' + r.mime + ';base64,' + r.buf.toString('base64'));
   const tmoMs = tmoOf(p);
-  const ctrl = new AbortController();
+  const ctrl = p[liveImageController] || new AbortController();
   const timer = tmoMs > 0 ? setTimeout(() => ctrl.abort(), tmoMs) : null;
   const H = { 'Content-Type': 'application/json; charset=utf-8', 'Authorization': 'Bearer ' + rv.key };
   try {
-    const resp = await fetch(rv.base + '/v1/api/generate', { method: 'POST', headers: H, body: Buffer.from(JSON.stringify(body), 'utf8'), signal: ctrl.signal });
-    let j = null; try { j = await resp.json(); } catch {}
-    if (!resp.ok || !j || !j.id) return { ok: false, error: 'HTTP ' + resp.status + ((j && j.error) ? ' — ' + String(j.error).slice(0, 180) : '') };
+    let j = { id: p.resumeGrsTaskId };
+    if (!j.id) {
+      if (plan) {
+        const post = () => wire.request({
+          action:'submitGrs',url:rv.base+'/v1/api/generate',headers:H,body,dir:plan.dir,
+          session:plan.session,items:plan.items
+        },ctrl.signal,p[taskPhase]);
+        let reply = await wire.submit(post,ctrl.signal,olog);
+        if (!reply.ok && await plan.onInputRejected(reply)) reply = await wire.submit(post,ctrl.signal,olog);
+        if (!reply.ok) return {ok:false,error:'GRS HTTP '+reply.status+' '+String(reply.detail || reply.task?.error || '').replaceAll(rv.key,'[Key]').slice(0,180)};
+        j=reply.task;
+      } else {
+      const resp = await fetch(rv.base + '/v1/api/generate', { method: 'POST', headers: H, body: Buffer.from(JSON.stringify(body), 'utf8'), signal: ctrl.signal });
+      j = await resp.json().catch(() => null);
+      if (!resp.ok || !j?.id) return { ok: false, error: 'HTTP ' + resp.status + (j?.error ? ' — ' + String(j.error).slice(0, 180) : '') };
+      }
+      p.onGrsTask?.(j.id);
+    }
     let st = j;
     let polls = 0, stall = 0;
+
+
+
+
+    const hardMax = tmoMs > 0 ? Infinity : 720;
     while (st.status === 'running' || !st.status) {
       await new Promise((r) => setTimeout(r, 2500));
-      // 单次轮询自己限时 20s（网关偶发挂住一次别把整张图拖死）；连续 5 次异常才放弃
+      if (ctrl.signal.aborted) return { ok: false, error: '请求超时(' + Math.round(tmoMs / 1000) + '秒)：GRS 任务 ' + j.id + ' 还没出图' };
+      if (polls >= hardMax) return { ok: false, error: '等了 30 分钟仍未出图（GRS 任务 ' + j.id + '）' };
+
       const pc = new AbortController();
       const onAbort = () => pc.abort();
       ctrl.signal.addEventListener('abort', onAbort, { once: true });
       const pt = setTimeout(() => pc.abort(), 20000);
       try {
         const q = await fetch(rv.base + '/v1/api/result?id=' + encodeURIComponent(j.id), { headers: H, signal: pc.signal });
-        st = await q.json(); stall = 0;
+        const qj = await q.json().catch(() => null);
+        if (!q.ok || !qj || typeof qj !== 'object') throw new Error('HTTP ' + q.status);
+        st = qj; stall = 0;
+        p.onProgress?.(st.progress);
       } catch (e) {
-        if (ctrl.signal.aborted) throw e;
+        if (ctrl.signal.aborted) return { ok: false, error: '请求超时(' + Math.round(tmoMs / 1000) + '秒)：GRS 任务 ' + j.id + ' 还没出图' };
         st = { status: 'running' };
         if (++stall >= 5) return { ok: false, error: '查询生成结果连续失败（任务 ' + j.id + '）' };
       } finally { clearTimeout(pt); ctrl.signal.removeEventListener('abort', onAbort); }
       if (++polls === 24) olog('⏳ GRS 任务 ' + rv.model + ' 已等 1 分钟仍在生成（' + (st.progress != null ? st.progress + '%' : '渠道未报进度') + '）…');
     }
-    if (st.status === 'violation') return { ok: false, error: '安全过滤: 渠道判定违规（' + (st.error || '') + '），建议修改提示词' };
-    if (st.status !== 'succeeded') return { ok: false, error: '生成失败: ' + (st.error || st.status || '未知') };
-    const url = st.results && st.results[0] && st.results[0].url;
-    if (!url) return { ok: false, error: '未返回图片' };
-    const { buf, mime } = await fetchImage(url, ctrl.signal);
-    return saveResult(rv, buf, mime, p.wantDataUrl);
+    if (st.status === 'violation') return { ok: false, remoteFailed: true, error: '安全过滤: 渠道判定违规（' + (st.error || '') + '），建议修改提示词' };
+    if (st.status !== 'succeeded') return { ok: false, remoteFailed: true, error: '生成失败: ' + (st.error || st.status || '未知') };
+    const results = Array.isArray(st.results) && p.singleResult ? st.results.slice(0, 1) : st.results;
+    if (!Array.isArray(results) || !results.length || results.some(r => !r?.url)) return { ok: false, error: '未返回完整图片链接' };
+    const dc = new AbortController();
+    const dt = setTimeout(() => dc.abort(), 90000);
+    try {
+      if (plan) return await wire.request({action:'download',dir:plan.dir,url:results[0].url}, dc.signal);
+      const saved = [];
+      for (const result of results) {
+        const { buf, mime } = await fetchImage(result.url, dc.signal);
+        const image = saveResult(rv, buf, mime, p.wantDataUrl && !saved.length);
+        if (mime === 'image/gif') {
+          image.gifFile = image.file;
+          image.file = await ctx.imgwork.prepareForReturn(image.gifFile, 'png');
+        }
+        saved.push(image);
+      }
+      return saved.length === 1 ? saved[0] : { ...saved[0], files: saved.map(image => image.file) };
+    } catch (e) {
+      return { ok: false, error: '图已生成但下载失败（GRS 任务 ' + j.id + '）：' + errText(e, 90000) };
+    } finally { clearTimeout(dt); }
   } catch (e) {
     return { ok: false, error: errText(e, tmoMs) };
   } finally { clearTimeout(timer); }
 }
 
-// ---- 路②：OpenAI 图片接口（AJI gpt-image 系；supported_endpoint_types 只有 openai）----
-// 无输入图：POST /v1/images/generations（JSON）；有输入图/参考图：POST /v1/images/edits（multipart，image[] 多张）。
-// size="WxH"（或 auto）；回包 data[0].b64_json（AJI generations 带）或 data[0].url（edits 只回 url）。真机四组 200。
+
+
+
+function isRhImage(rv) {
+  return /^cus_/.test(rv.prov) && /^(rh|rhpool)$/i.test((rv.meta.label || '').trim()) && /nano[-_]?banana|gemini[a-z0-9._-]*image/i.test(rv.model)
+}
 async function generateViaOpenAI(p, rv) {
   const { normRatio, pixelSize } = require('./img-size');
-  const fields = { model: rv.model, prompt: p.prompt, n: 1 };
-  if (rv.meta.rhpool && GEMINI_IMAGE_MODEL.test(rv.model)) {
+  const fields = {model:rv.model, prompt:p.prompt, n:1};
+  if (isRhImage(rv)) {
     const ratio = normRatio(p.ratio);
     if (ratio !== 'auto') fields.aspect_ratio = ratio;
     if (/^[124]k$/i.test(rv.effSize)) fields.resolution = rv.effSize.toLowerCase();
-  } else {
-    fields.size = pixelSize(p.ratio, rv.effSize);
-  }
-  if (supportsImageBackground(rv)) {
-    const transparent = p.background === 'transparent' || (p.background == null && p.transparent);
-    if (transparent) {
-      fields.background = 'transparent';
-      fields.output_format = 'png';
-    } else if (p.background != null) {
-      fields.background = 'opaque';
-    }
-  }
+  } else fields.size = pixelSize(p.ratio, rv.effSize);
   const imgs = [];
   if (p.inputImage) imgs.push({ buf: Buffer.from(p.inputImage, 'base64'), mime: p.inputMime || 'image/jpeg' });
   imgs.push(...readRefs(p));
@@ -387,7 +586,7 @@ async function generateViaOpenAI(p, rv) {
       });
     } else {
       const fd = new FormData();
-      for (const [key, value] of Object.entries(fields)) fd.append(key, value);
+      for (const [key,value] of Object.entries(fields)) fd.append(key,String(value));
       imgs.forEach((im, i) => fd.append('image[]', new Blob([im.buf], { type: im.mime }), 'img' + i + (im.mime === 'image/png' ? '.png' : '.jpg')));
       resp = await fetch(rv.base + '/v1/images/edits', { method: 'POST', headers: { 'Authorization': 'Bearer ' + rv.key }, body: fd, signal: ctrl.signal });
     }
@@ -399,111 +598,337 @@ async function generateViaOpenAI(p, rv) {
     const d = j && j.data && j.data[0];
     if (!d) return { ok: false, error: '未返回图片' };
     if (d.b64_json) { const buf = Buffer.from(d.b64_json, 'base64'); return saveResult(rv, buf, buf[0] === 0xff ? 'image/jpeg' : 'image/png', p.wantDataUrl); }
-    if (d.url) { const { buf, mime } = await fetchImage(d.url, ctrl.signal); return saveResult(rv, buf, mime, p.wantDataUrl); }
+    if (d.url) { const { buf, mime } = await fetchImageOwn(d.url); return saveResult(rv, buf, mime, p.wantDataUrl); }
     return { ok: false, error: '未返回图片' };
   } catch (e) {
     return { ok: false, error: errText(e, tmoMs) };
   } finally { clearTimeout(timer); }
 }
-// ---- 路②b：影策等使用 /v1/chat/completions 的渠道 ----
-// 请求：messages[0].content = [text, image_url...]（传图即图生图）；回包优先取 message.images[].image_url.url（new-api 系标准），
-// 兑底从 content 文本里抓 data:image/... 或图片直链。生图请求恒 stream:false。
-async function generateViaChat(p, rv) {
+
+
+
+
+
+const { agnesRatios: AGNES_IMG_RATIOS } = require('../image-options');
+const ratioVal = (r) => { const m = /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(String(r || '')); return m ? Number(m[1]) / Number(m[2]) : 0; };
+function nearestOfRatios(r, list) {
+  const v = ratioVal(r);
+  if (!v) return list[0];
+  let best = list[0], bd = Infinity;
+  for (const x of list) { const d = Math.abs(Math.log(ratioVal(x) / v)); if (d < bd) { bd = d; best = x; } }
+  return best;
+}
+ctx.nearestOfRatios = nearestOfRatios;
+
+
+const EVOLINK_UPLOAD_URL = 'https://files-api.evolink.ai/api/v1/files/upload/base64';
+const EVOLINK_STREAM_UPLOAD_URL = 'https://files-api.evolink.ai/api/v1/files/upload/stream';
+const EVOLINK_UPSCALE_INPUT_LIMIT = 20_000_000;
+
+
+const EVOLINK_BG_MODELS = [/^gemini-nano-banana-3$/i, /^doubao-seedream-5\.5$/i];
+async function prepareEvolinkUpscale(buf, mime, signal) {
+  if (buf.length <= EVOLINK_UPSCALE_INPUT_LIMIT) return { buf, mime };
+  let fallbackReason = '无损 WebP 仍超过 20 MB';
+  try {
+    const lossless = await ctx.imgwork.losslessWebpForUpload(buf, mime, EVOLINK_UPSCALE_INPUT_LIMIT, signal);
+    if (lossless) {
+      olog('▶ EvoLink 超分上传原尺寸无损 WebP · ' + (lossless.length / 1e6).toFixed(2) + ' MB');
+      return { buf: lossless, mime: 'image/webp' };
+    }
+  } catch (e) {
+    signal?.throwIfAborted();
+    fallbackReason = '无损编码未完成：' + e.message;
+  }
+  const image = nativeImage.createFromBuffer(buf);
+  if (image.isEmpty()) throw new Error('超分源图无法读取');
+  const encoded = asJpeg(buf, mime, image);
+  if (encoded.mime !== 'image/jpeg') {
+    const webp = await ctx.imgwork.encodeWebpForUpload(buf, EVOLINK_UPSCALE_INPUT_LIMIT);
+    if (webp.length > EVOLINK_UPSCALE_INPUT_LIMIT) throw new Error('EvoLink 超分每张输入上限 20 MB。这张透明图编码后仍超过上限，请选用体积更小的透明源图');
+    olog('▶ EvoLink 超分 · ' + fallbackReason + '，回退到原尺寸带透明通道的有损 WebP');
+    return { buf: webp, mime: 'image/webp' };
+  }
+  if (!encoded.buf.length) throw new Error('超分源图编码失败');
+  if (encoded.buf.length > EVOLINK_UPSCALE_INPUT_LIMIT) {
+    throw new Error('EvoLink 超分每张输入上限 20 MB。请使用相同像素尺寸、文件体积更小的图片');
+  }
+  olog('▶ EvoLink 超分 · ' + fallbackReason + '，回退到原尺寸 JPEG');
+  return encoded;
+}
+
+async function evolinkUpload(key, buf, mime = 'image/jpeg', upscaleSignal) {
+  const headers = { Authorization: 'Bearer ' + key };
+  let body, uploadUrl;
+  if (upscaleSignal) {
+    const prepared = await prepareEvolinkUpscale(buf, mime, upscaleSignal);
+    const extension = { 'image/png': 'png', 'image/webp': 'webp' }[prepared.mime] || 'jpg';
+    body = new FormData();
+    body.append('file', new Blob([prepared.buf], { type: prepared.mime }), 'source.' + extension);
+    uploadUrl = EVOLINK_STREAM_UPLOAD_URL;
+  } else {
+    headers['Content-Type'] = 'application/json; charset=utf-8';
+    body = Buffer.from(JSON.stringify({ base64_data: 'data:' + mime + ';base64,' + buf.toString('base64') }), 'utf8');
+    uploadUrl = EVOLINK_UPLOAD_URL;
+  }
+  const timeout = AbortSignal.timeout(60000);
+  const resp = await fetch(uploadUrl, {
+    method: 'POST', headers, body,
+    signal: upscaleSignal ? AbortSignal.any([upscaleSignal, timeout]) : timeout,
+  });
+  let j = null; try { j = await resp.json(); } catch {}
+  if (!resp.ok || (j && j.success === false)) {
+    const msg = (j && (j.msg || (j.error && j.error.message))) || '';
+    if (upscaleSignal && resp.status === 413) throw new Error('EvoLink 文件服务拒绝了超分源图（HTTP 413），请使用更小的文件');
+    throw new Error('参考图上传失败 HTTP ' + resp.status + (msg ? ' — ' + String(msg).slice(0, 120) : ''));
+  }
+  const d = (j && j.data) || {};
+  const url = d.file_url || d.download_url;
+  if (!url) throw new Error('参考图上传没拿到链接');
+  return url;
+}
+function evolinkRatio(ratio) {
+  const r = String(ratio || 'Auto');
+  if (!r || r === 'Auto') return 'auto';
+  return r;
+}
+async function generateViaEvolink(p, rv) {
+  const tmoMs = tmoOf(p);
+  const ctrl = p[liveImageController] || new AbortController();
+  const timer = tmoMs > 0 ? setTimeout(() => ctrl.abort(), tmoMs) : null;
+  const H = { 'Content-Type': 'application/json; charset=utf-8', 'Authorization': 'Bearer ' + rv.key };
+  const actions = rv.meta.imageActions?.[rv.model];
+  const isLayerize = p.imageOperation === 'split' && actions?.split === 'seedream';
+  const isUpscale = p.imageOperation === 'upscale' || /-upscale$/i.test(rv.model);
+  const isSvg = p.imageOperation === 'svg' || /-svg$/i.test(rv.model);
+
+  const req = async (url, opt, ms) => {
+    if (ctrl.signal.aborted) throw new Error('请求已停止');
+    const c = new AbortController();
+    const on = () => c.abort();
+    ctrl.signal.addEventListener('abort', on, { once: true });
+    const t = ms ? setTimeout(() => c.abort(), ms) : null;
+    try { return await fetch(url, Object.assign({}, opt, { signal: c.signal })); }
+    finally { if (t) clearTimeout(t); ctrl.signal.removeEventListener('abort', on); }
+  };
+  const submit = async () => {
+    const plan = p[originalPlan];
+    const urls = plan ? await wire.upload(plan, false, rv.key, ctrl.signal) : [];
+    if (!plan) {
+    const input = p.inputBuffer || (p.inputImage && Buffer.from(p.inputImage, 'base64'));
+    if (input) urls.push(await evolinkUpload(rv.key, input, p.inputMime, isUpscale ? ctrl.signal : undefined));
+    if (p.guideFile) urls.push(await evolinkUpload(rv.key, await fs.promises.readFile(p.guideFile), 'image/png'));
+    for (const r of readRefs(p)) urls.push(await evolinkUpload(rv.key, r.buf, r.mime));
+    }
+
+
+
+
+
+    const body = { model: p.imageOperation === 'upscale' ? rv.model + '-upscale' : p.imageOperation === 'svg' ? rv.model + '-svg' : rv.model };
+    if (!isUpscale) body.prompt = p.prompt;
+    if (!isUpscale && !isLayerize) body.size = evolinkRatio(p.ratio);
+    if (rv.effSize && rv.effSize !== 'Auto') body.quality = rv.effSize;
+    if (urls.length) body.image_urls = urls;
+    if (isLayerize && rv.model === 'doubao-seedream-5.5-layerize') body.n = 8;
+    if (!isUpscale && actions?.thinking?.includes(p.thinking)) body.model_params = { thinking_level: p.thinking };
+
+
+
+    if (!isUpscale && !isSvg && EVOLINK_BG_MODELS.some((re) => re.test(String(rv.model || '')))) {
+      body.background = ['split', 'multi'].includes(p.imageOperation) ? 'auto' : p.transparent ? 'transparent' : 'opaque';
+    }
+    olog('▶ EvoLink 提交 ' + rv.model + ' · ' + rv.effSize + (isLayerize ? ' · 图层拆分' : body.size ? ' · 比例 ' + body.size : ' · 只放大') + (urls.length ? ' · 参考图 ' + urls.length + ' 张' : '') + (body.background === 'transparent' ? ' · 透明底' : ''));
+
+    const resp = await req(rv.base + '/v1/images/generations', { method: 'POST', headers: H, body: Buffer.from(JSON.stringify(body), 'utf8') });
+    let j = null; try { j = await resp.json(); } catch {}
+    if (!resp.ok || !j || !j.id) {
+      const msg = (j && j.error && (j.error.message || j.error.code)) || (j && j.message) || '';
+      if (resp.status === 402) return { ok: false, error: '余额不足（EvoLink：' + (msg || 'insufficient quota') + '）' };
+      if (resp.status === 401) return { ok: false, error: 'Key 不对或已经失效（EvoLink）' };
+      return { ok:false, status:resp.status, detail:String(msg), retryMs:Number(resp.headers?.get?.('retry-after'))*1000, error: 'HTTP ' + resp.status + (msg ? ' — ' + String(msg).slice(0, 180) : '') };
+    }
+    return { ok: true, state: j };
+  };
+  try {
+    let tid = p.resumeEvolinkTaskId, st = { status: 'pending' };
+    if (!tid) {
+      const submitted = p[originalPlan] ? await wire.submit(submit,ctrl.signal,olog) : await submit();
+      if (!submitted.ok) return submitted;
+      p[taskPhase]?.('waiting');
+      st = submitted.state;
+      tid = st.id;
+      if (p.onEvolinkTask) p.onEvolinkTask(tid);
+    }
+    let polls = 0, stall = 0;
+    while (st.status === 'pending' || st.status === 'processing' || !st.status) {
+      await new Promise((r) => setTimeout(r, 2500));
+      if (ctrl.signal.aborted) return { ok: false, error: '请求超时(' + Math.round(tmoMs / 1000) + '秒)：EvoLink 任务 ' + tid + ' 还没出图' };
+      if (polls >= 720) return { ok: false, error: '等了 30 分钟仍未出图（EvoLink 任务 ' + tid + '）' };
+      try {
+        const q = await req(rv.base + '/v1/tasks/' + encodeURIComponent(tid), { headers: H }, 20000);
+        const qj = await q.json().catch(() => null);
+        if (!q.ok || !qj || typeof qj !== 'object') throw new Error('HTTP ' + q.status);
+        st = qj; stall = 0;
+        p.onProgress?.(st.progress);
+      } catch (e) {
+        if (ctrl.signal.aborted) return { ok: false, error: '请求超时(' + Math.round(tmoMs / 1000) + '秒)：EvoLink 任务 ' + tid + ' 还没出图' };
+        if (++stall >= 5) return { ok: false, error: '查询生成结果连续失败（EvoLink 任务 ' + tid + '）' };
+      }
+      if (++polls === 24) olog('⏳ EvoLink 任务 ' + rv.model + ' 已等 1 分钟仍在生成（' + (st.progress != null ? st.progress + '%' : '渠道未报进度') + '）…');
+    }
+    if (st.status !== 'completed') {
+      const em = (st.error && (st.error.message || st.error.code)) || st.status || '未知';
+      return { ok: false, remoteFailed: ['failed', 'cancelled', 'canceled'].includes(st.status), error: '生成失败: ' + String(em).slice(0, 180) };
+    }
+    if (isLayerize) return await saveSeedreamLayers(rv, st.result_data, ctrl.signal);
+    const list = [];
+    if (Array.isArray(st.results)) for (const u of st.results) if (typeof u === 'string') list.push(u);
+    if (!list.length && Array.isArray(st.result_data)) for (const d of st.result_data) if (d && (d.url || d.image_url)) list.push(d.url || d.image_url);
+
+    const bitmaps = list.filter((u) => /\.(png|jpe?g|webp)(\?|#|$)/i.test(u));
+    const use = p.singleResult ? bitmaps.slice(0, 1) : bitmaps;
+    if (!use.length) return { ok: false, error: list.length ? '这个模型返回的是 SVG（不是位图），当前不能贴回' : '未返回图片' };
+
+    const files = [];
+    let svgFile;
+    if (isSvg && p.imageOperation === 'svg') {
+      const url = list.find((u) => /\.svg(\?|#|$)/i.test(u));
+      if (url) {
+        const svg = await fetch(url, { signal: AbortSignal.timeout(30000) });
+        if (!svg.ok) throw new Error('SVG 下载失败 HTTP ' + svg.status);
+        svgFile = saveResult(rv, Buffer.from(await svg.arrayBuffer()), 'image/svg+xml', false).file;
+      }
+    }
+    let firstDataUrl = null, transferTimes;
+    for (const u of use) {
+      const dc = new AbortController(); const dt = setTimeout(() => dc.abort(), 90000);
+      try {
+        if (p[originalPlan]) {
+          const result = await wire.request({action:'download',url:u,dir:genDir()},dc.signal);
+          files.push(result.file);transferTimes=result.transferTimes;
+          continue;
+        }
+        const { buf, mime } = await fetchImage(u, dc.signal);
+        const s = saveResult(rv, buf, mime, !!p.wantDataUrl);
+        if (s.ok) { files.push(s.file); if (!firstDataUrl && s.dataUrl) firstDataUrl = s.dataUrl; }
+      } catch (e) {
+        if (!files.length || p.imageOperation === 'multi') return { ok: false, error: '图已生成但下载失败（EvoLink 任务 ' + tid + '）：' + errText(e, 90000) };
+      } finally { clearTimeout(dt); }
+    }
+    if (!files.length) return { ok: false, error: '未返回图片' };
+    const out = { ok: true, file: files[0], files, svgFile, transferTimes };
+    if (firstDataUrl) out.dataUrl = firstDataUrl;
+    return out;
+  } catch (e) {
+    return { ok: false, error: errText(e, tmoMs) };
+  } finally { clearTimeout(timer); }
+}
+
+async function generateViaAgnes(p, rv) {
   const imgs = [];
-  if (p.inputImage) imgs.push({ buf: Buffer.from(p.inputImage, 'base64'), mime: p.inputMime || 'image/jpeg' });
-  imgs.push(...readRefs(p));
-  const content = [{ type: 'text', text: p.prompt }];
-  for (const im of imgs) content.push({ type: 'image_url', image_url: { url: 'data:' + im.mime + ';base64,' + im.buf.toString('base64') } });
-  // New API v1.0.0-rc.44（影策部署版）只读取 extra_body.google.image_config。
-  // 顶层 camelCase/snake_case 另供新版 New API 与 OpenRouter 兼容。
-  const imageConfig = {};
-  if (['1K', '2K', '4K'].includes(rv.effSize)) imageConfig.imageSize = rv.effSize;
-  if (p.ratio && p.ratio !== 'Auto') imageConfig.aspectRatio = p.ratio;
-  const body = { model: rv.requestModel || rv.model, messages: [{ role: 'user', content }], stream: false };
-  if (Object.keys(imageConfig).length) {
-    body.imageConfig = imageConfig;
-    body.image_config = {};
-    if (imageConfig.imageSize) body.image_config.image_size = imageConfig.imageSize;
-    if (imageConfig.aspectRatio) body.image_config.aspect_ratio = imageConfig.aspectRatio;
-    body.extra_body = { google: { image_config: { ...body.image_config } } };
+  if (p.inputImage) imgs.push('data:' + (p.inputMime || 'image/jpeg') + ';base64,' + p.inputImage);
+  for (const r of readRefs(p)) imgs.push('data:' + r.mime + ';base64,' + r.buf.toString('base64'));
+  const body = { model: rv.model, prompt: p.prompt, size: rv.effSize && rv.effSize !== 'Auto' ? rv.effSize : '2K', ratio: nearestOfRatios(p.ratio, AGNES_IMG_RATIOS) };
+  if (imgs.length) body.extra_body = { image: imgs, response_format: 'b64_json' };
+  else body.return_base64 = true;
+  const tmoMs = tmoOf(p);
+  const ctrl = new AbortController();
+  const timer = tmoMs > 0 ? setTimeout(() => ctrl.abort(), tmoMs) : null;
+  try {
+    const resp = await fetch(rv.base + '/v1/images/generations', {
+      method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8', 'Authorization': 'Bearer ' + rv.key },
+      body: Buffer.from(JSON.stringify(body), 'utf8'), signal: ctrl.signal,
+    });
+    let j = null; try { j = await resp.json(); } catch {}
+    if (!resp.ok) {
+      const detail = (j && j.error && (j.error.message || j.error.type || (typeof j.error === 'string' ? j.error : ''))) || (j && j.message) || '';
+      return { ok: false, error: 'HTTP ' + resp.status + (detail ? ' — ' + String(detail).slice(0, 180) : '') };
+    }
+    const d = j && j.data && j.data[0];
+    if (!d) return { ok: false, error: '未返回图片' };
+    if (d.b64_json) { const buf = Buffer.from(d.b64_json, 'base64'); return saveResult(rv, buf, buf[0] === 0xff ? 'image/jpeg' : 'image/png', p.wantDataUrl); }
+    if (d.url) { const { buf, mime } = await fetchImageOwn(d.url); return saveResult(rv, buf, mime, p.wantDataUrl); }
+    return { ok: false, error: '未返回图片' };
+  } catch (e) {
+    return { ok: false, error: errText(e, tmoMs) };
+  } finally { clearTimeout(timer); }
+}
+
+
+
+
+
+async function generateViaVolc(p, rv) {
+  const { BASE_V3, volcSize, volcErr } = require('./volc');
+  const mc = rv.mconf || {};
+  const imgs = [];
+  if (p.inputImage) imgs.push('data:' + (p.inputMime || 'image/jpeg') + ';base64,' + p.inputImage);
+  for (const r of readRefs(p)) imgs.push('data:' + r.mime + ';base64,' + r.buf.toString('base64'));
+  const split = p.imageOperation === 'split' && rv.meta.imageActions?.[rv.model]?.split === 'seedream';
+  const body = { model: rv.model, prompt: p.prompt, size: split ? rv.effSize : volcSize(p.ratio, rv.effSize, mc.px), response_format: 'b64_json', watermark: false };
+  if (imgs.length) { const use = imgs.slice(0, mc.maxRefs || 10); body.image = use.length === 1 ? use[0] : use; }
+  if (mc.seq) body.sequential_image_generation = 'disabled';
+  if (split) {
+    body.layer_decomposition = true;
+    body.output_format = 'png';
+    if (rv.model === 'doubao-seedream-5-5-261028') body.layer_decomposition_options = { max_images: 8 };
   }
   const tmoMs = tmoOf(p);
   const ctrl = new AbortController();
   const timer = tmoMs > 0 ? setTimeout(() => ctrl.abort(), tmoMs) : null;
   try {
-    const resp = await fetch(rv.base + '/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Authorization': 'Bearer ' + rv.key },
-      body: Buffer.from(JSON.stringify(body), 'utf8'),
-      signal: ctrl.signal,
+    const resp = await fetch(rv.base + BASE_V3 + '/images/generations', {
+      method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8', 'Authorization': 'Bearer ' + rv.key },
+      body: Buffer.from(JSON.stringify(body), 'utf8'), signal: ctrl.signal,
     });
     let j = null; try { j = await resp.json(); } catch {}
-    if (!resp.ok) {
-      const detail = (j && j.error && (j.error.message || j.error.type)) || (j && j.message) || '';
-      // 仅端点明确不支持时切换协议，避免生成完成后重复请求。
-      if ([404, 405, 501].includes(resp.status)) return generateViaGemini(p, rv);
-      return { ok: false, error: 'HTTP ' + resp.status + (detail ? ' — ' + String(detail).slice(0, 180) : '') };
-    }
-    const msg = (j && j.choices && j.choices[0] && j.choices[0].message) || {};
-    const pickUrl = (x) => !x ? '' : (typeof x === 'string' ? x
-      : ((x.image_url && (typeof x.image_url === 'string' ? x.image_url : x.image_url.url)) || x.url || ''));
-    const outUrls = (Array.isArray(msg.images) ? msg.images.map(pickUrl) : []).filter(Boolean);
-    // 按响应结构识别协议，中转可能返回 Gemini 原生结构或 OpenAI 多模态数组。
-    const candidates = (j && Array.isArray(j.candidates)) ? j.candidates : [];
-    for (const candidate of candidates) {
-      for (const part of (candidate.content && candidate.content.parts) || []) {
-        const inline = part.inlineData || part.inline_data;
-        if (inline && inline.data) outUrls.push('data:' + (inline.mimeType || inline.mime_type || 'image/png') + ';base64,' + inline.data);
-      }
-    }
-    for (const item of (Array.isArray(msg.content) ? msg.content : [])) {
-      const url = pickUrl(item);
-      if (url) outUrls.push(url);
-    }
-    for (const item of (j && Array.isArray(j.data) ? j.data : [])) {
-      if (item.b64_json) outUrls.push('data:image/png;base64,' + item.b64_json);
-      else if (item.url) outUrls.push(item.url);
-    }
-    const txt = typeof msg.content === 'string' ? msg.content
-      : (Array.isArray(msg.content) ? msg.content.map((c) => (c && c.text) || '').join('\n') : '');
-    if (!outUrls.length) {
-      const m = txt.match(/data:image\/[a-z.+]+;base64,[A-Za-z0-9+\/=]+|!\[[^\]]*\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s)"']+\.(?:png|jpe?g|webp)[^\s)"']*/i);
-      if (m) outUrls.push(m[1] || m[0]);
-    }
-    if (!outUrls.length) {
-      const reason = candidates[0] && candidates[0].finishReason;
-      return { ok: false, error: '未返回图片（已检查OpenAI/Gemini响应）' + (reason ? '；结束原因: ' + reason : '') + (txt ? '；模型回复: ' + txt.slice(0, 150) : '') };
-    }
-    let buf, mime;
-    if (/^data:/i.test(outUrls[0])) {
-      const mm = outUrls[0].match(/^data:([^;]+);base64,([\s\S]*)$/);
-      mime = (mm && mm[1]) || 'image/png';
-      buf = Buffer.from((mm && mm[2]) || '', 'base64');
-    } else {
-      ({ buf, mime } = await fetchImage(outUrls[0], ctrl.signal));
-    }
-    return saveResult(rv, buf, mime, p.wantDataUrl);
+    if (!resp.ok || (j && j.error && !(j.data && j.data.length))) return { ok: false, error: volcErr(j, resp.status).text };
+    if (split) return await saveSeedreamLayers(rv, j?.data, ctrl.signal);
+    const d = j && j.data && j.data[0];
+    if (!d) return { ok: false, error: '未返回图片' };
+    if (d.error) return { ok: false, error: volcErr({ error: d.error }, resp.status).text };
+    if (d.b64_json) { const buf = Buffer.from(d.b64_json, 'base64'); return saveResult(rv, buf, buf[0] === 0xff ? 'image/jpeg' : 'image/png', p.wantDataUrl); }
+    if (d.url) { const { buf, mime } = await fetchImageOwn(d.url); return saveResult(rv, buf, mime, p.wantDataUrl); }
+    return { ok: false, error: '未返回图片' };
   } catch (e) {
     return { ok: false, error: errText(e, tmoMs) };
   } finally { clearTimeout(timer); }
 }
-// ---- 路③：Gemini 兼容 generateContent（老路，三渠道通用）----
-async function generateViaGemini(p, rv) {
-  const model = rv.model;
-  const base = rv.base, key = rv.key;
 
-  const generationConfig = { responseModalities: ['IMAGE', 'TEXT'], temperature: 0.8, topP: 0.95, maxOutputTokens: 8192 };
+
+async function generateViaGemini(p, rv) {
+  const base = rv.base, key = rv.key;
+  const official = rv.prov === 'google';
+  const split = ['split', 'multi'].includes(p.imageOperation);
+
+  const generationConfig = { responseModalities: ['IMAGE', 'TEXT'] };
+  if (!official && !split && !p[liveImageController]) Object.assign(generationConfig, { temperature: 0.8, topP: 0.95, maxOutputTokens: 8192 });
   const imageConfig = {};
-  if (rv.effSize && rv.effSize !== 'Auto') imageConfig.imageSize = rv.effSize;
-  if (p.ratio && p.ratio !== 'Auto') imageConfig.aspectRatio = p.ratio;
+
+
+
+  if (rv.effSize && rv.effSize !== 'Auto' && !(rv.mconf && rv.mconf.noSizeParam)) imageConfig.imageSize = rv.effSize;
+
+
+  if (p.ratio && p.ratio !== 'Auto') imageConfig.aspectRatio = ({ '2.35:1': '21:9', '1:2.35': '9:16' })[p.ratio] || p.ratio;
+
+
+  if (!official && imageConfig.imageSize === '8K' && !imageConfig.aspectRatio) imageConfig.aspectRatio = '1:1';
+  if (official && rv.mconf.transparent) imageConfig.background = p.transparent ? 'TRANSPARENT' : 'OPAQUE';
+  if (official && rv.meta.imageActions?.[rv.model]?.thinking?.includes(p.thinking)) {
+    generationConfig.thinkingConfig = { thinkingLevel: p.thinking === 'min' ? 'MINIMAL' : p.thinking.toUpperCase() };
+  }
   if (Object.keys(imageConfig).length) generationConfig.imageConfig = imageConfig;
 
-  // parts结构（老插件同款）：文字 → 选区输入图(img2img) → 参考图
+
   const parts = [{ text: p.prompt }];
   if (p.inputImage) {
     parts.push({ inlineData: { mimeType: p.inputMime || 'image/jpeg', data: p.inputImage } });
   }
-  for (const ref of readRefs(p)) {
+  const maxRefs = official ? rv.mconf.maxRefs - (p.inputImage ? 1 : 0) : 12;
+  const plan = p[originalPlan];
+  if (!plan) for (const ref of readRefs(p, maxRefs)) {
     parts.push({ inlineData: { mimeType: ref.mime, data: ref.buf.toString('base64') } });
   }
   const body = {
@@ -511,64 +936,162 @@ async function generateViaGemini(p, rv) {
     generationConfig,
   };
 
-  const ctrl = new AbortController();
-  // timeoutMs=0 表示不设超时（打光等长任务用）；未传则走 tmoOf（读 config.gen.genTimeout，默认600秒）
-  // ⚠0919 修：原来这里硬编码 180000，导致生图卡设置了 3600 秒，走 Gemini 兼容接口的渠道仍 180 秒被截断
+  const ctrl = p[liveImageController] || new AbortController();
+
+
   const tmoMs = tmoOf(p);
   const timer = tmoMs > 0 ? setTimeout(() => ctrl.abort(), tmoMs) : null;
-  try {
-    const resp = await fetch(`${base}/v1beta/models/${rv.requestModel}:generateContent`, {
+  let sentBytes = 0, receivedHeaders = false;
+  const post = async () => {
+    const requestModel = split ? encodeURIComponent(rv.requestModel) : rv.requestModel;
+    const url = `${base}/v1beta/models/${requestModel}:generateContent`;
+    if (plan) {
+      const officialFiles = official ? await wire.upload(plan, true, key, ctrl.signal) : [];
+      const transferNote = plan.note;
+      const result = await wire.request({
+        url,dir:plan.dir,session:plan.session,items:official?[]:plan.items,official,wireLimit:plan.wireLimit,
+        body:{generationConfig,contents:[{role:'user',parts:[...parts,...officialFiles]}]},
+        headers:{'Content-Type':'application/json; charset=utf-8',...(official?{'x-goog-api-key':key}:{Authorization:'Bearer '+key})}
+      },ctrl.signal,p[taskPhase]);
+      result.transferNote = transferNote;
+      sentBytes = result.bytes;
+      receivedHeaders = true;
+      return result;
+    }
+    const requestBody = Buffer.from(JSON.stringify(body), 'utf8');
+    sentBytes = requestBody.length;
+    receivedHeaders = false;
+    const resp = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Authorization': 'Bearer ' + key },
-      // ⚠body必须UTF-8字节：JSON.stringify不转义中文，裸字符串含非ASCII(如"动"=21160)会被某些fetch
-      // 当ByteString转换抛"Cannot convert argument to a ByteString"（0907与chat/autofix同源，批量生成粒子图易中）。
-      body: Buffer.from(JSON.stringify(body), 'utf8'),
+      headers: { 'Content-Type': 'application/json; charset=utf-8', ...(official ? { 'x-goog-api-key': key } : { 'Authorization': 'Bearer ' + key }) },
+      redirect: official ? 'error' : 'follow',
+
+
+      body: requestBody,
       signal: ctrl.signal,
     });
+    receivedHeaders = true;
     if (!resp.ok) {
       let detail = '';
       try {
         const j = await resp.json();
         detail = (j.error && (j.error.message || j.error.type)) || j.message || '';
       } catch {}
-      return { ok: false, error: `HTTP ${resp.status}${detail ? ' — ' + String(detail).slice(0, 180) : ''}` };
+      return { ok: false, status: resp.status, detail, data: null };
     }
-    const data = await resp.json();
+    return { ok: true, status: resp.status, detail: '', data: await resp.json() };
+  };
+  try {
+    const dispatch = () => plan ? wire.submit(post,ctrl.signal,olog) : post();
+    let got = await dispatch();
+
+    if (plan && !got.ok && await plan.onInputRejected(got)) got=await dispatch();
+
+
+    if (!official && !p[liveImageController] && !got.ok && got.status === 400 && /maxOutputTokens|max_output_tokens/i.test(got.detail || '')) {
+      delete generationConfig.maxOutputTokens;
+      olog('⚠ 该模型不认 maxOutputTokens，已去掉它重发一次（' + String(got.detail).slice(0, 80) + '）', 'err');
+      got = await post();
+    }
+    if (!got.ok) {
+      const detail = got.detail ? got.detail.replaceAll(key, '[Key]') : got.detail;
+      return { ok: false, error: `HTTP ${got.status}${detail ? ' — ' + String(detail).slice(0, 180) : ''}` };
+    }
+    if (plan) return got;
+    const data = got.data;
 
     if (data.promptFeedback && data.promptFeedback.blockReason) {
       return { ok: false, error: '安全过滤(输入): ' + data.promptFeedback.blockReason + '，建议修改提示词' };
     }
     const cand = data.candidates && data.candidates[0];
-    if (cand && cand.finishReason === 'SAFETY') {
-      return { ok: false, error: '安全过滤(输出): 生成被中断，建议修改提示词' };
+
+
+    if (cand && /^(SAFETY|IMAGE_SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII|IMAGE_PROHIBITED_CONTENT)$/.test(String(cand.finishReason || ''))) {
+      return { ok: false, error: '安全过滤(输出): 生成被拦截（' + cand.finishReason + '），建议修改提示词' };
     }
-    const part = cand && cand.content && cand.content.parts && cand.content.parts.find((x) => x.inlineData);
-    if (!part) {
-      const txtPart = cand && cand.content && cand.content.parts && cand.content.parts.find((x) => x.text);
+
+    const partsAll = split ? (data.candidates || []).flatMap((c) => c.content?.parts || []) : cand?.content?.parts || [];
+    const imgs = partsAll.filter((x) => x && (!(official || split) || !x.thought))
+      .map((x) => x.inlineData || x.inline_data).filter((x) => x?.data);
+    if (!imgs.length) {
+      const txtPart = partsAll.find((x) => x && x.text && (!official || !x.thought));
       const txt = txtPart ? txtPart.text : '';
       return { ok: false, error: '未返回图片' + (txt ? '；模型回复: ' + txt.slice(0, 150) : '') };
     }
 
-    const b64 = part.inlineData.data;
-    const mime = part.inlineData.mimeType || 'image/png';
-    return saveResult(rv, Buffer.from(b64, 'base64'), mime, p.wantDataUrl);
+    const outs = (p.singleResult ? imgs.slice(0, 1) : imgs).map((part) => saveResult(rv, Buffer.from(part.data, 'base64'), part.mimeType || part.mime_type || 'image/png', p.wantDataUrl));
+    if (outs.length === 1) return outs[0];
+    return {
+      ok: true,
+      file: outs[0].file,
+      dataUrl: outs[0].dataUrl,
+      files: outs.map((o) => o.file),
+      dataUrls: outs.map((o) => o.dataUrl),
+    };
   } catch (e) {
+    if (plan && e.message?.includes(key)) return {ok:false,error:e.message.replaceAll(key,'[Key]')};
+    const code = e.cause?.code || e.code;
+    if (e.message === 'fetch failed' || ['UND_ERR_SOCKET', 'ECONNRESET', 'EPIPE'].includes(code)) {
+      receivedHeaders ||= !!e.receivedHeaders;
+      ctx.dlog('[生图连接] ' + rv.meta.label + ' ' + rv.requestModel + ' · 计划请求体 ' + (sentBytes || e.plannedBytes || 0) + ' 字节 · ' + (receivedHeaders ? '收到响应头' : '未收到响应头') + ' · ' + (code || e.name));
+      if (['UND_ERR_SOCKET', 'ECONNRESET', 'EPIPE'].includes(code)) {
+        return { ok: false, error: rv.meta.label + (receivedHeaders ? ' 回图连接中断，响应未收完整' : ' 连接中断，未收到生成接口的响应') + '。可先核对渠道记录再决定是否重试' };
+      }
+    }
     return { ok: false, error: e.name === 'AbortError' ? '请求超时(' + Math.round(tmoMs / 1000) + '秒)' : (e.message || String(e)) };
   } finally {
     clearTimeout(timer);
   }
 }
-ipcMain.handle('ai-generate', (_e, p) => generateOne(Object.assign({ wantDataUrl: true }, p)));   // 页面直调要 dataUrl 预览（打光卡法线/深度）
-ctx.generateOne = generateOne;   // 打光等模块从主进程直调（带olog与自定义超时）
 
-// ---------- 生图任务中心：全局注册表，进度卡实时订阅 ----------
-// status: running(生成中) done(待入PS) placed(已入PS) deleted(已删除) blocked(被截断) error(失败)
+
+
+
+
+const trackInputs = new Map();
+ipcMain.handle('ai-generate', async (_e, p) => {
+  const tr = p && p.track;
+  const args = Object.assign({ wantDataUrl: true }, p);
+  delete args.track;
+  if (!tr) return generateOne(args);
+  const batchId = tr.batchId || ctx.genBatchId();
+  let inputFile = trackInputs.get(batchId) || null;
+  if (!inputFile && p.inputImage) {
+    try {
+      const dir = ctx.genDir();
+      fs.mkdirSync(dir, { recursive: true });
+      inputFile = path.join(dir, 'input_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) + '.jpg');
+      fs.writeFileSync(inputFile, Buffer.from(p.inputImage, 'base64'));
+      trackInputs.set(batchId, inputFile);
+      if (trackInputs.size > 20) trackInputs.delete(trackInputs.keys().next().value);
+    } catch (e) { inputFile = null; }
+  }
+  const task = ctx.genTaskAdd({
+    batchId, prompt: '', tag: String(tr.tag || ''), kind: String(tr.kind || ''), inputFile, hasInput: !!inputFile, noPlace: true,
+
+    provider: args.provider || config.provider || '', model: args.model || ((config.providers && config.providers[args.provider || config.provider] || {}).model) || '',
+    size: args.size || '', ratio: args.ratio || '',
+  });
+  try {
+    const r = await generateOne(args);
+    ctx.genTaskUpdate(task, r && r.ok ? { status: 'done', file: r.file, gifFile: r.gifFile }
+      : { status: /安全过滤|截断|SAFETY|RECITATION/.test((r && r.error) || '') ? 'blocked' : 'error', error: (r && r.error) || '生成失败' });
+    return r;
+  } catch (e) {
+    ctx.genTaskUpdate(task, { status: 'error', error: e.message || String(e) });
+    throw e;
+  }
+});
+ctx.generateOne = generateOne;
+
+
+
 const genTasks = [];
 let genSeq = 0;
-let batchSeq = 0;   // 一次提交=一批=进度卡里一个气泡组
-// ---- 缩略图（0908 用户裁定：进度卡只显示 256px 小图）----
-// 进度卡以前直接拿 2K/4K 原图当 <img src>，渲染进程把整张解码后缓存（一张 4K=64MB），跑几批就几百 MB
-// 记录条数不设上限（0909用户裁定：取消"只留最近 20 条"，回图张数无限）；记录只在用户于进度卡点 ✕ 时移除
+let batchSeq = 0;
+
+
+
 const THUMB_W = 256;
 function thumbOf(file) {
   if (!file) return null;
@@ -584,8 +1107,45 @@ function thumbOf(file) {
     return out;
   } catch (e) { return null; }
 }
-function unlinkQuiet(f) { if (!f) return; try { fs.unlinkSync(f); } catch (e) {} }
-// 中号预览（0913 看图层）：1600 宽 JPEG，滚轮切图看它（解码 8ms）而不是原图（4K 解码 26ms+囤整张位图）；贴回仍用原图
+
+
+
+
+
+const uploadEdgeNow = () => uploadEdge(require('./upload-precision').edge(config.gen) || config.gen.uploadEdge);
+const PST = require('./prestretch');
+
+const MC = require('./model-canvas');
+const canvasFor = (rvb, ratio) => MC.get(rvb.prov, rvb.model, rvb.effSize, ratio);
+function preStretch(b64, ratio, canvas, edge = uploadEdgeNow()) {
+  try { return PST.preStretch(b64, ratio, edge, canvas); } catch (e) { return null; }
+}
+const canvasNote = (st) => (st && st.canvas ? '，按模型实际画布 ' + st.canvas[0] + '×' + st.canvas[1] : '');
+function stretchNote(st, ratio) {
+  return '↔ 预拉伸：选区截图 ' + st.w + '×' + st.h + ' → ' + (st.axis === 'w' ? '宽' : '高') + '拉长 ' + st.pct + '% 成 ' + st.tw + '×' + st.th + '（' + ratio + canvasNote(st) + '）发出；回图缩回选区比例'
+    + (st.pct > 15 ? '。⚠拉伸超过 15%：选区比例和要出的比例差太多，模型看到的人物会明显变胖/变瘦' : '');
+}
+
+function canvasLearn(rvb, ratio, sz, prefix) {
+  if (!sz || !rvb) return;
+  try {
+    if (MC.learn(rvb.prov, rvb.model, rvb.effSize, ratio, sz.width, sz.height)) {
+      olog(prefix + '📐 记下：' + (rvb.mconf ? rvb.mconf.name : rvb.model) + ' ' + (rvb.effSize || '') + ' 的 ' + ratio + ' 实际出图 ' + sz.width + '×' + sz.height + '，下次预拉伸按这个比例拉（模型不用再自己裁边）');
+    }
+  } catch (e) {}
+}
+function finishStretch(file, st, prefix) {
+  if (!st || !file) return file;
+  try { return PST.finishStretch(file, st); }
+  catch (e) {
+    olog(prefix + '↔ 预拉伸回图缩回失败（' + ((e && e.message) || e) + '），按原图贴回（贴回时逐轴拉满选区，比例照样对）', 'err');
+    return file;
+  }
+}
+
+
+
+
 const MID_W = 1600;
 function midOf(file) {
   if (!file) return null;
@@ -601,7 +1161,7 @@ function midOf(file) {
     return out;
   } catch (e) { return null; }
 }
-// 结果图落盘后一次解码出两档预览（缩略 256 + 中号 1600），别各解一遍
+
 function previewsOf(file) {
   if (!file) return { thumb: null, mid: null };
   const thumbOut = file.replace(/\.[a-z0-9]+$/i, '') + '.thumb.jpg';
@@ -616,23 +1176,44 @@ function previewsOf(file) {
     return { thumb: thumbOut, mid: midOut };
   } catch (e) { return { thumb: fs.existsSync(thumbOut) ? thumbOut : null, mid: fs.existsSync(midOut) ? midOut : null }; }
 }
-// 0915合并风暴：任务列表几百条（实机258条、提示词动辄几千字），每次状态变化全量序列化广播到12个窗口
-// +看图层同步+落盘调度，贴回/批量完成的瞬间连发好几轮=主线程洪峰（用户实报"看图层退回去面板卡住"）。
-// 120ms 尾沿合并：一轮洪峰只广播一次；单发时也只延迟一帧级别，进度卡无感。
+
+
+
 let bcTimer = null;
+
+
+
+function stampTaskEnds() {
+  const now = Date.now();
+  for (const t of genTasks) {
+    if (t.status === 'running') { if (!t.live) t.live = 1; }
+    else { delete t.phase; if (t.live && !t.endTs) t.endTs = now; }
+  }
+}
 function broadcastTasks() {
   if (bcTimer) return;
   bcTimer = setTimeout(() => {
     bcTimer = null;
+    for (const task of genTasks) {
+      if (!task.file || !ctx.imgwork?.warningsFor) continue;
+      if (!task._corrInfo && !task.correction && (task.kind === 'forge' || task.kind === 'comfy')) {
+        const report = ctx.imgwork.reportFor?.(task.file);
+        if (report) task.correction = report;
+      }
+      if (task._corrInfo) continue;
+      const warnings = ctx.imgwork.warningsFor(task.file);
+      if (warnings.length) task.warnings = [...new Set([...(task.warnings || []), ...warnings])];
+    }
+    stampTaskEnds();
     broadcast('gen-tasks', genTasks);
-    try { if (ctx.viewerSync) ctx.viewerSync(); } catch (e) {}   // 看图层开着时同步序列/贴回状态（0913）
+    try { if (ctx.viewerSync) ctx.viewerSync(); } catch (e) {}
     scheduleTasksSave();
   }, 120);
 }
 
-// ---------- 进度持久化（0913用户裁定：重启不丢）----------
-// 索引文件放缓存夹里、名字用 gen_ 前缀：与图片同生同死——清缓存（只删已知前缀）会把索引一并清掉，
-// 改缓存夹位置时索引跟着搬（tasksFileMoveTo）。不进 config（参考图撑爆 webview_storage 的教训）。
+
+
+
 const TASKS_FILE = 'gen_tasks.json';
 const tasksPath = () => path.join(genDir(), TASKS_FILE);
 let tasksSaveTimer = null;
@@ -641,18 +1222,25 @@ function scheduleTasksSave() {
   tasksSaveTimer = setTimeout(writeTasksNow, 600);
 }
 function writeTasksNow() {
+  ensureTasksLoaded();
   clearTimeout(tasksSaveTimer); tasksSaveTimer = null;
   try {
     const dir = genDir();
     fs.mkdirSync(dir, { recursive: true });
-    // running 不落盘为 running：重启后没人接着跑，读回时一律标 error（见 loadTasks）
+
     const body = JSON.stringify({ v: 1, seq: genSeq, batchSeq, tasks: genTasks });
     const p = tasksPath(), tmp = p + '.tmp';
     fs.writeFileSync(tmp, body);
     fs.renameSync(tmp, p);
   } catch (e) { try { ctx.dlog('[tasks] 写盘失败 ' + (e && e.message)); } catch {} }
 }
-// 开机回读 + 对账：文件被删（清缓存/自动清理/用户手删）的记录剔除；重启瞬间还在 running 的一律标失败（否则永远转圈）
+
+let tasksLoaded = false;
+function ensureTasksLoaded() {
+  if (tasksLoaded) return;
+  tasksLoaded = true;
+  loadTasks();
+}
 function loadTasks() {
   let saved = null;
   try { saved = JSON.parse(fs.readFileSync(tasksPath(), 'utf8')); } catch (e) { return; }
@@ -660,23 +1248,30 @@ function loadTasks() {
   let kept = 0, dropped = 0, orphanRun = 0;
   for (const t of saved.tasks) {
     if (!t || !t.id) continue;
-    if (t.status === 'running') { t.status = 'error'; t.error = '上次退出时未完成'; orphanRun++; }
-    if (t.file && !fs.existsSync(t.file)) { dropped++; continue; }   // 结果图没了=记录作废
-    if (t.thumb && !fs.existsSync(t.thumb)) t.thumb = null;           // 缩略图没了退回原图（进度卡自会用 file）
+    if (t.corrPending) {
+      const key = t.corrPending.previous ?? 'ac';
+      t.noAlign = !key.includes('a'); t.noCalib = !key.includes('c');
+      t.forceAlign=key.includes('A'); t.forceCalib=key.includes('C');
+      delete t.corrPending;
+    }
+    if (t.status === 'running') { t.status = 'error'; t.error = '上次退出时未完成'; delete t.phase; orphanRun++; }
+    if (!t.endTs) delete t.live;
+    if (t.file && !fs.existsSync(t.file)) { dropped++; continue; }
+    if (t.thumb && !fs.existsSync(t.thumb)) t.thumb = null;
     if (t.mid && !fs.existsSync(t.mid)) t.mid = null;
     if (t.inputThumb && !fs.existsSync(t.inputThumb)) t.inputThumb = null;
     if (t.inputFile && !fs.existsSync(t.inputFile)) t.inputFile = null;
-    if (!t.file && t.status !== 'error' && t.status !== 'blocked') { dropped++; continue; }   // 没图也不是失败记录=垃圾
+    if (!t.file && t.status !== 'error' && t.status !== 'blocked') { dropped++; continue; }
     genTasks.push(t);
     kept++;
   }
-  // 序号接着上次走，避免新任务 id 撞老记录（进度卡按 id 对账）
+
   genSeq = Math.max(genSeq, Number(saved.seq) || 0);
   batchSeq = Math.max(batchSeq, Number(saved.batchSeq) || 0);
   try { ctx.dlog('[tasks] 回读 ' + kept + ' 条' + (dropped ? '，剔除 ' + dropped + ' 条（文件已不在）' : '') + (orphanRun ? '，' + orphanRun + ' 条上次未完成已标失败' : '')); } catch {}
   if (dropped || orphanRun) scheduleTasksSave();
 }
-// 改缓存夹：索引跟着搬（留在旧夹=下次启动读不到，等于全丢）
+
 ctx.tasksFileMoveTo = (newDir) => {
   try {
     writeTasksNow();
@@ -688,34 +1283,56 @@ ctx.tasksFileMoveTo = (newDir) => {
   } catch (e) { try { ctx.dlog('[tasks] 搬索引失败 ' + (e && e.message)); } catch {} }
 };
 
-// ---------- 定期清理（0918用户裁定：天数手输，到期全删——不再区分是否已贴回）----------
-// 判据=文件修改时间（不看索引）：没索引的孤儿图（老版本跑的）一样管得到。只删已知前缀（CACHE_OWN），用户放进去的东西不碰。
-// ⚠0918 起不再豁免"已贴回PS"的那张：用户要的是"所有图片不管有没有贴回"。
-//   贴回只影响 PS 里的图层，缓存图本身到期即删；进度卡上那张已贴回的缩略图会随之变空，属预期。
-//   天数由用户在生图卡设置页手输（0=永不，1-365），不再是 7/14/30 三档。
+
+
+
+
+
 function autoCleanDays() {
   const d = Number(config.gen && config.gen.autoCleanDays) || 0;
   if (!d) return 0;
   return Math.max(1, Math.min(365, Math.floor(d)));
 }
-function runAutoClean(why) {
+
+
+
+async function runAutoClean(why) {
   const days = autoCleanDays();
   if (!days) return { ok: true, days: 0, deleted: 0 };
   const dir = genDir();
   const cutoff = Date.now() - days * 86400000;
   let deleted = 0, bytes = 0;
   const gone = new Set();
+
+
+  const inUse = new Set();
+  const addUse = (v) => {
+
+
+    if (typeof v === 'string') { const s = v.replace(/^ps:/i, ''); if (s) inUse.add(path.resolve(s).toLowerCase()); }
+    else if (Array.isArray(v)) v.forEach(addUse);
+    else if (v && typeof v === 'object') Object.keys(v).forEach((k) => addUse(v[k]));
+  };
+  try { addUse(config.gen && config.gen.refs); } catch {}
+  try { addUse(config.gen && config.gen.refsBackup); } catch {}
+  try { addUse(config.comfy && config.comfy.params); } catch {}
+  for (const file of imageOperations.liveFiles(genTasks)) addUse(file);
   try {
-    for (const f of fs.readdirSync(dir)) {
+    const names = await fs.promises.readdir(dir);
+    let n = 0;
+    for (const f of names) {
+      if (why === '机测' && !f.startsWith('gen_smokeclean_')) continue;
       if (!CACHE_OWN.test(f) || f === TASKS_FILE) continue;
       const p = path.join(dir, f);
+      if (inUse.has(path.resolve(p).toLowerCase())) continue;
       let st = null;
-      try { st = fs.statSync(p); } catch { continue; }
+      try { st = await fs.promises.stat(p); } catch { continue; }
       if (st.isDirectory() || st.mtimeMs > cutoff) continue;
-      try { fs.unlinkSync(p); deleted++; bytes += st.size; gone.add(p.toLowerCase()); } catch {}
+      try { await fs.promises.unlink(p); deleted++; bytes += st.size; gone.add(p.toLowerCase()); } catch {}
+      if (++n % 50 === 0) await new Promise((r) => setImmediate(r));
     }
   } catch (e) { return { ok: false, error: e && e.message }; }
-  // 索引同步：结果图被删的记录剔除；输入图被删的记录只清输入字段
+
   if (gone.size) {
     for (let i = genTasks.length - 1; i >= 0; i--) {
       const t = genTasks[i];
@@ -733,30 +1350,33 @@ function runAutoClean(why) {
   return { ok: true, days, deleted, spared: 0, bytes };
 }
 ipcMain.handle('auto-clean-now', () => runAutoClean('手动'));
-// 开机：先回读索引再清理（清理要看索引里谁贴过）；之后每天跑一次；退出前把防抖中的索引落盘
+
 app.whenReady().then(() => {
   setTimeout(() => {
-    try { loadTasks(); } catch (e) {}
-    try { runAutoClean('开机'); } catch (e) {}
+    ensureTasksLoaded();
+    runAutoClean('开机').catch(() => {});
     broadcastTasks();
-    setInterval(() => { try { runAutoClean('每日'); } catch (e) {} }, 86400000);
-  }, 1500);   // 让 loadConfig 先跑完（cacheDir 决定索引在哪）
+    setInterval(() => { runAutoClean('每日').catch(() => {}); }, 86400000);
+  }, 1500);
 });
 app.on('before-quit', () => { try { writeTasksNow(); } catch (e) {} });
-ctx.flushTasks = writeTasksNow;   // 关机路径（index.js shutdownNow）同步落盘
-ipcMain.handle('get-gen-tasks', () => genTasks);
-ctx.getGenTasks = () => genTasks;   // 看图层按进度卡同一套分组顺序取序列
+ctx.flushTasks = writeTasksNow;
+ipcMain.handle('get-progress-tasks', e => require('./task-feed').subscribe(ctx,e.sender));
+ipcMain.handle('get-gen-tasks', e => require('./task-feed').snapshot(ctx,e.sender,ctx.getGenTasks()));
+ipcMain.handle('return-text-batch', require('./text-return'));
+ctx.getGenTasks = () => { ensureTasksLoaded(); return genTasks; };
 ctx.midOf = midOf;
-// smoke 直测用：带 CDP 口启动时才开放——往任务中心塞一条"已完成"的任务（file=现成图片），看图层链路不花 API 费就能机测
+
 if (TEST_MODE) {
   ipcMain.handle('viewer-test-seed', (_e, p) => {
     const file = p && p.file;
     if (!file || !fs.existsSync(file)) return { ok: false, error: '文件不存在' };
     const pv = previewsOf(file);
-    const t = ctx.genTaskAdd({ batchId: (p && p.batchId) || null, status: (p && p.status) || 'done', file, thumb: pv.thumb, mid: pv.mid, prompt: (p && p.prompt) || 'smoke', hasInput: false });
+    const t = ctx.genTaskAdd({ batchId: (p && p.batchId) || null, status: (p && p.status) || 'done', file, thumb: pv.thumb, mid: pv.mid, prompt: (p && p.prompt) || 'smoke', hasInput: false, brief: (p && p.brief) || '', noPlace: !!(p && p.brief), tag: (p && p.tag) || '', kind: (p && p.kind) || '' });
+    if (p && Number(p.backTs) > 0) t.backTs = Number(p.backTs);
     return { ok: true, id: t.id, mid: pv.mid, thumb: pv.thumb };
   });
-  // 持久化/清理机测钩子：flush=立刻落盘 · reload=落盘→清内存→按文件回读（模拟重启） · clean=按当前档位清一次 · path=索引路径
+
   ipcMain.handle('tasks-test', (_e, op) => {
     if (op === 'flush') { writeTasksNow(); return { ok: true, path: tasksPath() }; }
     if (op === 'reload') { writeTasksNow(); genTasks.length = 0; loadTasks(); broadcastTasks(); return { ok: true, count: genTasks.length, ids: genTasks.map((t) => t.id) }; }
@@ -764,8 +1384,8 @@ if (TEST_MODE) {
     if (op === 'path') return { ok: true, path: tasksPath(), dir: genDir() };
     return { ok: false, error: '未知 op' };
   });
-  // 任务中心直操钩子（提前贴回机测等）：塞任务 / 改字段 / 清掉
-  ipcMain.handle('test-inject-tasks', (_e, tasks) => { genTasks.push(...tasks); broadcastTasks(); return tasks.map((t) => t.id); });
+
+  ipcMain.handle('test-inject-tasks', (_e, tasks) => { genTasks.unshift(...tasks); broadcastTasks(); return tasks.map((t) => t.id); });
   ipcMain.handle('test-update-task', (_e, { id, updates }) => { const t = genTasks.find((x) => x.id === id); if (t) Object.assign(t, updates); broadcastTasks(); return !!t; });
   ipcMain.handle('test-remove-tasks', (_e, ids) => {
     for (const id of ids) { const i = genTasks.findIndex((x) => x.id === id); if (i >= 0) genTasks.splice(i, 1); }
@@ -773,9 +1393,10 @@ if (TEST_MODE) {
     return true;
   });
 }
-// 供其他模块（打光等）把自己的生成注册进进度卡：同一套任务对象/广播机制
-ctx.genBatchId = () => 'b' + (++batchSeq);
+
+ctx.genBatchId = () => { ensureTasksLoaded(); return 'b' + (++batchSeq); };
 ctx.genTaskAdd = (fields) => {
+  ensureTasksLoaded();
   const t = Object.assign({
     id: 'g' + (++genSeq), batchId: null, status: 'running',
     prompt: '', file: null, thumb: null, error: null, docId: null, selection: null,
@@ -788,7 +1409,7 @@ ctx.genTaskAdd = (fields) => {
 };
 ctx.genTaskUpdate = (t, patch) => {
   Object.assign(t, patch);
-  if (patch && patch.file) { const pv = previewsOf(patch.file); t.thumb = pv.thumb; t.mid = pv.mid; }
+  if (patch && patch.file) { const pv = previewsOf(patch.file); t.thumb = pv.thumb; t.mid = pv.mid; if (!patch.backTs) t.backTs = Date.now(); }
   broadcastTasks();
 };
 
@@ -800,11 +1421,11 @@ ipcMain.on('task-action', (_e, { id, action }) => {
   else if (action === 'remove') {
     const i = genTasks.indexOf(t);
     if (i >= 0) genTasks.splice(i, 1);
-    t.noPlace = true;   // 0909用户裁定：删掉进度条目=这张完成后不再自动贴回（请求照跑不管，无需担心计费）
+    t.noPlace = true;
     broadcastTasks();
   }
   else if (action === 'remove-batch') {
-    // 整批移除（气泡组的✕）；还在跑的批次=整批完成后不再自动贴回（0909用户裁定）
+
     let running = 0;
     for (let i = genTasks.length - 1; i >= 0; i--) {
       if (genTasks[i].batchId && genTasks[i].batchId === t.batchId) {
@@ -818,45 +1439,133 @@ ipcMain.on('task-action', (_e, { id, action }) => {
   }
 });
 
-// 正则控件渲染（滑块卡的值织回提示词）：@param值改写为已调值；【填空:名=默认】替换为填写内容
-// 模板本体(config.gen.prompt)永不改动——只在发起生成这一刻合成最终文本
-function applyPromptControls(text) {
-  const ctl = (config.gen && config.gen.ctl) || {};
+
+
+const { selectionFor } = require('./return-correction');
+const corrections = require('./task-corrections')(ctx);
+ctx.waitForCorrections = corrections.settle;
+ctx.correctGenTask = corrections.first;
+ipcMain.handle('gen-corr', corrections.change);
+
+
+
+function snapPromptControls(params) {
+  if (!params || params.fromCard) return;
+  const src = String(params.prompt || '');
+  if (!/@param:|【填空:/.test(src)) return;
+  const ctl = (ctx.promptCtl && ctx.promptCtl.getFor) ? ctx.promptCtl.getFor(src) : ((config.gen && config.gen.ctl) || {});
+  const pick = (o) => { const r = {}; for (const [k, v] of Object.entries(o || {})) if (src.includes(k)) r[k] = v; return r; };
+  params.promptSrc = src;
+  params.ctlSnap = { params: pick(ctl.params), blanks: pick(ctl.blanks) };
+}
+
+function applyPromptControls(text, opts) {
+  const src0 = String(text || '');
+  const ctl = (ctx.promptCtl && ctx.promptCtl.getFor) ? ctx.promptCtl.getFor(src0) : ((config.gen && config.gen.ctl) || {});
   const pv = ctl.params || {}, bv = ctl.blanks || {};
-  let out = String(text || '');
-  out = out.replace(/(@param:([^"\s:]+?)"\s*:\s*)([-\d.]+)/g, (m, pre, name) =>
-    (pv[name] != null && !/_(desc|label|note|range)$/.test(name)) ? (pre + (Math.round(pv[name] * 100) / 100)) : m);
-  // 填空：已填(含显式清空='')用填写值；没碰过用默认；连默认都没有→空串
+  let out = src0;
+
+
+
+  const fromCard = !!(opts && opts.fromCard);
+  if (!fromCard) {
+    out = out.replace(/(@param:([^"\s:]+?)"\s*:\s*)([-\d.]+)/g, (m, pre, name) =>
+      (pv[name] != null && !/_(desc|label|note|range)$/.test(name)) ? (pre + (Math.round(pv[name] * 100) / 100)) : m);
+  }
+
   out = out.replace(/【填空:([^=】]+?)(?:=([^】]*))?】/g, (m, name, def) =>
-    (bv[name] != null) ? bv[name] : (def || ''));
+    (!fromCard && bv[name] != null) ? bv[name] : (def || ''));
   return out;
 }
+ctx.applyPromptControls = applyPromptControls;
 
-// 比例裁决（规则与注释见 core/eff-ratio.js，纯函数、smoke 直测）
-const { effRatio } = require('./eff-ratio');
-ctx.effRatio = effRatio;   // 打光等直调 generateOne 的模块同用
-// 渠道吞比例侦测：要了具体比例却回来明显不符→日志卡点名（autofix 同款口径，对数差>0.12≈12%）
-function ratioWarn(file, ratio, tag) {
+
+const { effRatio, uploadEdge, snapToRatio, GEMINI_RATIOS } = require('./eff-ratio');
+const { ratiosFor, splitSizes, supportsTextImage, textRatios, imageInputLimit } = require('../image-options');
+const routeActions = rv => rv.meta.imageActions?.[rv.model];
+ctx.effRatio = effRatio;
+
+
+
+
+function ratioForRoute(rvb, ratio) {
   try {
-    const [ra, rb] = String(ratio || '').split(':').map(Number);
-    if (!(ra > 0 && rb > 0)) return;
-    const sz = nativeImage.createFromPath(file).getSize();
-    if (sz.width && sz.height && Math.abs(Math.log((sz.width / sz.height) / (ra / rb))) > 0.12) {
-      olog('⚠ ' + (tag || '') + '渠道未按请求比例出图（要' + ratio + '，回' + sz.width + 'x' + sz.height + '）——贴回会被拉伸变形，建议换模型/渠道', 'err');
-    }
-  } catch {}
+    const api = rvb && rvb.mconf && rvb.mconf.api;
+    if (routeActions(rvb)?.wideRatios) return snapToRatio(ratio, ratiosFor(routeActions(rvb)));
+    if (!api) return snapToRatio(ratio, GEMINI_RATIOS);
+    return ratio;
+  } catch (e) { return ratio; }
 }
 
-// 批量生成：并发池4，最多100张；每张的状态实时广播给进度卡
-// 贴回带重试（0909"跑完图不回图"排查）：PS 正忙（模态对话框开着/用户正在自由变换/另一条命令占着 executeAsModal）时
-// 贴回会被拒，这是瞬时状态；原来一次失败就放弃，只在日志留一行，用户体感=没回图。改成失败 2.5s 后再试，最多 3 次；
-// 连接类错误（PS 没开/断开）与"原文档已关闭"这种确定性错误不重试。所有能生图的模块（生图/批处理/Forge/打光）共用。
+function ratioWarn(file, ratio, tag, nativeSize = false, knownSize) {
+  try {
+    const [ra, rb] = String(ratio || '').split(':').map(Number);
+    if (!(ra > 0 && rb > 0)) return null;
+    const sz = knownSize || nativeImage.createFromPath(file).getSize();
+    if (sz.width && sz.height && Math.abs(Math.log((sz.width / sz.height) / (ra / rb))) > 0.12) {
+      olog('⚠ ' + (tag || '') + '渠道未按请求比例出图（要' + ratio + '，回' + sz.width + 'x' + sz.height + (nativeSize ? '），保留原始尺寸' : '）——贴回会被拉伸变形，建议换模型/渠道'), 'err');
+    }
+    return sz;
+  } catch { return null; }
+}
+
+
+
+
+
+
+
+
+ctx.genStretchIn = (p, imageB64, prefix) => {
+  prefix = prefix || '';
+  const rvb = resolveGen(p || {});
+  const asked = (p && p.ratio) || 'Auto';
+  const ratio = ratioForRoute(rvb, asked);
+  if (ratio !== asked) olog(prefix + '📐 比例 ' + asked + ' 这条渠道不认，就近改成 ' + ratio + ' 再发');
+  const plan = { rvb, ratio, st: null, image: imageB64 || null, mime: null };
+  if (config.gen.preStretch !== false && imageB64 && ratio && ratio !== 'Auto') {
+    const ps = preStretch(imageB64, ratio, canvasFor(rvb, ratio));
+    if (ps) {
+      plan.st = ps.st; plan.image = ps.image; plan.mime = ps.mime;
+      olog(prefix + stretchNote(ps.st, ratio), ps.st.pct > 15 ? 'err' : undefined);
+    }
+  }
+  return plan;
+};
+ctx.genStretchOut = (file, plan, prefix) => {
+  if (!file || !plan) return file;
+  prefix = prefix || '';
+  canvasLearn(plan.rvb, plan.ratio, ratioWarn(file, plan.ratio, prefix), prefix);
+  return finishStretch(file, plan.st, prefix);
+};
+
+
+
+
+
 async function placeWithRetry(action, params, timeoutMs) {
   let pr = null;
+  const sent = params && Array.isArray(params.paths) ? params.paths.length : (params && params.path ? 1 : 0);
+
+  const origFiles = params && Array.isArray(params.paths) ? params.paths.slice() : (params && params.path ? [params.path] : []);
   for (let k = 1; k <= 3; k++) {
     pr = await sendToPSAwait({ action, params }, timeoutMs);
-    if (pr.ok) return pr;
-    if (/未连接|未启动|已断开|已关闭|找不到/.test(pr.error || '')) return pr;
+    if (pr.ok) {
+
+
+
+      const r = pr.result || {};
+      const placed = typeof r.placed === 'number' ? r.placed : null;
+      if (r.ok === false || (sent && placed !== null && placed < sent)) {
+        return { ok: false, error: (placed !== null && sent ? '只贴上 ' + placed + '/' + sent + ' 张' : '贴回没成功') + (r.error ? '：' + r.error : ''), result: r, partial: placed };
+      }
+      recordPlacedLayers(origFiles, r, params && params.docId);
+
+      try { if (ctx.onPlaced) ctx.onPlaced({ files: origFiles, result: r, docId: (r && r.docId != null) ? r.docId : (params && params.docId), learned: (params && params.learned) || null, selection: (params && params.selection) || null }); } catch (e) {}
+      return pr;
+    }
+
+    if (/未连接|未启动|已断开|已关闭|找不到|超时|expired/.test(pr.error || '')) return pr;
     if (k < 3) {
       olog('⬇ 回图失败（第' + k + '次）：' + (pr.error || '') + ' · 2.5秒后重试（PS 有对话框开着/正在变换会导致此错，请先关掉）', 'err');
       await new Promise((r) => setTimeout(r, 2500));
@@ -866,144 +1575,404 @@ async function placeWithRetry(action, params, timeoutMs) {
 }
 ctx.placeWithRetry = placeWithRetry;
 
-async function runBatch(params, count, forceDocId, { requireSelection = false } = {}) {
-  const total = Math.max(1, Math.min(100, Number(count) || 1));
-  params.prompt = applyPromptControls(params.prompt);   // 滑块/填空值织入最终提示词
 
-  // 发起时抓取PS上下文（老插件核心工作流）：
-  // 有选区→选区内容作为输入图(img2img)；记住文档ID+选区坐标，回传时精确回到原处
+
+function recordPlacedLayers(files, result, docId) {
+  const ids = result && Array.isArray(result.layerIds) ? result.layerIds : null;
+  if (!ids) return;
+  const doc = result.docId != null ? result.docId : (docId != null ? docId : null);
+  let n = 0;
+  files.forEach((f, i) => {
+    if (ids[i] == null) return;
+    for (const t of genTasks) if (t.file === f) { t.layerId = ids[i]; t.layerDoc = doc; n++; }
+  });
+  if (n) broadcastTasks();
+}
+ctx.recordPlacedLayers = recordPlacedLayers;
+
+const openingTextResults = new Map();
+const placingTextResults = new Set();
+ctx.placeTextResults = async function (tasks) {
+  const pending = tasks.filter(t => t.kind === 'text' && t.textReturn === 'canvas' && t.docId && t.file
+    && t.status === 'done' && !t.noPlace && !placingTextResults.has(t.id));
+  if (!pending.length) return { ok: true };
+  pending.forEach(t => placingTextResults.add(t.id));
+  try {
+    const groups = new Map();
+    for (const task of pending) {
+      const bounds = task.transparentOutput && task.outputWidth && task.outputHeight
+        ? imageOperations.placedBounds(task.file, { width: task.outputWidth, height: task.outputHeight }, task.selection) : task.selection;
+      const area = bounds || task.selection;
+      const key = JSON.stringify([task.docId, area]);
+      if (!groups.has(key)) groups.set(key, { tasks: [], area });
+      groups.get(key).tasks.push(task);
+    }
+    for (const { tasks: group, area } of groups.values()) {
+      const result = await placeWithRetry('placeBatch', { paths: group.map(t => t.file), docId: group[0].docId, selection: area, group: true }, 0);
+      group.forEach((t, i) => {
+        if (t.status === 'done' && (result.ok || result.result?.layerIds?.[i] != null)) ctx.genTaskUpdate(t, { status: 'placed' });
+      });
+      if (!result.ok) return result;
+    }
+    return { ok: true };
+  } catch (e) { return { ok: false, error: e.message }; }
+  finally { pending.forEach(t => placingTextResults.delete(t.id)); }
+};
+ctx.openTextResult = function (task) {
+  if (openingTextResults.has(task.id)) return openingTextResults.get(task.id);
+  const opening = require('./agent-ps').openFile({ path: task.gifFile || task.file }).then(result => {
+    if (result.ok && task.status === 'done' && task.textReturn !== 'canvas') ctx.genTaskUpdate(task, { status: 'placed' });
+    return result;
+  }).finally(() => openingTextResults.delete(task.id));
+  openingTextResults.set(task.id, opening);
+  return opening;
+};
+
+async function finishOriginal(task,params,r,textOnly,prefix){
+  const source = r.file;
+  task.rawFile = source;
+  task.originalFile = source;
+  const local=Date.now();
+  task.transferTimes={...r.transferTimes,roundTrip:local-task.ts};
+  task.transferNote = r.transferNote || params[originalPlan].note;
+  try {
+    const pv=await large.review(source);
+    task.outputWidth=pv.width; task.outputHeight=pv.height;
+    task.originalHash=pv.sha256;
+    task.thumb=pv.thumb; task.mid=pv.mid;
+    const rv=resolveGen(params);
+    const pixels=ratioWarn(source,params.ratio,prefix,true,pv);
+    if(!textOnly)canvasLearn(rv,params.ratio,pixels,prefix);
+    olog(prefix+'原始回图 '+pv.width+'×'+pv.height+' · '+(pv.bytes/1e6).toFixed(2)+' MB');
+    if(!textOnly)r.file=await corrections.first(task,prefix);
+    if(r.file!==source){
+      const base=r.file.replace(/\.\w+$/,'');
+      if(fs.existsSync(base+'.thumb.jpg')&&fs.existsSync(base+'.mid.jpg')){
+        task.thumb=base+'.thumb.jpg';task.mid=base+'.mid.jpg';
+      }else{
+        const edited=await large.review(r.file);task.thumb=edited.thumb;task.mid=edited.mid;
+      }
+    }
+    task.alphaBox=params.transparent?(ctx.imgwork?.alphaBoxFor?.(r.file) || pv.box || null):null;
+    task.file=r.file;task.status='done';task.backTs=Date.now();
+    task.transferTimes.local=task.backTs-local;
+    ctx.dlog?.('[原图传输] '+task.id+' ms '+JSON.stringify(task.transferTimes));
+  }catch(e){
+    task.file=source;task.error='已保存渠道返回文件，图片处理失败 · '+e.message;task.status='error';
+    olog(task.error,'err');
+  }
+}
+
+
+const taskPhase = Symbol('taskPhase');
+function prepareBatch(params, rv, n, textFields = null) {
+  const batchId = ctx.genBatchId();
+  const tasks = [];
+  function add() {
+    const task = {
+      id: 'g' + (++genSeq), batchId, status: 'running', live: 1, ts: Date.now(),
+      phase: textFields ? 'prepare' : 'preview',
+      prompt: params.prompt, promptSrc: params.promptSrc || null, ctl: params.ctlSnap || null,
+      file: null, rawFile: null, error: null, docId: null, selection: null,
+      inputFile: null, inputThumb: null, antiMode: Number(params.antiMode) || 0,
+      provider: rv.prov || '', model: rv.model || '', size: rv.effSize || '',
+      ratio: params.ratio || '', thinking: params.thinking || '',
+      hasInput: !textFields, ...textFields,
+      noAlign: config.gen.autoAlignOn === false, noCalib: config.gen.autoCalOn === false,
+    };
+    tasks.push(task);
+    genTasks.unshift(task);
+    return task;
+  }
+  for (let i=0;i<n;i++) add();
+  function show() {
+    broadcast('gen-tasks', genTasks);
+    scheduleTasksSave();
+  }
+  show();
+  function update(fields) {
+    for (const t of tasks) Object.assign(t, fields);
+    if (tasks.some(t=>!t.noPlace)) show();
+  }
+  async function preview(ps) {
+    if (!ps?.selection || !ps.image || !tasks.some(t=>!t.noPlace)) return;
+
+
+    const dir=genDir(), file=path.join(dir, 'input_' + uniq() + '.quick.jpg');
+    try {
+      await fs.promises.mkdir(dir, {recursive:true});
+      await fs.promises.writeFile(file, Buffer.from(ps.image,'base64'), {flag:'wx'});
+    } catch { return; }
+    const tmp=tasks[0]?.quickInput && tasks[0].inputThumb;
+    update({docId:ps.docId, selection:ps.selection, inputFile:null, inputThumb:file, quickInput:true, phase:'capture'});
+    if (tmp) fs.promises.unlink(tmp).catch(()=>{});
+  }
+  function ready(ps) {
+    const tmp=tasks[0]?.quickInput && tasks[0].inputThumb;
+    const inputThumb=ps?.inputThumb || tmp || null;
+    update({phase:'prepare', ...(ps ? {
+      docId:ps.docId, selection:ps.selection, inputFile:ps.inputFile || null,
+      inputThumb, quickInput:!!tmp && tmp===inputThumb
+    } : {})});
+    if (tmp && tmp !== inputThumb) fs.promises.unlink(tmp).catch(()=>{});
+  }
+  function fail(error) {
+    for (const t of tasks) {
+      if (t.status!=='running') continue;
+      t.status='error';
+      t.error=error;
+      delete t.phase;
+    }
+    stampTaskEnds();
+    show();
+    return {ok:false,error,done:0,fail:0,total:n};
+  }
+  return {batchId,tasks,preview,ready,fail,update,add,show};
+}
+
+async function previewLegacy(options, pending) {
+  try {
+    const reply = await sendToPSAwait({action:'captureInput',params:{...options,antiMode:0,maxEdge:448}},10000);
+    if (!reply?.ok || !reply.result?.selection) return;
+    if (reply.result.docId) options.docId = reply.result.docId;
+    await pending.preview(reply.result);
+  } catch {}
+}
+
+async function submitTask(task, params) {
+  const report = phase => {
+    if (!task.noPlace && task.status === 'running' && task.phase !== phase) {
+      task.phase = phase;
+      broadcastTasks();
+    }
+  };
+  const result = await generateOne({ ...params, [taskPhase]:report }).catch(e=>({ok:false,error:e.message}));
+  if (result.ok) report('processing');
+  return result;
+}
+
+async function runBatch(params, count, forceDocId, {requireSelection=false}={}) {
+  if (['mask', 'split', 'multi', 'upscale'].includes(params.runMode)) return runImageOperation(params, count);
+  const rvb = resolveGen(params);
+  const largeMode = large.modeFor(rvb,config.gen);
+  const textOnly = params.runMode === 'text';
+  const firstReference = textOnly && params.refs?.[0];
+  let textTarget = null;
+  if (textOnly) {
+    if (!supportsTextImage(rvb.model, rvb.mconf, rvb.prov)) return { ok: false, error: '当前模型不支持文生图' };
+    const { provider, model, prompt, thinking, transparent } = params;
+    if (!String(prompt || '').trim()) return { ok: false, error: '请填写文生图提示词' };
+    if (params.textReturn === 'canvas') {
+      try {
+        const reply = await sendToPSAwait({ action: 'docState', params: {} }, 10000);
+        const d = reply.result;
+        if (!reply.ok || !d?.docId || !(d.width > 0 && d.height > 0)) throw new Error(d?.error || reply.error || '没有打开的 PS 文档');
+        textTarget = { docId: d.docId, selection: d.selection || { left: 0, top: 0, right: d.width, bottom: d.height } };
+      } catch (e) { return { ok: false, error: '贴回当前画布需要已打开的 PS 文档：' + e.message }; }
+    }
+    const refLimit = imageInputLimit(rvb);
+    if (params.refs?.length > refLimit) return { ok: false, error: '当前模型的文生图最多可使用 ' + refLimit + ' 张主选参考图' };
+    let references;
+    try { references = largeMode ? params.refs || [] : readRefs(params, refLimit); }
+    catch (e) { return { ok: false, error: e.message }; }
+    const ratios = textRatios(rvb.model, routeActions(rvb));
+    const ratio = ratios.includes(params.ratio) ? params.ratio : '1:1';
+    params = { runMode: 'text', provider, model, prompt, ratio, size: rvb.effSize, thinking, transparent, [preparedRefs]: references, ...(largeMode ? {refs:references} : {}) };
+  }
+  const total = batchLimits.countFor(rvb.effSize, count);
+  if (total < count) olog('本次按 ' + rvb.effSize + ' 上限提交 ' + total + ' 张');
+  snapPromptControls(params);
+  params.prompt = applyPromptControls(params.prompt, { fromCard: params.fromCard });
+
+
+
+  const legacyEdge = uploadEdgeNow();
+  const precision = largeMode ? require('./upload-precision').edge(config.gen) : 0;
+  const pending = prepareBatch(params, rvb, total, textOnly ? {
+    kind:'text', textReturn: textTarget ? 'canvas' : 'new',
+    referenceCount:params[preparedRefs].length, transparentOutput:!!params.transparent,...textTarget
+  } : null);
+  const { batchId, tasks:batchTasks } = pending;
+  if (firstReference) {
+    const target=path.join(genDir(),'input_'+uniq()+'.quick.jpg');
+
+
+    fs.promises.mkdir(path.dirname(target),{recursive:true})
+      .then(()=>large.withWorker(run=>run('quickReference',{file:firstReference,target})))
+      .then(()=>{
+        if(!batchTasks.some(t=>t.status==='running' && !t.noPlace)) return fs.promises.unlink(target);
+        for(const t of batchTasks) t.inputThumb=target;
+        pending.show();
+      }).catch(()=>fs.promises.unlink(target).catch(()=>{}));
+  }
   let psCtx = null;
   const antiMode = Number(params.antiMode) || 0;
+  try {
 
-  // 色卡校准（魔改版流程）：跑图前贴卡→提示词加保护语→回图后测偏校正遮卡
+
   const CHART_PROMPT = '\n(注意:图像最底部有一条彩色校准色卡条,它是色彩测量工具。请在输出图像中严格原样保留这条色卡:每个色块的颜色、位置、边界都不得修改、模糊、移除或美化)';
   const chartOn = !!params.chartOn;
+
+
+  let chartStamped = false;
+  const dropChart = async (docId) => { if (!chartStamped) return; try { await ctx.settleChartIfOn(docId || forceDocId || null); } catch (e) {} };
   if (chartOn) {
     const st = await sendToPSAwait({ action: 'chartStamp', params: {} }, 60000);
-    if (st.ok) {
+
+
+    const stFail = st.ok && st.result && st.result.ok === false;
+    if (st.ok && !stFail) {
       params.prompt = (params.prompt || '') + CHART_PROMPT;
+      chartStamped = true;
       olog('[色卡] 已贴卡并附加保护提示词');
-      // 贴卡细节（贴到哪张/什么区域）由 PS 端持有，软件端这边拿不到；桥接会推 chartStampResult
-      // （bridge.js 的 push 分支打"贴卡完成/失败"），排查时搜生图日志的 [色卡] 即可。
+
+
     } else {
-      olog('[色卡] 贴卡失败(' + (st.error || '') + ')，本批按普通模式跑', 'err');
+      olog('[色卡] 贴卡失败(' + (st.error || (st.result && st.result.error) || '') + ')，本批按普通模式跑', 'err');
     }
   }
   if (antiMode > 0) olog('[抗截断] 模式' + antiMode + '（' + (antiMode === 1 ? '翻转' : antiMode === 2 ? '色相' : '色相+翻转') + '）已启用');
 
-  // 旧版插件拦头喊话：每次点生成都提醒（连接时那条容易淹在日志里）——旧版会缺新功能（如v28的自动回传打组）
-  if (ctx.bridgeVer() > 0 && ctx.curBridgeVer && ctx.bridgeVer() < ctx.curBridgeVer) {
-    olog('⚠️ PS里的来福插件是旧版(v' + ctx.bridgeVer() + '→v' + ctx.curBridgeVer + ')，本批按旧行为执行——重启一次PS完成更新', 'err');
-  }
-  if (ctx.warnIfBridgeDown) ctx.warnIfBridgeDown('生图');   // 0908：桥接没连上每批都要在日志里说
-  let capErr = '';
-  try {
-    // fullIfNoSel：设置里"无选区默认跑全图"开着→桥接件无选区时按整幅画布捕获（桥接件v25+支持）
-    // 桥接 v57+ 会回 fullMode=true 标记"这张是无选区跑的全图"，比例据此锁成原图比例（0911 用户裁定的防蠢设计；v56 此处有作用域错误已废）
-    // docId：批处理逐图跑时指定目标文档（桥接件v29+会先激活它再读选区）
-    const cap = await sendToPSAwait({ action: 'captureInput', params: { antiMode, fullIfNoSel: !requireSelection && !!config.gen.noSelFull, docId: forceDocId || undefined } }, 30000);
-    if (cap.ok && cap.result) psCtx = cap.result;
-    else capErr = cap.error || '采集无返回';
+
+  if (!textOnly) {
+    if (ctx.bridgeVer() > 0 && ctx.curBridgeVer && ctx.bridgeVer() < ctx.curBridgeVer) {
+      olog('⚠️ PS里的来福插件是旧版(v' + ctx.bridgeVer() + '→v' + ctx.curBridgeVer + ')，本批按旧行为执行——重启一次PS完成更新', 'err');
+    }
+    if (ctx.warnIfBridgeDown) ctx.warnIfBridgeDown('生图');
+    let capErr = '';
     try {
-      fs.appendFileSync(ctx.glassLogPath(), new Date().toISOString() + ' [batch] capture: ok=' + cap.ok
-        + ' err=' + (cap.error || '') + ' sel=' + !!(cap.result && cap.result.selection)
-        + ' img=' + !!(cap.result && cap.result.image)
-        + ' note=' + ((cap.result && cap.result.note) || '') + ' 桥接版本=' + ctx.bridgeVer() + '\n');
-    } catch {}
-  } catch (e) { capErr = (e && e.message) || String(e); }
-  // 采集命令本身失败（桥接抛错/超时/未连接）≠没有选区：把真实错误说出来（0912 用户实报：v56 桥接每次抛
-  // "fullMode is not defined"，这里原来一律打"插件还是旧版，请重启PS"，用户重启了也没用、根本不知道错在哪）
-  if (!psCtx && capErr) {
-    const stale = ctx.bridgeVer() > 0 && ctx.curBridgeVer && ctx.bridgeVer() < ctx.curBridgeVer;
-    olog('[中止] 读取选区失败：' + capErr + (stale ? '（PS里的插件是旧版 v' + ctx.bridgeVer() + '，请完全退出并重启一次PS）' : ''), 'err');
-    return { ok: false, error: '读取选区失败：' + capErr, done: 0, fail: 0, total };
+
+      const grabOptions={antiMode,fullIfNoSel:!requireSelection && !!config.gen.noSelFull,docId:forceDocId||undefined,transparent:params.transparent};
+      if (!largeMode) await previewLegacy(grabOptions, pending);
+      const cap=largeMode ? {ok:true,result:await large.take(ctx,genDir(),grabOptions,largeMode,{edge:precision,preview:pending.preview})}
+        : await sendToPSAwait({action:'captureInput',params:{...grabOptions,maxEdge:legacyEdge}},30000);
+      if (cap.ok && cap.result) psCtx = cap.result;
+      else capErr = cap.error || '采集无返回';
+      try {
+        fs.appendFileSync(ctx.glassLogPath(), new Date().toISOString() + ' [batch] capture: ok=' + cap.ok
+          + ' err=' + (cap.error || '') + ' sel=' + !!(cap.result && cap.result.selection)
+          + ' img=' + !!(cap.result && cap.result.image)
+          + ' note=' + ((cap.result && cap.result.note) || '') + ' 桥接版本=' + ctx.bridgeVer() + '\n');
+      } catch {}
+    } catch (e) { capErr = (e && e.message) || String(e); }
+
+    if (!psCtx && capErr) {
+      const stale = ctx.bridgeVer() > 0 && ctx.curBridgeVer && ctx.bridgeVer() < ctx.curBridgeVer;
+      olog('[中止] 读取选区失败：' + capErr + (stale ? '（PS里的插件是旧版 v' + ctx.bridgeVer() + '，请完全退出并重启一次PS）' : ''), 'err');
+      await dropChart();
+      return pending.fail('读取选区失败：' + capErr);
+    }
+    if (psCtx && psCtx.selection && !psCtx.image && !psCtx.inputFile) {
+      olog('[中止] 检测到选区但截图失败' + (psCtx.note ? '：' + psCtx.note : ''), 'err');
+      await dropChart(psCtx.docId);
+      return pending.fail('选区截图失败');
+    }
+
+    if (!psCtx || !psCtx.selection) {
+      if (config.gen.noSelFull) olog('[中止] 无选区且全图捕获未生效——PS里的来福插件是旧版（v' + ctx.bridgeVer() + '，需 v25+），请完全退出并重启一次PS完成更新', 'err');
+      else olog('[中止] 没有选区——请先在PS里框选生成区域（设置里可开启"无选区默认跑全图"）', 'err');
+      await dropChart(psCtx && psCtx.docId);
+      return pending.fail('没有选区');
+    }
   }
-  if (psCtx && psCtx.selection && !psCtx.image) {
-    olog('[中止] 检测到选区但截图失败' + (psCtx.note ? '：' + psCtx.note : ''), 'err');
-    return { ok: false, error: '选区截图失败', done: 0, fail: 0, total };
-  }
-  // 无选区=不跑图（生成链路以选区img2img为核心，纯文生图容易误触浪费扣费）；
-  // 设置开了"无选区默认跑全图"时由桥接件转成全图选区，走不到这里——走到=PS里还跑着不认 fullIfNoSel 的老版插件
-  if (!psCtx || !psCtx.selection) {
-    if (!requireSelection && config.gen.noSelFull) olog('[中止] 无选区且全图捕获未生效——PS里的来福插件是旧版（v' + ctx.bridgeVer() + '，需 v25+），请完全退出并重启一次PS完成更新', 'err');
-    else olog('[中止] 没有选区——请先在PS里框选生成区域（设置里可开启"无选区默认跑全图"）', 'err');
-    return { ok: false, error: '没有选区', done: 0, fail: 0, total };
+
+  if (psCtx && psCtx.profile && !/sRGB/i.test(psCtx.profile)) {
+    if (psCtx.srgb) olog('🎨 文档色彩空间「' + psCtx.profile + '」：截图已转成 sRGB 发给 AI，回图标记 sRGB、由 PS 自动转回本空间');
+    else olog('🎨 文档色彩空间「' + psCtx.profile + '」：这台 PS 没能把截图转成 sRGB，按原色彩空间发送（广色域文档颜色可能偏淡）', 'err');
   }
   if (psCtx && psCtx.image) {
+    if (params.transparent && ctx.bridgeVer() >= 81) {
+      try { psCtx.image = await imageOperations.captureRgbaInput(psCtx, legacyEdge, antiMode); psCtx.mime = 'image/png'; }
+      catch (e) { await dropChart(psCtx.docId); return pending.fail('透明 PNG 取图失败：' + e.message); }
+    }
     params.inputImage = psCtx.image;
     params.inputMime = psCtx.mime || 'image/jpeg';
-    // 选区截图落盘，主面板气泡组显示"本次输入"缩略图
+
     try {
       const dir = genDir();
       fs.mkdirSync(dir, { recursive: true });
-      const f = path.join(dir, 'input_' + uniq() + '.jpg');
+      const f = path.join(dir, 'input_' + uniq() + (psCtx.mime === 'image/png' ? '.png' : '.jpg'));
       fs.writeFileSync(f, Buffer.from(psCtx.image, 'base64'));
       psCtx.inputFile = f;
       psCtx.inputThumb = thumbOf(f);
     } catch {}
   }
 
+  if (psCtx) pending.ready(psCtx);
   let done = 0, fail = 0;
-  const batchId = 'b' + (++batchSeq);
-  const batchTasks = [];
-  const rvb = resolveGen(params);
-  // 比例：有选区→显式比例照用户选的、Auto 跟选区；无选区跑全图→一律跟原图（防蠢设计，0911）
   const ratioIn = params.ratio || 'Auto';
   const isFull = !!(psCtx && psCtx.selection && psCtx.fullMode);
-  params.ratio = effRatio(params.ratio, psCtx && psCtx.selection, isFull);
+  params.ratio = effRatio(params.ratio, psCtx && psCtx.selection, isFull, ratiosFor(routeActions(rvb)));
+
+  const ratioEff = params.ratio;
+  params.ratio = ratioForRoute(rvb, params.ratio);
+  if (params.ratio !== ratioEff) olog('📐 当前模型使用最接近 ' + ratioEff + ' 的比例 ' + params.ratio);
+
+  if (largeMode) {
+    try { params[originalPlan] = await large.plan(ctx,rvb,psCtx,params,genDir(),largeMode,total,precision); }
+    catch(e){await dropChart(psCtx?.docId);olog('原图传输准备失败 · '+e.message,'err');return pending.fail(e.message);}
+  }
+  let stretch = null;
+
+  if (config.gen.preStretch !== false && !params.transparent && psCtx && psCtx.image) {
+    const ps = preStretch(psCtx.image, params.ratio, canvasFor(rvb, params.ratio), legacyEdge);
+    if (ps) { stretch = ps.st; params.inputImage = ps.image; params.inputMime = ps.mime; }
+  }
   const ratioNote = ratioIn === params.ratio ? params.ratio
     : ratioIn + '→' + params.ratio + (isFull ? '(无选区·跟原图)' : '(跟选区)');
   olog('▶ 批次开始 [' + rvb.meta.label + ' / ' + (rvb.mconf ? rvb.mconf.name : rvb.model) + ' / ' + rvb.effSize + '] ×' + total
-    + (isFull ? ' · 无选区跑全图' : psCtx && psCtx.selection ? ' · 带选区输入' : ' · 纯文生图') + ' · 比例 ' + ratioNote);
+    + (isFull ? ' · 无选区跑全图' : psCtx && psCtx.selection ? ' · 带选区输入' : params[preparedRefs]?.length ? ' · 文生图（参考图 ' + params[preparedRefs].length + ' 张）' : ' · 纯文生图') + ' · 比例 ' + ratioNote);
+  if (stretch) olog(stretchNote(stretch, params.ratio), stretch.pct > 15 ? 'err' : undefined);
+  if (psCtx && psCtx.image) { try { const s = nativeImage.createFromBuffer(Buffer.from(params.inputImage || psCtx.image, 'base64')).getSize(); olog('📤 上传 ' + s.width + '×' + s.height + ' · ' + (Buffer.byteLength(params.inputImage || psCtx.image, 'base64') / 1048576).toFixed(2) + 'MB（上传分辨率上限 ' + legacyEdge + '）'); } catch (e) {} }
   if (isFull && ratioIn !== 'Auto' && ratioIn !== params.ratio) {
     olog('📐 无选区跑全图：比例按原图 ' + params.ratio + '（卡上选的 ' + ratioIn + ' 本次不生效——比例与画布不符会把出图拉伸变形）');
   }
-  // 任务先全部登记再开跑（0908用户反馈：跑19张球气泡开局显示0/4慢慢涨到19）——之前是worker取一张才建一张任务，
-  // 并发4=开局只有4条，进度卡/球气泡按批次任务数算总数所以总数跟着涨。全部先建=开局就是0/19，19个转圈占位一起亮。
-  const queue = [];
-  for (let i = 0; i < total; i++) {
-    const task = {
-      id: 'g' + (++genSeq),
-      batchId,
-      status: 'running',
-      prompt: params.prompt,
-      file: null, error: null,
-      docId: psCtx ? psCtx.docId : null,
-      selection: psCtx ? psCtx.selection : null,
-      inputFile: psCtx ? (psCtx.inputFile || null) : null,
-      inputThumb: psCtx ? (psCtx.inputThumb || null) : null,
-      antiMode,
-      hasInput: !!(psCtx && psCtx.image),
-      ts: Date.now(),
-    };
-    genTasks.unshift(task);
-    batchTasks.push(task);
-    queue.push(task);
-  }
-  broadcastTasks();
+
+
+  const queue = batchTasks.filter(t=>!t.noPlace);
+  pending.update({
+    ratio:params.ratio || '', phase:'queued',
+    ...(largeMode ? {transferMode:largeMode, transferNote:params[originalPlan].note, inputProxy:psCtx?.proxy} : {})
+  });
   const worker = async () => {
     while (queue.length) {
       const task = queue.shift();
-      const r = await generateOne(params);
-      if (r.ok) {
-        task.status = 'done'; task.file = r.file; { const pv = previewsOf(r.file); task.thumb = pv.thumb; task.mid = pv.mid; } done++;
+      if (task.noPlace) continue;
+      const r = await submitTask(task, { ...params, singleResult:true });
+      if (r.ok && largeMode){
+        await finishOriginal(task,params,r,textOnly,'');
+        if(task.status==='done')done++;else fail++;
+      } else if (r.ok) {
+        if (r.gifFile) task.gifFile = r.gifFile;
+        const pixels = ratioWarn(r.file, params.ratio, '', textOnly);
+        if (!textOnly) canvasLearn(rvb, params.ratio, pixels, '');
+        if (textOnly && pixels) { task.outputWidth = pixels.width; task.outputHeight = pixels.height; }
+        r.file = finishStretch(r.file, stretch, '');
+        task.rawFile = r.file;
+        if (!textOnly) r.file = await corrections.first(task, '');
+        task.alphaBox = (params.transparent && ctx.imgwork && ctx.imgwork.alphaBoxFor) ? ctx.imgwork.alphaBoxFor(r.file) : null;
+
+
+        if (!textOnly && !params.transparent && ctx.imgwork && config.gen.toSmartObject !== false) ctx.imgwork.prepareForReturn(r.file, ctx.imgwork.returnFormat());
+        task.status = 'done'; task.file = r.file; task.backTs = Date.now(); { const pv = previewsOf(r.file); task.thumb = pv.thumb; task.mid = pv.mid; } done++;
         olog('✓ 第' + (done + fail) + '张完成 (' + done + '/' + total + ')');
-        ratioWarn(r.file, params.ratio, '');
       } else {
         task.status = /安全过滤|截断|SAFETY|RECITATION/.test(r.error || '') ? 'blocked' : 'error';
-        task.error = ctx.humanizeErr(r.error);   // 进度卡显示人话报错
+        task.error = ctx.humanizeErr(r.error);
         fail++;
         olog('✗ ' + (task.status === 'blocked' ? '截断' : '失败') + ': ' + (r.error || '').slice(0, 120), 'err');
       }
       broadcastTasks();
     }
   };
-  await Promise.all(Array.from({ length: Math.min(4, total) }, worker));
+  try { await Promise.all(Array.from({ length: Math.min(4, total) }, worker)); }
+  finally { await params[originalPlan]?.dispose(); }
 
-  // 魔改版逻辑：所有请求结束后"统一回图"——整批一次贴回，整批打一个组
-  // 自动回传失败(如PS正忙)不丢结果，任务保持"待入PS"状态等手动点图
-  // noPlace=用户在进度卡删掉了这批/这张（0909裁定：删=不贴回）
-  // holdPlace=用户点过这批的「提前贴回」（0916）：好的那几张已经贴过了，后完成的留在进度卡等手点，不自动贴
+
+
+
+
+  await corrections.settle(batchId);
   const held = batchTasks.some((t) => t.holdPlace);
   const doneTasks = batchTasks.filter((t) => t.status === 'done' && t.file && !t.noPlace && !t.holdPlace);
   if (batchTasks.some((t) => t.noPlace) && !doneTasks.length && !held) olog('🗑 本批已被删除，跳过自动贴回', 'info');
@@ -1011,77 +1980,137 @@ async function runBatch(params, count, forceDocId, { requireSelection = false } 
     const left = batchTasks.filter((t) => t.status === 'done' && t.file && t.holdPlace).length;
     olog('⏩ 本批已提前贴回过' + (left ? '：后完成的 ' + left + ' 张留在进度卡，点图可手动贴回' : '，无需再自动贴回'));
   }
-  // 自动回传关着时原来一声不吭（0909"跑完图不传回"排查：生图模式卡右上角回传按钮被误关=最常见原因之一）
-  if (config.gen.autoReturn === false && doneTasks.length) olog('⬇ 自动回传已关闭：本批 ' + doneTasks.length + ' 张已生成未贴回——进度卡点图可手动贴回；生图模式卡右上角「回传」按钮可重新打开', 'err');
+
+  if (!textOnly && config.gen.autoReturn === false && doneTasks.length) olog('⬇ 自动回传已关闭：本批 ' + doneTasks.length + ' 张已生成未贴回——进度卡点图可手动贴回；生图进度卡右上角的自动回传钮可重新打开', 'err');
   let placedOk = false;
   let placeError = '';
-  if (config.gen.autoReturn !== false && doneTasks.length) {
-    placingBatches.add(batchId);   // 贴回期间拒绝同批「提前贴回」（否则同一批贴两遍）
-    let pr;
+  if (textOnly) {
+    if (doneTasks.length && config.gen.autoReturn === false) {
+      olog('自动回传已关闭，文生图已保留。点提示词卡或生图进度卡的「回传」即可送到 PS。');
+    }
+    if (textTarget && config.gen.autoReturn !== false && doneTasks.length) {
+      const result = await ctx.placeTextResults(doneTasks);
+      if (!result.ok) olog('文生图已保留在进度卡，贴回失败：' + result.error, 'err');
+    } else if (!textTarget && config.gen.autoReturn !== false && ctx.psConnected?.()) {
+      for (const task of doneTasks) {
+        if (task.status !== 'done' || task.noPlace || !genTasks.includes(task)) continue;
+        const result = await ctx.openTextResult(task);
+        if (!result.ok) { olog('文生图已保留在进度卡，PS 打开失败：' + result.error, 'err'); break; }
+      }
+    }
+  } else if (config.gen.autoReturn !== false && doneTasks.length) {
+    placingBatches.add(batchId);
+
+
+
+
+
+    const boxedTasks = doneTasks.filter((t) => t.alphaBox);
+    const plainTasks = doneTasks.filter((t) => !t.alphaBox);
+    const parts = [];
     try {
-      pr = await placeWithRetry('placeBatch', {
-        paths: doneTasks.map((t) => t.file),
-        docId: psCtx ? psCtx.docId : null,
-        selection: psCtx ? psCtx.selection : null,
-        antiMode,
-        group: true,   // 自动回传整批=打组；进度卡手动单张贴回不带此参=免打组
-      }, 0);   // 0905:回传不限时
+      if (plainTasks.length || !boxedTasks.length) {
+        parts.push(await placeWithRetry('placeBatch', {
+          paths: (plainTasks.length ? plainTasks : doneTasks).map((t) => t.file),
+          docId: psCtx ? psCtx.docId : null,
+          selection: psCtx ? psCtx.selection : null,
+          antiMode,
+          group: true,
+        }, 0));
+      }
+      for (const t of boxedTasks) {
+        parts.push(await placeWithRetry('placeBatch', {
+          paths: [t.file],
+          docId: psCtx ? psCtx.docId : null,
+          selection: selectionFor(t),
+          antiMode,
+          group: true,
+        }, 0));
+      }
     } finally { placingBatches.delete(batchId); }
-    if (!pr.ok || pr.result?.placed === 0) placeError = pr.error || pr.result?.note || 'Photoshop 没有贴回图层';
-    if (!placeError) {
+    const pr = parts.length === 1 ? parts[0] : {
+      ok: parts.every((x) => x && x.ok),
+      error: parts.filter((x) => !(x && x.ok)).map((x) => (x && x.error) || '贴回没成功').join('；'),
+      partial: parts.reduce((n, x) => n + ((x && x.partial) || 0), 0),
+      result: { note: parts.map((x) => x && x.result && x.result.note).filter(Boolean).join('；') },
+    };
+    if (requireSelection && pr.result?.placed === 0) { pr.ok=false; pr.error=pr.result.note || 'Photoshop 没有贴回图层'; }
+    if (!pr.ok) placeError = pr.error || '贴回失败';
+    if (pr.ok) {
       doneTasks.forEach((t) => { t.status = 'placed'; });
       broadcastTasks();
       placedOk = true;
+    } else if (pr.partial > 0) {
+      placedOk = true;
     }
     const note = pr.result && pr.result.note;
-    olog((placedOk ? '⬇ 统一回图 ' + doneTasks.length + '张 完成' : '⬇ 统一回图失败: ' + placeError + '（图已保留在进度卡，点图可手动贴回）') + (note && note !== placeError ? ' · ' + note : ''), placedOk ? 'ok' : 'err');
+    olog((pr.ok ? '⬇ 统一回图 ' + doneTasks.length + '张 完成' : '⬇ 统一回图失败: ' + (pr.error || '') + '（图已保留在进度卡，点图可手动贴回）') + (note ? ' · ' + note : ''), pr.ok ? 'ok' : 'err');
   }
-  // 色卡结算：测量色卡偏差→生成校正→遮卡（带发起文档id：贴回后PS已切回用户正看的文档，结算得自己找回贴卡那张）
-  // 提前贴回过的批次也要结算：色卡是跑图前贴在文档上的，图已经进 PS 了，不结算就一直留着
-  // 1013：改用共用的 ctx.settleChartIfOn（bridge.js）——它自带 chartOn 判断，手动贴回/提前贴回/自动回传
-  //   三条链共用同一个结算入口，免得再出现"某条链忘了结算"（用户实报过两次）。
-  if (placedOk || held) await ctx.settleChartIfOn(psCtx ? psCtx.docId : null);
 
-  // 计费（魔改版口径：按请求次数计）；0915起不再显示扣费金额——报错未出图时部分渠道不扣钱，
-  // 计费广播用于触发生图卡刷新余额。
+
+
+
+  if (placedOk || held) await ctx.settleChartIfOn(psCtx ? psCtx.docId : null, batchTasks);
+  else if (chartStamped && !doneTasks.length) await dropChart(psCtx ? psCtx.docId : null);
+
+
+
   let costTotal = null;
   if (rvb.cost != null) {
     costTotal = Math.round(rvb.cost * total * 100) / 100;
   }
-  broadcast('billing', { provider: rvb.prov, cost: costTotal, currency: rvb.meta.currency });
+  broadcast('billing', { provider: rvb.prov, cost: costTotal, currency: rvb.meta.currency, done, fail });
 
-  return { ok: true, done, fail, total, placed: placedOk, placeError };
+  return { ok: true, done, fail, total, placed:placedOk, placeError };
+  } catch (err) {
+
+    if (batchTasks.some(t=>t.status==='running')) pending.fail(err.message);
+    throw err;
+  }
 }
 ipcMain.handle('ai-generate-batch', (_e, { params, count }) => runBatch(params, count));
 
-// ---------- 提前贴回（0916用户裁定） ----------
-// 场景：一批跑 4 张，第 4 张卡住了，前 3 张早好了——用户不想干等。进度卡这批行上点橙子 logo：
-//   ①已生成好还没贴的，现在就整批打组贴回 PS（与自动回传同一条链、同样打组）
-//   ②这批**还在跑的**完成后不再自动贴回，留在进度卡里等用户手点（图不丢，随时可贴）
-// 与「✕ 删除批次」的区别：图留着还能手贴；与「自动回传」总开关的区别：只管这一批。
-// 机制：给整批立 holdPlace 旗（runBatch/runBatchAllDocs 收尾的自动贴回见旗跳过），再贴已好的。
-// placingBatches：正在贴回中的批次——自动回传与提前贴回互斥，同一批绝不贴两遍。
-// 批次键与进度卡 groupBatches 同口径（batchId，没有的用任务 id）。
+async function runImageOperation(params, count) {
+  snapPromptControls(params);
+  const prompt = String(applyPromptControls(String(params.prompt || ''), { fromCard: params.fromCard }) || '').trim();
+  return imageOperations.run({ ...params, prompt }, count);
+}
+
 const placingBatches = new Set();
+ctx.placingBatches = placingBatches;
 async function earlyPlace(key, dry) {
+  await corrections.settle(key);
   const tasks = genTasks.filter((t) => (t.batchId || t.id) === key);
   if (!tasks.length) { olog('⏩ 提前贴回：这批任务已不在进度卡里', 'err'); return { ok: false, error: '这批任务已不在进度卡里' }; }
+  if (tasks[0].kind === 'text') return { ok: false, error: '文生图可按原尺寸打开' };
   if (placingBatches.has(key)) { olog('⏩ 这批正在贴回中，稍等再点', 'err'); return { ok: false, error: '这批正在贴回中' }; }
   const ready = tasks.filter((t) => t.status === 'done' && t.file && !t.noPlace);
   if (!ready.length) { olog('⏩ 提前贴回：这批还没有生成好的图', 'err'); return { ok: false, error: '这批还没有生成好的图' }; }
   const running = tasks.filter((t) => t.status === 'running').length;
-  // 先立旗再贴：立旗是同步的，跑图收尾的自动贴回不管什么时候到，看到旗就让开
+
   tasks.forEach((t) => { t.holdPlace = true; });
   broadcastTasks();
   if (dry) return { ok: true, dry: true, placed: 0, ready: ready.length, running, paths: ready.map((t) => t.file) };
   placingBatches.add(key);
   try {
-    // 按文档分组贴（批处理一批横跨多个文档；单文档就是一组）
+    if (imageOperations.isTask(ready[0])) {
+      let placed = 0, lastError;
+      for (const t of ready) {
+        const r = await imageOperations.place(t);
+        if (r.ok) placed++;
+        else lastError = r.error;
+      }
+      return { ok: placed > 0, error: placed ? undefined : lastError, placed, ready: ready.length, running };
+    }
+
     const byDoc = new Map();
     for (const t of ready) { const k = String(t.docId || ''); if (!byDoc.has(k)) byDoc.set(k, []); byDoc.get(k).push(t); }
     let placed = 0, lastErr = '', notes = [];
     for (const g of byDoc.values()) {
-      const pr = await placeWithRetry('placeBatch', { paths: g.map((t) => t.file), docId: g[0].docId || null, selection: g[0].selection || null, antiMode: g[0].antiMode || 0, group: true }, 0);
+
+      const pr = (g[0].kind === 'relight' && ctx.relightPlaceLayers)
+        ? await ctx.relightPlaceLayers(g.map((t) => t.file), { docId: g[0].docId || null, selection: g[0].selection || null }, g[0].blend, g[0].opacity)
+        : await placeWithRetry('placeBatch', { paths: g.map((t) => t.file), docId: g[0].docId || null, selection: g[0].selection || null, antiMode: g[0].antiMode || 0, group: true }, 0);
       if (pr.ok) { g.forEach((t) => { t.status = 'placed'; }); placed += g.length; broadcastTasks(); }
       else lastErr = pr.error || '';
       const note = pr.result && pr.result.note;
@@ -1090,80 +2119,118 @@ async function earlyPlace(key, dry) {
     const tail = (running ? ' · 本批剩余 ' + running + ' 张完成后不再自动贴回，进度卡点图可手动贴' : '') + (notes.length ? ' · ' + notes.join(' / ') : '');
     if (placed === ready.length) olog('⏩ 提前贴回 ' + placed + ' 张 完成' + tail, 'ok');
     else olog('⏩ 提前贴回：' + placed + '/' + ready.length + ' 张贴回，失败：' + lastErr + '（没贴上的仍在进度卡，点图可手动贴回）' + tail, 'err');
-    // 色卡结算（1013 用户实报："图全回来之后再点提前回图就没曲线了"）：
-    //   原来这里**不结算**——跑图收尾那段（runBatch 尾部 `if (placedOk || held)`）才会结算，
-    //   而图全回来之后收尾早跑完了，再点提前贴回就没人管色卡了 → 没曲线。
-    //   修法：贴完后按文档去重各结算一次（不同文档各自有自己的色卡任务）。
-    //   重复结算安全：PS 端结算完会重新登记底账，不会重复建层也不会报错。
+
+
+
+
+
     if (placed > 0) {
       const docs = [];
       for (const t of ready) { const k = String(t.docId || ''); if (docs.indexOf(k) < 0) docs.push(k); }
-      for (const k of docs) await ctx.settleChartIfOn(k || null);
+      for (const k of docs) await ctx.settleChartIfOn(k || null, byDoc.get(k) || []);
     }
     return { ok: placed > 0, error: placed > 0 ? undefined : lastErr, placed, ready: ready.length, running };
   } finally { placingBatches.delete(key); }
 }
 ipcMain.handle('early-place', (_e, p) => earlyPlace(p && p.batchId, !!(p && p.dry && TEST_MODE)));
 
-// 批处理并发版（云端渠道）：先逐张采集（PS只能一张张激活，但采集是秒级），
-// 然后全部请求同时进队并发跑图（省时的关键——云端接口一张张排队纯浪费），
-// 最后逐张贴回（PS端修改必须串行）。中途关开关=不再发起新请求，已完成的照常贴回。
+
+
+
 async function runBatchAllDocs(params, count, docs) {
-  const perDoc = Math.max(1, Math.min(100, Number(count) || 1));
-  params.prompt = applyPromptControls(params.prompt);   // 滑块/填空值织入最终提示词
+  const limit8 = batchLimits.large(resolveGen(params).effSize);
+  const perDoc = batchLimits.countFor(limit8 ? '8K' : '', count);
+  if (limit8 && docs.length * perDoc > 4) olog('8K 每次最多 4 张，按文档顺序分配，超出的任务不提交。', 'err');
+  snapPromptControls(params);
+  params.prompt = applyPromptControls(params.prompt, { fromCard: params.fromCard });
   const antiMode = Number(params.antiMode) || 0;
   olog('📚 批处理开始：共' + docs.length + '张图 —— 先逐张采集，再全部同时进队跑图；期间请勿操作PS', 'ok');
-  if (ctx.warnIfBridgeDown) ctx.warnIfBridgeDown('批处理');   // 0908：桥接没连上每批都要在日志里说
+  if (ctx.warnIfBridgeDown) ctx.warnIfBridgeDown('批处理');
   if (params.chartOn) olog('[色卡] 批处理模式暂不支持色卡校准，本批按普通模式跑', 'err');
   if (antiMode > 0) olog('[抗截断] 模式' + antiMode + '（' + (antiMode === 1 ? '翻转' : antiMode === 2 ? '色相' : '色相+翻转') + '）已启用');
 
-  // ---- 阶段1：逐张采集输入（激活文档→读选区→截图） ----
+
+
+  const rvb = resolveGen(params);
+  const largeMode=large.modeFor(rvb, config.gen);
+  const legacyEdge = uploadEdgeNow();
+  const precision = largeMode ? require('./upload-precision').edge(config.gen) : 0;
+  const pending = prepareBatch(params,rvb,1);
+  const { batchId } = pending;
   const jobs = [];
   for (let i = 0; i < docs.length; i++) {
+    if (pending.tasks[0].noPlace || (limit8 && jobs.length === 4)) break;
     if (config.gen.batchAll !== '1') { olog('📚 批处理开关已关闭，停止采集'); break; }
     const d = docs[i];
-    const cap = await sendToPSAwait({ action: 'captureInput', params: { antiMode, fullIfNoSel: !!config.gen.noSelFull, docId: d.id } }, 30000).catch(() => ({ ok: false, error: '采集异常' }));
+
+
+
+
+    if(largeMode){
+      try{
+        const psCtx=await large.take(ctx,genDir(),{antiMode,fullIfNoSel:false,docId:d.id,transparent:params.transparent},largeMode,{edge:precision,preview:pending.preview});
+        pending.ready(psCtx);
+        const ratio=ratioForRoute(rvb,effRatio(params.ratio,psCtx.selection,psCtx.fullMode,ratiosFor(routeActions(rvb))));
+        const plan=await large.plan(ctx,rvb,psCtx,{...params,ratio},genDir(),largeMode,perDoc,precision);
+        jobs.push({doc:d,psCtx,tasks:[],params:{...params,ratio,[originalPlan]:plan,singleResult:true}});
+      }catch(e){olog('📚 跳过「'+d.name+'」 · '+e.message,'err')}
+      continue;
+    }
+    await previewLegacy({ fullIfNoSel:false,docId:d.id },pending);
+    const cap = await sendToPSAwait({ action: 'captureInput', params: { antiMode, fullIfNoSel: false, docId: d.id, maxEdge: legacyEdge } }, 30000).catch(() => ({ ok: false, error: '采集异常' }));
     const psCtx = (cap && cap.ok && cap.result) || null;
     if (!psCtx || !psCtx.selection || !psCtx.image) {
       const why = !psCtx ? (cap.error || '采集失败')
-        : (!psCtx.selection ? '没有选区（设置里可开"无选区默认跑全图"）' : ('截图失败' + (psCtx.note ? '：' + psCtx.note : '')));
-      olog('📚 跳过「' + d.name + '」：' + why, 'err');
+        : (!psCtx.selection ? '这张没有选区' : ('截图失败' + (psCtx.note ? '：' + psCtx.note : '')));
+      olog('📚 跳过「' + d.name + '」：' + why + '——批处理只跑框选了区域的图', 'err');
       continue;
     }
-    // 选区截图落盘，进度卡显示"本次输入"缩略图
+
+    if (params.transparent && ctx.bridgeVer() >= 81) {
+      try { psCtx.image = await imageOperations.captureRgbaInput(psCtx, legacyEdge, antiMode); psCtx.mime = 'image/png'; }
+      catch (e) { olog('📚 跳过「' + d.name + '」：透明 PNG 取图失败 · ' + e.message, 'err'); continue; }
+    }
     try {
       const dir = genDir(); fs.mkdirSync(dir, { recursive: true });
-      const f = path.join(dir, 'input_' + uniq() + '_' + d.id + '.jpg');
+      const f = path.join(dir, 'input_' + uniq() + '_' + d.id + (psCtx.mime === 'image/png' ? '.png' : '.jpg'));
       fs.writeFileSync(f, Buffer.from(psCtx.image, 'base64'));
       psCtx.inputFile = f;
       psCtx.inputThumb = thumbOf(f);
     } catch {}
+    pending.ready(psCtx);
     const full = !!(psCtx.selection && psCtx.fullMode);
-    const rr = effRatio(params.ratio, psCtx.selection, full);   // 每张图各自的选区/画布→各自吸附（无选区那张跟它自己的原图）
-    jobs.push({ doc: d, psCtx, tasks: [], params: Object.assign({}, params, { inputImage: psCtx.image, inputMime: psCtx.mime || 'image/jpeg', ratio: rr }) });
-    olog('📚 采集 ' + (i + 1) + '/' + docs.length + '：' + d.name + ' ✓' + (rr !== (params.ratio || 'Auto') ? ' · 比例' + (params.ratio || 'Auto') + '→' + rr + (full ? '(无选区·跟原图)' : '') : ''));
+    const rr = ratioForRoute(rvb, effRatio(params.ratio, psCtx.selection, full, ratiosFor(routeActions(rvb))));
+    const sp = config.gen.preStretch !== false && !params.transparent ? preStretch(psCtx.image, rr, canvasFor(rvb, rr), legacyEdge) : null;
+    jobs.push({ doc: d, psCtx, tasks: [], stretch: sp ? sp.st : null, params: Object.assign({}, params, { inputImage: sp ? sp.image : psCtx.image, inputMime: sp ? sp.mime : (psCtx.mime || 'image/jpeg'), ratio: rr }) });
+    olog('📚 采集 ' + (i + 1) + '/' + docs.length + '：' + d.name + ' ✓' + (rr !== (params.ratio || 'Auto') ? ' · 比例' + (params.ratio || 'Auto') + '→' + rr + (full ? '(无选区·跟原图)' : '') : '')
+      + (sp ? ' · ↔ 预拉伸 ' + (sp.st.axis === 'w' ? '宽' : '高') + '+' + sp.st.pct + '% 成 ' + sp.st.tw + '×' + sp.st.th + canvasNote(sp.st) + (sp.st.pct > 15 ? '（⚠超过 15%，人物会明显变形）' : '') : ''));
   }
-  if (!jobs.length) { olog('[批处理] 没有可跑的图（全部跳过）', 'err'); return { ok: false, error: '无可跑文档' }; }
+  if (pending.tasks[0].noPlace) {
+    for (const j of jobs) await j.params[originalPlan]?.dispose();
+    return {ok:false,error:'已取消本批'};
+  }
+  if (!jobs.length) { olog('[批处理] 没有可跑的图（全部跳过）', 'err'); return pending.fail('无可跑文档'); }
 
-  // ---- 阶段2：全部同时进队并发生成（并发池10） ----
-  const rvb = resolveGen(params);
+
   const entries = [];
-  for (const j of jobs) for (let k = 0; k < perDoc; k++) entries.push(j);
+  if (limit8) {
+    for (let k=0; k<perDoc; k++) for (const j of jobs) if (entries.length < 4) entries.push(j);
+  } else for (const j of jobs) for (let k = 0; k < perDoc; k++) entries.push(j);
   const totalReq = entries.length;
-  const batchId = 'b' + (++batchSeq);
   olog('▶ 📚 并发批次 [' + rvb.meta.label + ' / ' + (rvb.mconf ? rvb.mconf.name : rvb.model) + ' / ' + rvb.effSize + '] '
     + jobs.length + '张图 × 每张' + perDoc + ' = ' + totalReq + '个请求进队');
   let done = 0, fail = 0, cancelled = 0, idx = 0;
-  // 同 runBatch：全部请求先登记成任务（开局球气泡就是 0/总数），worker 只领任务不建任务；taskOf[k] 与 entries[k] 一一对应
-  const taskOf = entries.map((j) => {
-    const task = {
-      id: 'g' + (++genSeq), batchId, status: 'running',
-      prompt: j.params.prompt, file: null, error: null,
-      docId: j.psCtx.docId, selection: j.psCtx.selection,
-      inputFile: j.psCtx.inputFile || null, inputThumb: j.psCtx.inputThumb || null, antiMode, hasInput: true, ts: Date.now(),
-    };
+
+  const taskOf = entries.map((j,i) => {
+    const first = pending.tasks[0];
+    const task = i ? pending.add() : first;
+    Object.assign(task, {
+      phase:'queued', quickInput:false, docId:j.psCtx.docId, selection:j.psCtx.selection,
+      ...(largeMode ? {transferMode:largeMode, transferNote:j.params[originalPlan].note, inputProxy:j.psCtx.proxy} : {}),
+      inputFile:j.psCtx.inputFile || null, inputThumb:j.psCtx.inputThumb || null,
+      noAlign:first.noAlign, noCalib:first.noCalib, ratio:j.params.ratio || ''
+    });
     j.tasks.push(task);
-    genTasks.unshift(task);
     return task;
   });
   broadcastTasks();
@@ -1172,65 +2239,75 @@ async function runBatchAllDocs(params, count, docs) {
       const k = idx++;
       const j = entries[k];
       const task = taskOf[k];
-      if (config.gen.batchAll !== '1') {
-        // 开关已关：不再发起，把预登记的占位任务撤掉（否则球气泡永远转不完）
+      if (task.noPlace || config.gen.batchAll !== '1') {
+
         cancelled++;
         const gi = genTasks.indexOf(task); if (gi >= 0) genTasks.splice(gi, 1);
         const ji = j.tasks.indexOf(task); if (ji >= 0) j.tasks.splice(ji, 1);
         broadcastTasks();
         continue;
       }
-      const r = await generateOne(j.params);
-      if (r.ok) {
-        task.status = 'done'; task.file = r.file; { const pv = previewsOf(r.file); task.thumb = pv.thumb; task.mid = pv.mid; } done++;
+      const r = await submitTask(task,j.params);
+      if(r.ok && largeMode){
+        await finishOriginal(task,j.params,r,false,'['+j.doc.name+'] ');
+        if(task.status==='done') done++;else fail++;
+      } else if (r.ok) {
+        canvasLearn(rvb, j.params.ratio, ratioWarn(r.file, j.params.ratio, '[' + j.doc.name + '] '), '[' + j.doc.name + '] ');
+        if (r.gifFile) task.gifFile = r.gifFile;
+        r.file = finishStretch(r.file, j.stretch, '[' + j.doc.name + '] ');
+        task.rawFile = r.file;
+        r.file = await corrections.first(task, '[' + j.doc.name + '] ');
+        if (!j.params.transparent && ctx.imgwork && config.gen.toSmartObject !== false) ctx.imgwork.prepareForReturn(r.file, ctx.imgwork.returnFormat());
+        task.status = 'done'; task.file = r.file; task.backTs = Date.now(); { const pv = previewsOf(r.file); task.thumb = pv.thumb; task.mid = pv.mid; } done++;
         olog('✓ [' + j.doc.name + '] 完成（总进度 ' + (done + fail) + '/' + totalReq + '）');
-        ratioWarn(r.file, j.params.ratio, '[' + j.doc.name + '] ');
       } else {
         task.status = /安全过滤|截断|SAFETY|RECITATION/.test(r.error || '') ? 'blocked' : 'error';
-        task.error = ctx.humanizeErr(r.error); fail++;   // 进度卡显示人话报错
+        task.error = ctx.humanizeErr(r.error); fail++;
         olog('✗ [' + j.doc.name + '] ' + (task.status === 'blocked' ? '截断' : '失败') + ': ' + (r.error || '').slice(0, 120), 'err');
       }
       broadcastTasks();
     }
   };
-  await Promise.all(Array.from({ length: Math.min(10, totalReq) }, worker));
+  try { await Promise.all(Array.from({ length: Math.min(10, totalReq) }, worker)); }
+  finally { for(const j of jobs)await j.params[originalPlan]?.dispose(); }
   if (cancelled) olog('📚 批处理开关已关闭：' + cancelled + '个请求未发起');
 
-  // ---- 阶段3：逐文档贴回（PS端必须串行；自动回传失败不丢结果，进度卡可手动贴） ----
+
+  await corrections.settle(batchId);
   let okDocs = 0;
-  if (config.gen.autoReturn === false) olog('⬇ 自动回传已关闭：本批图已生成未贴回——进度卡点图可手动贴回；生图模式卡右上角「回传」按钮可重新打开', 'err');
-  placingBatches.add(batchId);   // 贴回期间拒绝同批「提前贴回」
+  if (config.gen.autoReturn === false) olog('⬇ 自动回传已关闭：本批图已生成未贴回——进度卡点图可手动贴回；生图进度卡右上角的自动回传钮可重新打开', 'err');
+  placingBatches.add(batchId);
   try {
     for (const j of jobs) {
-      // noPlace=进度卡里删了=不贴回（0909）；holdPlace=点过「提前贴回」=后完成的留着手点（0916）
+
       const dts = j.tasks.filter((t) => t.status === 'done' && t.file && !t.noPlace && !t.holdPlace);
       if (config.gen.autoReturn === false || !dts.length) continue;
-      const pr = await placeWithRetry('placeBatch', { paths: dts.map((t) => t.file), docId: j.psCtx.docId, selection: j.psCtx.selection, antiMode, group: true }, 0);   // 0905:回传不限时
+      const pr = await placeWithRetry('placeBatch', { paths: dts.map((t) => t.file), docId: j.psCtx.docId, selection: j.psCtx.selection, antiMode, group: true }, 0);
       if (pr.ok) { dts.forEach((t) => { t.status = 'placed'; }); okDocs++; broadcastTasks(); }
       const note = pr.result && pr.result.note;
-      if (note) { try { ctx.dlog('[place] ' + j.doc.name + ' ' + note); } catch (e) {} }   // 0905：note落盘（智能对象冤案=note只进内存没人看见）
+      if (note) { try { ctx.dlog('[place] ' + j.doc.name + ' ' + note); } catch (e) {} }
       olog((pr.ok ? '⬇ [' + j.doc.name + '] 回图 ' + dts.length + '张 完成' : '⬇ [' + j.doc.name + '] 回图失败: ' + (pr.error || '') + '（图已保留在进度卡，点图可手动贴回）') + (note ? ' · ' + note : ''), pr.ok ? 'ok' : 'err');
     }
   } finally { placingBatches.delete(batchId); }
   olog('📚 批处理完成：' + okDocs + '/' + jobs.length + ' 张图已回贴，生成 ' + done + ' 成 ' + fail + ' 败', okDocs ? 'ok' : 'err');
 
-  // 计费口径不变：按实际发出的请求次数计（开关关掉未发起的不算）
+
   const billed = totalReq - cancelled;
   let costTotal = null;
   if (rvb.cost != null && billed > 0) {
-    costTotal = Math.round(rvb.cost * billed * 100) / 100;   // 0915：金额只进广播不进日志（理由同上）
+    costTotal = Math.round(rvb.cost * billed * 100) / 100;
   }
-  broadcast('billing', { provider: rvb.prov, cost: costTotal, currency: rvb.meta.currency });
+  broadcast('billing', { provider: rvb.prov, cost: costTotal, currency: rvb.meta.currency, done, fail });
   return { ok: true, docs: jobs.length, okDocs, done, fail };
 }
 
-// 缓存文件夹管理
+
 ipcMain.handle('cache-info', () => genDir());
-// 0911 用户要求：设置卡里自定义缓存文件夹（生图结果与进度卡共用 genDir）。选中后 set-config 写 cacheDir，genDir() 即时切换；
-// 已有的任务记录仍指向旧路径文件（不搬迁，进度卡照常能贴回旧图）
+
+
 ipcMain.handle('pick-folder', async () => {
   const r = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'], title: '选择生图缓存文件夹' });
-  if (ctx.assertTopmost) ctx.assertTopmost('文件夹对话框收场');   // 无父对话框会剥置顶带（坑61家族）
+  if (ctx.assertTopmost) ctx.assertTopmost('文件夹对话框收场');
   if (r.canceled || !r.filePaths.length) return { ok: false };
   const p = r.filePaths[0];
   try { fs.mkdirSync(p, { recursive: true }); fs.accessSync(p, fs.constants.W_OK); } catch (e) { return { ok: false, error: '文件夹不可写: ' + (e.message || e) }; }
@@ -1241,31 +2318,59 @@ ipcMain.handle('open-cache', () => {
   try { fs.mkdirSync(dir, { recursive: true }); } catch {}
   return require('electron').shell.openPath(dir);
 });
-// 清除缓存图片：删除缓存目录里橙子自己写的文件，并清空任务列表（缩略图随文件失效）
-// ⚠0911 缓存夹可自选后，"目录里全删"就会删掉用户自己的东西（选了桌面=桌面清空）——只删已知前缀（坑91），子目录/别的文件一律不碰
+
+
 const CACHE_OWN = /^(gen|input|ref|forge|comfy)_/i;
 ipcMain.handle('clear-cache', () => {
   const dir = genDir();
   let count = 0, kept = 0;
+
+  const live = genTasks.filter((t) => t.status === 'running');
+  const liveFiles = new Set();
+  for (const t of live) for (const k of ['file', 'rawFile', 'originalFile', 'thumb', 'mid', 'inputFile', 'inputThumb', 'inputProxy']) if (t[k]) liveFiles.add(String(t[k]).toLowerCase());
+  for (const file of imageOperations.liveFiles(genTasks)) liveFiles.add(file.toLowerCase());
+  for (const t of genTasks) if (imageOperations.isTask(t) && t.files?.some((f) => liveFiles.has(f.toLowerCase())) && !live.includes(t)) live.push(t);
+  const liveBatches = new Set(live.map((t) => t.batchId).filter(Boolean));
+
+
+  const comfyRefs = new Set();
+  const walk = (v) => {
+    if (typeof v === 'string') { const s = v.replace(/^ps:/i, ''); if (s) comfyRefs.add(path.resolve(s).toLowerCase()); }
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') Object.keys(v).forEach((k) => walk(v[k]));
+  };
+  try { walk(config.comfy && config.comfy.params); } catch {}
   try {
     for (const f of fs.readdirSync(dir)) {
       const p = path.join(dir, f);
       try {
         if (!CACHE_OWN.test(f) || fs.statSync(p).isDirectory()) { kept++; continue; }
+        if (liveFiles.has(p.toLowerCase())) continue;
+        if (comfyRefs.has(path.resolve(p).toLowerCase())) { kept++; continue; }
         fs.unlinkSync(p); count++;
       } catch {}
     }
   } catch {}
-  genTasks.length = 0;
+
+  for (let i = genTasks.length - 1; i >= 0; i--) if (!liveBatches.has(genTasks[i].batchId)) genTasks.splice(i, 1);
   broadcastTasks();
-  config.gen.refs = [];   // 缓存文件已删，参考图引用同步清空（参考图卡经gen-vars刷新）
+  config.gen.refs = [];
+
+
+  try {
+    if (Array.isArray(config.gen.refsBackup)) {
+      config.gen.refsBackup = config.gen.refsBackup.filter((p) => {
+        try { return fs.existsSync(String(p).replace(/^ps:/i, '')); } catch (e) { return false; }
+      });
+    }
+  } catch {}
   saveConfig();
   broadcast('gen-vars', config.gen);
-  olog('🧹 已清除缓存图片 ' + count + ' 个' + (kept ? '（文件夹里另 ' + kept + ' 项不是来福写的，原样保留）' : ''));
-  return { ok: true, count };
+  olog('🧹 已清除缓存图片 ' + count + ' 个' + (kept ? '（文件夹里另 ' + kept + ' 项不是来福写的，原样保留）' : '') + (liveBatches.size ? '；正在跑的 ' + liveBatches.size + ' 批先留着' : ''));
+  return { ok: true, count, busy: liveBatches.size };
 });
 
-// 选择参考图（系统文件对话框）
+
 ipcMain.handle('pick-images', async () => {
   const r = await dialog.showOpenDialog({
     properties: ['openFile', 'multiSelections'],
@@ -1274,7 +2379,7 @@ ipcMain.handle('pick-images', async () => {
   return r.canceled ? [] : r.filePaths;
 });
 
-// 通用文件选择器（ComfyUI 参考图等）
+
 ipcMain.handle('pick-files', async (_e, opts) => {
   const { multi, filters } = opts || {};
   const r = await dialog.showOpenDialog({
@@ -1284,7 +2389,7 @@ ipcMain.handle('pick-files', async (_e, opts) => {
   return r.canceled ? [] : r.filePaths;
 });
 
-// 读取图片缩略图（ComfyUI 参考图预览）
+
 ipcMain.handle('read-image-thumb', async (_e, { path, size }) => {
   const s = Number(size) || 120;
   const img = nativeImage.createFromPath(path);
@@ -1295,16 +2400,24 @@ ipcMain.handle('read-image-thumb', async (_e, { path, size }) => {
   return thumb.toDataURL();
 });
 
-// 抓取PS选区作为参考图（替代文件对话框）
+
+
+
+const refDir = () => path.join(app.getPath('documents'), '橙子', '参考图');
+const refStamp = () => {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+};
 ipcMain.handle('capture-ref', async () => {
-  const cap = await sendToPSAwait({ action: 'captureInput', params: {} }, 25000);
+  const cap = await sendToPSAwait({ action: 'captureInput', params: { maxEdge: uploadEdgeNow() } }, 25000);
   if (!cap.ok) return { ok: false, error: cap.error };
   const res = cap.result || {};
   if (!res.image) return { ok: false, error: (res.note || '未检测到选区——请先在PS里框选') };
   try {
-    const dir = genDir();
+    const dir = refDir();
     fs.mkdirSync(dir, { recursive: true });
-    const f = path.join(dir, 'ref_' + uniq() + '.jpg');
+    const f = path.join(dir, 'ref_' + refStamp() + '_' + Math.random().toString(36).slice(2, 8) + '.jpg');
     fs.writeFileSync(f, Buffer.from(res.image, 'base64'));
     return { ok: true, file: f };
   } catch (e) { return { ok: false, error: e.message || String(e) }; }
@@ -1312,11 +2425,5 @@ ipcMain.handle('capture-ref', async () => {
 
 ctx.runBatch = runBatch;
 ctx.resolveGen = resolveGen;
-ctx.getArmedId = () => armedId;   // 关卡回收要避开武装中的卡（总控生成向隐藏窗收负载）
-// 融合卡「翻页即武装」：翻到有跑图能力的页自动武装（所见即所跑）；无能力的页不动武装
-ctx.tryArm = (id) => {
-  if (!ARMED_LABELS[id] || armedId === id) return;
-  armedId = id;
-  broadcastArmed();
-  olog('◈ 武装切换 → ' + ARMED_LABELS[id] + '（融合翻页）');
-};
+ctx.getArmedId = () => null;
+ctx.tryArm = () => {};

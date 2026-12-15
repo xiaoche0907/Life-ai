@@ -150,8 +150,7 @@
         "_ref": "layer",
         "_enum": "ordinal",
         "_value": "front"
-      },
-      "_note": "移到最顶（已在顶时 PS 报\"不可用\"但结果已达成）"
+      }
     }
   ]
 }

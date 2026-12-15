@@ -4,7 +4,7 @@
   <p>面向 Photoshop 工作流的 AI 桌面助手</p>
   <p>把生图、提示词与修图工具放到工作区旁，让创作操作更集中。</p>
   <p>
-    <a href="https://github.com/xiaoche0907/Life-ai/releases/tag/v6.0.7-test.4">下载测试版</a> ·
+    <a href="https://github.com/xiaoche0907/Life-ai/releases/tag/v6.0.47">下载测试版</a> ·
     <a href="#快速上手">快速上手</a> ·
     <a href="https://github.com/xiaoche0907/Life-ai/issues">反馈问题</a>
   </p>
@@ -14,7 +14,7 @@
 
 Life-ai（来福）是一款基于 Electron 的 Windows 桌面助手，围绕 Photoshop 图像创作与修图工作流提供独立工具窗口。通过 Life 狗狗悬浮球打开控制台，可以组合使用生图、提示词库、参考图、批处理及图像工具，并按自己的习惯排列窗口。
 
-当前版本为 **6.0.7 测试版**，采用青绿色主题、Life 狗狗标志和可拖动的工具卡片。仓库包含桌面应用源码、Photoshop 桥接插件、图标资源和 Windows 安装包构建配置。
+当前版本为 **6.0.47 测试版**，采用青绿色主题、Life 狗狗标志和可拖动的工具卡片。仓库包含桌面应用源码、Photoshop 桥接插件、图标资源和 Windows 安装包构建配置。
 
 ## 主要功能
 
@@ -33,11 +33,11 @@ Life-ai（来福）是一款基于 Electron 的 Windows 桌面助手，围绕 Ph
 
 ## 下载与安装
 
-**[下载 Life-ai测试版安装包](https://github.com/xiaoche0907/Life-ai/releases/download/v6.0.7-test.4/Life-ai-test-6.0.7-4-setup.exe)**
+**[下载 Life-ai测试版安装包](https://github.com/xiaoche0907/Life-ai/releases/download/v6.0.47/Life-ai-6.0.47-setup.exe)**
 
 - 平台：Windows x64。
-- 当前发布：[`v6.0.7-test.4`](https://github.com/xiaoche0907/Life-ai/releases/tag/v6.0.7-test.4)。
-- 安装包：`Life-ai-test-6.0.7-4-setup.exe`，约 83 MB。
+- 当前发布：[`v6.0.47`](https://github.com/xiaoche0907/Life-ai/releases/tag/v6.0.47)。
+- 安装包：`Life-ai-6.0.47-setup.exe`，约 796 MiB。
 - 安装后程序：`Life-ai.exe`。
 - 桌面与开始菜单快捷方式：`Life-ai测试版`。
 
@@ -48,12 +48,12 @@ Life-ai（来福）是一款基于 Electron 的 Windows 桌面助手，围绕 Ph
 测试版尚未进行代码签名，Windows 可能显示发布者未验证提示。请从本仓库 Releases 下载；安装包的 SHA256 为：
 
 ```text
-70bec3b8db1dfa3f2df55306cf3fe20be41c22e564e2adc55eb2ae43ff319591
+bd59bcb0d3451619d33947247cea91503769b5f124993b5b7e0bf61d19b6776e
 ```
 
 ## 快速上手
 
-自动安装 PS 插件失败时，可单独下载 **[来福桥接 1.0.59（.ccx）](https://github.com/xiaoche0907/Life-ai/releases/download/v6.0.7-test.2/Life-ai-PS-Bridge-1.0.59.ccx)**，通过 OpenUXP Installer 或已配置的 Creative Cloud Desktop 尝试手动安装。详见 [手动安装说明](docs/ps-bridge-install.md)。`.ccx` 不包含桌面程序，连接时仍需运行 Life-ai。
+安装包随附来福桥接 1.0.87。若无法自动安装，请打开外观设置中的 PS 插件选项，按手动安装说明操作。
 
 1. **打开控制台**：右键 Life 狗狗悬浮球，选择“控制台”，再打开需要的工具卡片。
 2. **连接 Photoshop**：打开 Photoshop。应用包含桥接安装逻辑；如连接失败，在界面设置中点击“重新安装PS插件”，按提示完成安装并重启 Photoshop。
@@ -63,9 +63,9 @@ Life-ai（来福）是一款基于 Electron 的 Windows 桌面助手，围绕 Ph
 
 AI 生图与对话需要自行配置对应服务，费用以服务提供方规则为准。Forge 和 ComfyUI 需要先启动相应本地服务，并配置正确的连接地址。
 
-生图协议默认是 **Gemini**（`generateContent`）；服务仅提供 OpenAI 图片接口时，手动选择 **OpenAI（图片接口）**。OpenAI 模式使用 `/v1/images/generations` 文生图，有输入图或参考图时使用 `/v1/images/edits`。目前不自动识别生图协议；已有自定义渠道继续默认使用 Gemini。地址可以填写服务根地址或带 `/v1` 的地址。生图设置不再显示 AJI、GRS 内置入口，控制台移除了“声明”按钮。
+自定义渠道请按服务商提供的接口配置。RHPool 渠道名可填 rh 或 RHPool，其 Nano Banana 模型使用 Images 接口。
 
-桥接插件声明的最低 Photoshop 版本为 **23.3.0**；不同 Photoshop 版本及安装环境的实际兼容性仍需验证。为保持旧配置兼容，内部标识与配置路径沿用原应用，桥接面板名称已改为“来福桥接”。安装更新后需彻底退出并重启 Photoshop，才能加载新版面板。
+桥接插件声明的最低 Photoshop 版本为 **23.3.0**；不同 Photoshop 版本及安装环境的实际兼容性仍需验证。为保持旧配置兼容，内部标识与配置路径沿用原应用，桥接面板入口为“服装精修”。安装更新后需彻底退出并重启 Photoshop，才能加载新版面板。
 
 ## 界面与操作
 
@@ -81,16 +81,7 @@ Life 标志替换了原悬浮球图案，默认图案尺寸保持 72 × 72。应
 
 ## 测试版状态
 
-当前发布已经完成以下检查：
-
-- 最新安装包离线解压后，119 个文件的 SHA256 与构建清单一致；旧版已通过 Windows 安装与卸载验证。
-- Electron 33.4.11 与 `ws`、`ag-psd`、`koffi` 依赖加载检查。
-- 144 个源码、页面内脚本和 JSON 文件检查。
-- 协议配置保存与重载、旧渠道回落、渠道删除和请求地址检查。
-- Gemini 生图、OpenAI 文生图及双图编辑请求检查（模拟响应，不调用付费接口）。
-- 320、440、768 像素宽度的界面交互、立即保存和脚本错误检查。
-- 参考图一键选区采集、无选区自动上传、手动来源选择、取消、错误处理、10 张上限、删除后编号与外部清空检查（模拟接口）；320/380/560 像素布局检查。
-- 参考图采集的 UXP/COM 无选区全图回退关闭及错误分类检查（模拟桥接响应）。
+本次已验证应用冷启动、49 个模块页面加载、托盘和设置页。已执行图像处理核心测试、提示词去重测试和安装包离线解包校验。生图请求和桥接握手使用本地模拟服务。
 
 **真实 Photoshop 联动、各渠道生图及完整业务流程尚未完成全面验证。** 使用中遇到问题，请提交 Issue，并附上复现步骤及相关日志。
 
@@ -116,7 +107,7 @@ npm start
 
 ## 构建安装包
 
-在 Windows 上安装依赖后运行：
+本地模型和媒体工具体积较大，仓库中不包含这些二进制资源。请从校验过的 6.0.47 安装目录复制 resources 下的 split-models、libraw、rife 至项目的 vendor 同名目录，将 compare 复制为 vendor/live2d，连同第三方声明一起保留。准备好这些资源后，在 Windows x64 运行以下命令。
 
 ```powershell
 npm run build
@@ -125,7 +116,7 @@ npm run build
 输出文件：
 
 ```text
-dist/Life-ai测试版-安装包.exe
+dist/Life-ai-6.0.47-setup.exe
 ```
 
 构建使用 electron-builder 与 NSIS。桥接插件通过 `extraResources` 随包分发；`build/icon.ico` 包含 16、24、32、48、64、128、256 像素七种尺寸。
@@ -157,6 +148,7 @@ Life-ai/
 
 ## 致谢与来源
 
-本仓库从现有桌面应用整理而来，原应用作者为 **oranG**。来福版调整了品牌文案、主题与图标，并整理了源码及安装包构建配置，保留原有功能结构与作者署名。
+<img src="src/assets/orange-original.png" width="40" alt="橙AIper" /> 本版基于 **橙AIper 1.0.26** 定制，原作者 **橙子是oranG**。来福版调整了品牌文案、主题与图标，并整理了源码及安装包构建配置，保留原有功能结构与作者署名。
 
 本次整理未新增或替换原应用的许可证授权；第三方组件的许可证以各组件自带声明为准。
+

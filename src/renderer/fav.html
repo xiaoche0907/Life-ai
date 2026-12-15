@@ -31,7 +31,7 @@
   }
   .hbtn:hover { background: var(--btn-bg-hover); }
 
-  /* 搜索框并进标题行（0904用户裁定：位置大小与提示词库卡一致） */
+
   #head .title { flex-shrink: 0; }
   #head #search {
     flex: 1; min-width: 0; height: 26px;
@@ -41,26 +41,41 @@
     user-select: text; cursor: text;
   }
   #head #search:focus { border-color: var(--accent-border); }
-  #list { flex: 1; overflow-y: auto; padding: 2px 14px 10px; display: flex; flex-direction: column; gap: 6px;
-    /* 列表底部渐变过渡（0904用户裁定）：加满后不再生硬切断 */
+  #list { flex: 1; overflow-y: auto; padding: 2px 14px 10px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
+    align-content: start; gap: 6px;
+
     -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent 100%);
     mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent 100%);
   }
-  /* iOS风格编辑模式：长按蓄力微缩 → 全体抖动(相位错开) → 拖拽行放大浮起 */
+
   .row.holding { transform: scale(0.97); transition: transform 0.35s ease; }
   @keyframes rowJig {
-    from { transform: rotate(-0.7deg) translateY(-0.6px); }
-    to   { transform: rotate(0.7deg) translateY(0.6px); }
+    from { transform: rotate(-1.2deg); }
+    to   { transform: rotate(1.2deg); }
   }
-  #list.jiggling .row { animation: rowJig 0.15s infinite alternate ease-in-out; }
-  #list.jiggling .row:nth-child(2n) { animation-duration: 0.17s; animation-delay: -0.08s; }
-  #list.jiggling .row:nth-child(3n) { animation-duration: 0.16s; animation-delay: -0.12s; }
+  #list.jiggling .row { animation: rowJig 0.12s cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite alternate; }
+  #list.jiggling .row:nth-child(2n) { animation-direction: alternate-reverse; }
   .row.dragging {
     animation: none !important;
-    transform: scale(1.04); opacity: 0.92;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
-    border-color: var(--accent-border);
-    position: relative; z-index: 5;
+    opacity: 0.28;
+    border-color: var(--inset-border);
+    box-shadow: none;
+    position: relative; z-index: 1;
+  }
+  #favGhost {
+    position: fixed; left: 0; top: 0; margin: 0;
+    pointer-events: none; z-index: 2000;
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    color: var(--accent-text);
+    scale: 1.08;
+    filter: brightness(1.22) saturate(1.15);
+    background: linear-gradient(155deg, color-mix(in srgb, var(--accent-text) 24%, rgba(255,255,255,0.16)), color-mix(in srgb, var(--accent-text) 10%, rgba(255,255,255,0.06))) !important;
+    border: 1px solid color-mix(in srgb, var(--accent-text) 75%, transparent) !important;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.5), 0 0 0 1px color-mix(in srgb, var(--accent-text) 70%, transparent), 0 0 26px color-mix(in srgb, var(--accent-text) 42%, transparent), 0 0 60px color-mix(in srgb, var(--accent-text) 22%, transparent);
+    transition: scale 0.12s ease, opacity 0.12s ease;
   }
   #list::-webkit-scrollbar { width: 4px; }
   #list::-webkit-scrollbar-thumb { background: var(--btn-bg-hover); border-radius: 2px; }
@@ -71,16 +86,21 @@
     background: var(--inset-bg);
     border: 1px solid var(--inset-border);
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
+    transition: background 0.15s, border-color 0.15s, translate 0.18s cubic-bezier(0.22, 0.61, 0.36, 1);
   }
   .row:hover { border-color: var(--accent-border); }
+  @media (380px <= width < 500px) {
+    #list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .row, #favGhost { padding-inline: 8px; gap: 6px; }
+  }
   .row.sel { border-color: var(--accent-text); background: var(--accent-soft); }
   .row .heart { display: flex; flex-shrink: 0; color: var(--accent-text); cursor: pointer; }
   .row .heart svg { width: 15px; height: 15px; fill: var(--accent-text); }
-  .row .heart:hover { transform: scale(1.15); }
-  /* 搜索命中的未甄选词条：空心爱心，点一下加入甄选 */
+
+
   .row .heart.off { color: var(--text-dim); }
   .row .heart.off svg { fill: none; }
+  .row .heart.off:hover { color: var(--accent-text); }
   .row .name { flex: 1; font-size: 12px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row .fbadge {
     flex-shrink: 0;
@@ -91,7 +111,7 @@
     color: var(--accent-text);
   }
 
-  #empty { text-align: center; font-size: 11.5px; color: var(--text-dim); padding: 30px 10px; }
+  #empty { grid-column: 1 / -1; text-align: center; font-size: 11.5px; color: var(--text-dim); padding: 30px 10px; }
 
   #foot { display: flex; align-items: center; gap: 8px; padding: 0 14px 12px; }
   #foot .sp { flex: 1; }
@@ -101,7 +121,8 @@
     background: var(--accent-soft); color: var(--accent-text);
     font-size: 12.5px; font-weight: 600; cursor: pointer;
   }
-  #btnRun:hover { filter: brightness(1.2); }
+
+  #btnRun:hover { background: color-mix(in srgb, var(--accent-soft) 80%, #fff 20%); }
   #btnRun:disabled { opacity: 0.5; cursor: default; }
 </style>
 </head>
@@ -124,12 +145,12 @@
   const I_HEART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
 
   let lib = { groups: [], prompts: [] };
-  let selId = null;   // 最近点击填入的一条，高亮反馈
-  let kw = '';        // 搜索关键词
+  let selId = null;
+  let kw = '';
 
   const save = () => window.orange.plibSet(lib);
 
-  // 甄选排序：手动顺序(favOrder)优先，没排过的按收藏时间倒序垫底
+
   function favSorted() {
     return lib.prompts.filter((p) => p.fav).sort((a, b) => {
       const ao = (a.favOrder != null) ? a.favOrder : 1e9;
@@ -144,9 +165,9 @@
     list.innerHTML = '';
     let arr;
     if (kw) {
-      // 0910用户裁定：搜索时在整个提示词库里找（不只甄选），只搜标题，按匹配位置排（与提示词库卡同口径）；
-      // 未甄选的命中项爱心空心，点一下即加入甄选。
-      // 1011用户需求：同提示词库卡一样支持拼音/首字母、不分平翘舌（共用 pinyin.js 的打分）
+
+
+
       const k = kw.toLowerCase();
       arr = lib.prompts
         .map((p) => ({ p, at: window.ORANGE_PINYIN.rank(p.name, k) }))
@@ -168,7 +189,7 @@
       bindReorder(row);
 
       const heart = document.createElement('span');
-      heart.className = 'heart' + (p.fav ? '' : ' off');
+      heart.className = 'heart ico-btn' + (p.fav ? '' : ' off');
       heart.innerHTML = I_HEART;
       heart.title = p.fav ? '移出甄选' : '加入甄选';
       heart.addEventListener('click', (e) => {
@@ -183,9 +204,9 @@
       name.className = 'name';
       name.textContent = p.name || '未命名';
 
-      // 单击=填入并武装：F词条→Forge卡正向提示词；普通→提示词卡
+
       row.addEventListener('click', () => {
-        if (dragMoved || editMode) return;   // 拖拽松手/编辑模式中的click不算点击填入
+        if (dragMoved || editMode) return;
         selId = p.id;
         if (p.forge) {
           if (window.orange.glassLog) window.orange.glassLog('[fav] 点击F词条 ' + (p.name || '') + ' preset=' + (p.presetName || '无'));
@@ -193,16 +214,21 @@
           else if (window.orange.forgeFillPos) window.orange.forgeFillPos(p.text);
           if (window.orange.armModule) window.orange.armModule('forge');
         } else {
-          // 来源标记先行（0904机制，与提示词库同款）：带滑块/正则控件的词条优先翻控件面
-          if (window.orange.promptLibFill) window.orange.promptLibFill();
-          window.orange.setConfig({ gen: { prompt: p.text } });
-          if (window.orange.armModule) window.orange.armModule('prompt-box');
+
+          window.orange.plibUse(p.id);
         }
         renderList();
       });
 
       row.append(heart, name);
-      // F词条标识：爱心右侧的F方框
+      if (p.refFiles?.length) {
+        const count=document.createElement('span');
+        count.className='promptRefCount';
+        count.textContent=p.refFiles.length+' 图';
+        count.title='点击时一并载入参考图';
+        row.append(count);
+      }
+
       if (p.forge) {
         const fb = document.createElement('span');
         fb.className = 'fbadge';
@@ -214,23 +240,23 @@
     });
   }
 
-  // ---------- 搜索（120ms防抖：连续敲字不逐键全量重渲） ----------
+
   let kwTimer = null;
   $('search').addEventListener('input', () => {
     clearTimeout(kwTimer);
     kwTimer = setTimeout(() => { kw = $('search').value.trim(); renderList(); }, 120);
   });
 
-  // ---------- 编辑模式排序（iOS风格）：按住1秒全体抖动，抖动中拖拽换位；点空白/按钮退出 ----------
-  // 搜索过滤中不允许进入（只见子集，顺序语义不明）
+
+
   let dragMoved = false;
   let editMode = false;
-  let justDropped = false;   // 拖拽松手瞬间合成的click落在容器上会误判"点空白"，短暂免疫
+  let justDropped = false;
   function setEdit(on) {
     editMode = !!on;
     $('list').classList.toggle('jiggling', editMode);
   }
-  // 退出编辑：点面板空白区域或任意按钮/控件（爱心/搜索框等）；切走窗口兜底退出
+
   document.addEventListener('click', (e) => {
     if (!editMode || justDropped) return;
     if (e.target.closest('button, select, input, .heart, .hbtn') || !e.target.closest('.row')) setEdit(false);
@@ -240,58 +266,127 @@
   function bindReorder(row) {
     row.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || kw) return;
-      if (e.target.closest('.heart')) return;   // 爱心=移出甄选，不参与长按/拖拽
+      if (e.target.closest('.heart')) return;
       const list = $('list');
       const sy = e.clientY;
+      const sx = e.clientX;
       let started = false;
-      let canDrag = editMode;   // 已在编辑模式=按下即可拖；否则先长按1秒
+      let canDrag = editMode;
       let holdTimer = null;
+      let ghost = null;
+      let grab = null;
+      let raf = 0;
+      let lastY = e.clientY;
+      let lastX = e.clientX;
       dragMoved = false;
       if (!editMode) {
-        row.classList.add('holding');   // 蓄力反馈：微缩
+        row.classList.add('holding');
         holdTimer = setTimeout(() => {
           row.classList.remove('holding');
-          setEdit(true);   // 1秒到：全体抖动，本次按压直接获得拖拽权
+          setEdit(true);
           canDrag = true;
-        }, 1000);
+        }, 500);
       }
-      // ⚠监听必须挂window级：本环境(focusable:false透明窗)setPointerCapture返回成功但从不路由事件，
-      //   挂行上的move/up在光标离开起始行后就收不到=拖拽静默死亡（0905探针实锤，此卡自出生即踩坑）
+
+      const makeGhost = () => {
+        const r = row.getBoundingClientRect();
+        ghost = row.cloneNode(true);
+        ghost.id = 'favGhost';
+        ghost.classList.remove('dragging', 'sel', 'holding');
+        ghost.style.width = r.width + 'px';
+        ghost.style.height = r.height + 'px';
+        ghost.style.translate = r.left + 'px ' + r.top + 'px';
+        document.body.appendChild(ghost);
+        grab = { x: e.clientX - r.left, y: e.clientY - r.top };
+        row.classList.add('dragging');
+      };
+
+
+      const reorder = () => {
+        if (!started) return;
+
+        const own = row.getBoundingClientRect();
+        if (lastX >= own.left && lastX <= own.right && lastY >= own.top && lastY <= own.bottom) return;
+        const cells = [...list.querySelectorAll('.row')].filter((r) => r !== row);
+        if (!cells.length) return;
+        let best = null, bestD = Infinity, after = false;
+        for (const r of cells) {
+          const rc = r.getBoundingClientRect();
+          const ox = Math.max(rc.left - lastX, 0, lastX - rc.right);
+          const oy = Math.max(rc.top - lastY, 0, lastY - rc.bottom);
+          const d = ox * ox + oy * oy;
+          if (d >= bestD) continue;
+          const inside = !ox && !oy;
+          const cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2;
+          bestD = d; best = r;
+          after = inside ? (lastX > cx)
+            : ((lastY > cy) || (lastY > rc.top && lastX > cx));
+        }
+        if (!best) return;
+        const ref = after ? best.nextElementSibling : best;
+        if (ref === row) return;
+        if (!after && row.nextElementSibling === best) return;
+        const prev = new Map();
+        for (const el of list.children) prev.set(el, [el.offsetLeft, el.offsetTop]);
+        list.insertBefore(row, ref);
+        for (const el of list.children) {
+          if (el === row) continue;
+          const a = prev.get(el);
+          if (!a) continue;
+          const dx = a[0] - el.offsetLeft;
+          const dy = a[1] - el.offsetTop;
+          if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
+          el.style.translate = dx + 'px ' + dy + 'px';
+          void el.offsetWidth;
+          el.style.translate = '0px 0px';
+        }
+      };
+
+      const scrollDrag = () => {
+        if (!started) return;
+        const r = list.getBoundingClientRect();
+        const d = lastY < r.top + 25 ? -8 : lastY > r.bottom - 25 ? 8 : 0;
+        if (d) {
+          const was = list.scrollTop;
+          list.scrollTop += d;
+          if (list.scrollTop !== was) reorder();
+        }
+        raf = requestAnimationFrame(scrollDrag);
+      };
+
       const move = (ev) => {
         if (!canDrag) {
-          // 长按蓄力中大幅移动=不是长按，取消蓄力（松手仍是普通点击填入）
-          if (Math.abs(ev.clientY - sy) > 8) { clearTimeout(holdTimer); row.classList.remove('holding'); }
+          if (Math.abs(ev.clientY - sy) > 8 || Math.abs(ev.clientX - sx) > 8) { clearTimeout(holdTimer); row.classList.remove('holding'); }
           return;
         }
         if (!started) {
-          if (Math.abs(ev.clientY - sy) < 4) return;
+          if (Math.abs(ev.clientY - sy) < 4 && Math.abs(ev.clientX - sx) < 4) return;
           started = true;
           dragMoved = true;
-          row.classList.add('dragging');
+          makeGhost();
+          scrollDrag();
         }
-        // 按光标位置在兄弟行之间挪动自己（实时可见的插入效果）
-        const rows = [...list.querySelectorAll('.row')].filter((r) => r !== row);
-        let before = null;
-        for (const r of rows) {
-          const rc = r.getBoundingClientRect();
-          if (ev.clientY < rc.top + rc.height / 2) { before = r; break; }
-        }
-        if (before) list.insertBefore(row, before);
-        else list.appendChild(row);
+        lastY = ev.clientY;
+        lastX = ev.clientX;
+        if (ghost) ghost.style.translate = (ev.clientX - grab.x) + 'px ' + (ev.clientY - grab.y) + 'px';
+        reorder();
       };
       const finish = (commit) => {
         clearTimeout(holdTimer);
         row.classList.remove('holding');
+        cancelAnimationFrame(raf);
+        raf = 0;
+        if (ghost) { ghost.remove(); ghost = null; }
+        row.classList.remove('dragging');
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
         window.removeEventListener('pointercancel', cancel);
         window.removeEventListener('blur', cancel);
         if (!started) return;
-        row.classList.remove('dragging');
         justDropped = true;
         setTimeout(() => { justDropped = false; }, 150);
         if (commit) {
-          // 按当前DOM顺序落库：全部甄选重排favOrder
+
           const order = [...$('list').querySelectorAll('.row')].map((r) => r.dataset.pid);
           order.forEach((pid, i) => {
             const p = lib.prompts.find((x) => x.id === pid);
@@ -299,9 +394,9 @@
           });
           save();
         } else {
-          renderList();   // 取消(blur/cancel)：按未动的favOrder重渲染=复原
+          renderList();
         }
-        setTimeout(() => { dragMoved = false; }, 120);   // 吞掉紧随的click
+        setTimeout(() => { dragMoved = false; }, 120);
       };
       const up = () => finish(true);
       const cancel = () => finish(false);
@@ -311,6 +406,7 @@
       window.addEventListener('blur', cancel);
     });
   }
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && editMode) setEdit(false); });
 
   (async () => {
     lib = await window.orange.plibGet();
@@ -321,5 +417,6 @@
   }
 </script>
 <script src="glass.js"></script>
+<script src="prompt-motion.js" data-lift data-items="#list > .row"></script>
 </body>
 </html>

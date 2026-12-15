@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'">
+<title>Life-ai · 修图对比</title><link rel="stylesheet" href="../theme.css"><link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="home.css"></head>
+<body class="library" data-text-focus>
+<div class="lg" id="card">
+<header id="head">
+ <button id="toLibrary" data-i="back" data-pass title="保存进度并返回首页">返回首页</button>
+ <div class="logo"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M14 6Q4 6 4 16T14 26M20 6Q28 8 28 16T20 26M17 2L14 30"/><path d="M22 11v10m-3-7v5"/></svg></div>
+ <strong class="title">修图对比</strong><span class="brand">Life-ai</span><span class="pill" id="example">示例</span>
+ <span id="taskName"></span><div class="push"></div><span id="saveNote" role="status"></span>
+ <button class="quiet" data-i="eye" id="seeExample" data-pass>查看示例</button>
+ <button id="reset" class="quiet" data-i="undo">重置</button>
+ <button id="copy" data-i="copy">复制图片</button><button id="save" class="gold acc" data-i="save">导出图片</button>
+ <span class="line"></span><nav id="headRight"><button id="expand" data-i="max" title="最大化或还原" aria-label="最大化或还原"></button></nav>
+</header>
+<section id="library" data-pass>
+ <div class="deskHead">
+  <div><h1>最近任务</h1><p id="recentHint">在本机保存，点击任务继续编辑</p></div>
+  <div class="push"></div>
+  <label id="searchTasks" data-i="search"><input type="search" id="findTask" maxlength="90" placeholder="搜索任务或素材名" aria-label="搜索任务或素材名" autocomplete="off"></label>
+ </div>
+ <div id="taskGrid">
+  <button id="startNew" data-i="plus"><b>新建对比</b><small>拖入图片或从 PS 读取</small></button>
+ </div>
+ <p id="libraryMsg" role="status"></p>
+</section>
+<main data-pass>
+<section class="panel work">
+ <div class="row toolbar"><div id="layout" class="seg">
+  <button data-id="wipe" class="on" data-i="wipe">滑动对比</button>
+  <button data-id="feather" data-i="feather" title="拖动查看柔和过渡，播放时自动扫过画面">羽化对比</button>
+  <button data-id="pair" data-i="pair">并排对比</button>
+  <button data-id="grid" data-i="grid" title="同时展示所有素材">多图同屏</button>
+ </div>
+ <div class="push"></div><button id="markArea" class="quiet" data-i="focus">框选细节</button><i class="line"></i>
+ <button id="less" class="quiet square" data-i="min" title="缩小"></button><button id="zoom" class="quiet" title="回到全图">适应</button><button id="more" class="quiet square" data-i="plus" title="放大"></button>
+ </div>
+ <div id="stage"><canvas id="view"></canvas><div id="handle" hidden data-i="move"></div><div id="rect" hidden></div>
+ <div id="empty" hidden><b>添加另一张照片</b><p>拖入多张图，或从右侧读取 Photoshop 图层。</p></div>
+ <div id="drop" hidden>松开导入修前、修后照片</div>
+ </div>
+ <div class="row playback"><button id="play" class="acc" data-i="play" title="播放交付视频"></button><span id="clock">00:00</span><input type="range" id="seek" aria-label="播放进度" min="0" max="1000" value="0"><span id="end">00:00</span><button class="quiet" id="preview" data-i="eye">成图预览</button></div>
+ <div id="detailBar" class="row"><b>改动细节</b><span id="detected"></span><div class="push"></div><label><input type="checkbox" id="align" checked>自动对齐</label><button id="detect" class="quiet" data-i="spark">重新识别</button></div>
+ <div id="areas"></div>
+</section>
+<aside>
+ <section class="panel inputs">
+  <div class="row heading"><b>对比素材</b><div class="push"></div><button id="psRead" data-i="layers" class="quiet">PS 图层</button><button id="both" data-i="folder" class="quiet">选择多图</button></div>
+  <div class="sources"><button id="before" class="source" data-slot="0"></button><button id="swap" data-i="swap" title="交换修前与修后"></button><button id="after" class="source" data-slot="1"></button></div>
+  <div id="versions" hidden></div>
+  <div class="sourceFoot row"><span id="sourceNote">点击更换或拖入照片</span><button id="append" class="quiet" data-i="plus">加版本</button></div>
+ </section>
+ <section class="panel wm">
+  <div class="row heading"><b>客户水印</b><div class="push"></div><label class="switch"><input type="checkbox" id="watermark" checked aria-label="启用水印"><i></i></label></div>
+  <div id="wmBody">
+   <div class="row"><div id="waterType" class="seg stretch"><button class="on" data-id="text">文字</button><button data-id="logo">图片 Logo</button></div><input type="color" value="#ffffff" title="文字颜色" id="color"></div>
+   <input type="text" id="signature" value="©  客片预览" placeholder="输入工作室名称或版权文字" maxlength="80">
+   <button id="logo" data-i="upload" hidden>上传透明 Logo</button>
+   <div class="row"><span>位置</span><select id="place" class="stretch"><option value="tile">全图平铺</option><option value="center">居中</option><option value="br">右下角</option><option value="bl">左下角</option><option value="tl">左上角</option><option value="tr">右上角</option><option value="free">自由放置</option></select><button id="rotate" class="square" data-i="rotate" title="切换水印角度"></button></div>
+   <label class="row">透明度<input id="opacity" type="range" min="0" max="98" value="76"><output></output></label>
+   <label class="row">大　小<input id="size" type="range" min="5" max="60" value="21"><output></output></label>
+  </div>
+ </section>
+ <section class="panel destination">
+  <div class="row heading"><b>导出设置</b><div class="push"></div><div id="mode" class="seg"><button class="on" data-id="image" data-i="image">图片</button><button data-id="video" data-i="video">视频</button></div></div>
+  <label class="row" id="featherRow" hidden>羽化宽度<input id="feather" type="range" min="2" max="100" value="30"><output></output></label>
+  <div class="row ratio"><span>比例</span><select class="stretch" id="aspect" aria-label="导出比例"></select><select id="fitMode" aria-label="画面适配"><option value="contain">完整显示</option><option value="cover">铺满裁切</option></select></div>
+  <div class="row" id="manualRatio" hidden><span>自定</span><input id="rw" type="number" min="1" max="9999" value="4" aria-label="比例宽"><span>∶</span><input id="rh" type="number" min="1" max="9999" value="5" aria-label="比例高"></div>
+  <div id="picture">
+   <div class="row"><span>画面</span><select id="sheet" class="stretch"><option value="all">全图 + 放大细节</option><option value="current">当前对比画面</option><option value="full">仅全图</option></select><select id="format" aria-label="图片格式"><option value="jpg">JPG</option><option value="png">PNG</option><option value="webp">WebP</option></select></div>
+   <div class="row"><span>宽度</span><select id="width" class="stretch"><option value="1280">1280 px · 快速预览</option><option value="2048" selected>2048 px · 高清</option><option value="3840">3840 px · 超清</option><option value="0">原图宽度 · 最高 8192 px</option></select></div>
+   <label class="row" id="qualityRow">画　质<input id="quality" type="range" min="40" max="100" value="94"><output></output></label>
+  </div>
+  <div id="movie" hidden>
+   <div class="row"><span>长边</span><select id="edge" class="stretch"><option value="1280">1280 · HD</option><option value="1920" selected>1920 · FHD</option><option value="2560">2560 · QHD</option><option value="3840">3840 · 4K</option></select><select id="fps" title="帧率"><option>24</option><option>25</option><option selected>30</option><option>50</option><option>60</option></select>fps</div>
+   <div class="row"><span>目标码率</span><input type="number" id="rate" min="1" max="150" step="1" value="12">Mbps<div class="push"></div><span>时长</span><select id="duration"><option>6</option><option>10</option><option selected>15</option><option>20</option><option>30</option><option>45</option><option>60</option></select>秒</div>
+   <div class="row"><label><input id="tour" type="checkbox" checked>推近细节</label><label id="rollLabel" hidden><input id="roll" type="checkbox" checked>轮播所有版本</label></div>
+  </div>
+  <div class="row"><label><input type="checkbox" id="labels" checked>修前 / 修后标签</label><div class="push"></div><span class="dim" id="spec"></span></div>
+ </section>
+</aside></main></div>
+<dialog id="taskDialog">
+ <form id="taskForm">
+  <strong id="taskTitle"></strong><p id="taskHelp"></p>
+  <input id="renameText" type="text" maxlength="100" aria-label="任务名称" autocomplete="off">
+  <div class="row"><div class="push"></div><button type="button" id="taskCancel">取消</button><button class="gold acc" id="taskConfirm"></button></div>
+ </form>
+</dialog>
+<div id="toast" hidden></div>
+<dialog id="psPanel">
+ <div class="row"><strong>从 Photoshop 取图</strong><div class="push"></div><button id="psSync" data-i="undo" class="quiet">刷新</button><button class="square" id="psClose" data-i="close" title="关闭"></button></div>
+ <div id="psDoc"></div>
+ <div class="row"><input id="psSearch" type="search" placeholder="搜索图层或组" class="stretch"><select id="psMethod" aria-label="抓取范围"><option value="only">仅选中的图层</option><option value="through">合成至此层</option></select></div>
+ <div id="psRows"></div>
+ <div class="row"><span class="dim" id="psInfo"></span><div class="push"></div><button id="psClear" class="quiet">取消勾选</button></div>
+ <div class="row"><select id="psTarget" class="stretch" aria-label="放入位置"><option value="both">按勾选顺序新建对比</option><option value="add">加入现有对比</option><option value="0">替换修前</option><option value="1">替换修后</option></select><button class="gold acc" id="psImport">读取选中项</button></div>
+ </dialog>
+<dialog id="proof"><div class="row"><b>导出预览</b><div class="push"></div><button id="closeProof" data-i="close" class="square"></button></div><canvas id="paper"></canvas></dialog>
+<dialog id="progress"><b id="action">正在导出</b><p id="state"></p><progress value="0" max="1"></progress><button id="cancel">取消导出</button></dialog>
+<dialog id="done"><div class="row"><b>导出完成</b><div class="push"></div><button id="closeDone" data-i="close" class="square"></button></div><p id="path"></p><div class="row"><button id="reveal" data-i="folder">打开文件夹</button><button id="drag" class="gold acc" draggable="true" data-i="move">拖到聊天窗口</button></div></dialog>
+<input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/avif" hidden>
+<script src="../glass.js"></script><script src="icons.js"></script><script src="demo.js"></script><script src="render.js"></script><script src="sources.js"></script><script src="video.js"></script><script src="home.js"></script><script src="ui.js"></script>
+</body></html>
