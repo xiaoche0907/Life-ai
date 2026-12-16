@@ -461,13 +461,12 @@
   {
     "id": "updater",
     "icon": "🔄",
-    "label": "更新 · 测试中",
+    "label": "软件更新",
     "cat": "other",
     "file": "updater.html",
     "width": 340,
     "height": 440,
-    "ready": true,
-    "disabled": true
+    "ready": true
   },
   {
     "id": "statement",
