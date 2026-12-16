@@ -225,7 +225,7 @@
   </div>
 
   <div id="body">
-    <div class="grp" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px"><img width="24" height="24" src="../assets/life-logo.png" alt="来福">Life-ai 6.0.47 <img width="24" height="24" src="../assets/orange-original.png" alt="橙AIper">橙AIper 1.0.26 · 原作者 橙子是oranG</div>
+    <div class="grp" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px"><img width="24" height="24" src="../assets/life-logo.png" alt="来福">Life-ai 6.0.48 <img width="24" height="24" src="../assets/orange-original.png" alt="橙AIper">橙AIper 1.0.26 · 原作者 橙子是oranG</div>
     
     <div class="grp">
       <div class="gt">文字显示</div>
@@ -683,6 +683,27 @@
 
   const btnBridge = $('btnBridge');
   btnBridge.setAttribute('data-pass', '');
+  const bridgeStat = $('bridgeStat');
+  function showInstall(result) {
+    btnBridge.disabled = !!result?.deferred;
+    btnBridge.textContent = result?.deferred ? '等待退出 PS' : '重新安装';
+    bridgeStat.textContent = result?.ok ? result.detail : (result?.error || result?.detail || '安装失败');
+    if (result?.ok) refreshBridge();
+  }
+  async function refreshBridge() {
+    const state = await window.orange.bridgeState();
+    if (state.waiting) return showInstall({deferred: true, error: '保存文档并完全退出 Photoshop，Life 会自动继续重装'});
+    if (state.error) bridgeStat.textContent = state.error;
+    else if (state.version) bridgeStat.textContent = state.version < state.expected
+      ? 'PS 仍在使用旧插件 v' + state.version + '，请重新安装'
+      : '✓ Photoshop 已连接 · 桥接 v' + state.version;
+  }
+  window.orange.onBridgeInstall(showInstall);
+  window.orange.onPSStatus(status => {
+    if (!status.connected && !btnBridge.disabled) bridgeStat.textContent = 'PS 已断开，重新打开后将自动连接';
+    refreshBridge();
+  });
+  refreshBridge();
   btnBridge.addEventListener('click', async () => {
     btnBridge.disabled = true;
     btnBridge.textContent = '安装中…';
@@ -691,11 +712,7 @@
 
     try { r = await window.orange.bridgeReinstall(); }
     catch (e) { r = { ok: false, detail: (e && e.message) || String(e) }; }
-    $('bridgeStat').textContent = r && r.ok
-      ? '✓ ' + r.detail + '（重启PS后生效）'
-      : '✗ ' + ((r && (r.detail || r.error)) || '安装失败');
-    btnBridge.disabled = false;
-    btnBridge.textContent = '重新安装';
+    showInstall(r);
   });
 
 

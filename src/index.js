@@ -187,7 +187,7 @@ app.whenReady().then(() => {
   try { ctx.promptCtl && ctx.promptCtl.migrate(); } catch (e) {}
 
   try {
-    ctx.olog('Life-ai 6.0.47 · 来福已启动，原作信息见外观设置中的声明。');
+    ctx.olog('Life-ai 6.0.48 · 来福已启动，原作信息见外观设置中的声明。');
   } catch (e) {}
 
 

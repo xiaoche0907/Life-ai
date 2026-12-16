@@ -43,17 +43,14 @@ function startBridgeServer() {
   }, 2000).unref();
   wss = new WebSocketServer({ host: '127.0.0.1', port: WS_PORT });
   wss.on('connection', (socket) => {
-    if (!psSocket || psSocket.readyState !== 1) {
-      psSocket = socket;
-      psBridgeVer = 0;
-      ctx.broadcast('ps-status', { connected: true, bridgeVer: 0 });
-    }
+    // Wait for UXP's versioned hello before routing commands or reporting a connection.
     socket.on('message', async (raw) => {
       let msg;
       try { msg = JSON.parse(raw.toString()); } catch { return; }
       if (msg.hello) {
 
-        socket.orangeVersion = Number(msg.version) || 1;
+        if (!Number.isSafeInteger(msg.version) || msg.version < 1) return;
+        socket.orangeVersion = msg.version;
         if (psSocket && psSocket !== socket && psSocket.readyState===1 && psBridgeVer > socket.orangeVersion) return;
         psSocket=socket;
         psBridgeVer=socket.orangeVersion;
@@ -126,6 +123,7 @@ function startBridgeServer() {
       else ctx.broadcast('ps-reply', msg);
     });
     socket.on('close', () => {
+      if (!socket.orangeVersion) return;
       if (psSocket === socket) {
         psSocket = [...wss.clients].filter(c=>c!==socket && c.readyState===1 && c.orangeVersion)
           .sort((a,b)=>b.orangeVersion-a.orangeVersion)[0] || null;
@@ -159,7 +157,10 @@ function startBridgeServer() {
       });
     }, 1500);
   });
-  wss.on('error', (err) => console.error('[bridge]', err.message));
+  wss.on('error', (err) => {
+    ctx.bridgeError = err.code === 'EADDRINUSE' ? '40125 端口被占用，请检查是否开了多个 Life 实例' : err.message;
+    ctx.olog('🔌 ' + ctx.bridgeError, 'err');
+  });
 }
 
 const queuePlacement = require('./large-transfer').serial();

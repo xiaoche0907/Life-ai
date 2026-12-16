@@ -25,7 +25,7 @@ async function scenario({ alive = false, complete = false, deny = false, queryEr
     readdirSync(file) {
       if (file === ext) return ['com.orange.bridge_live'];
       if (file === source || file === stable) return ['manifest.json', 'bridge.js', 'presets'];
-      if (file === path.join(source, 'presets')) return ['marquee.tpl'];
+      if (file === path.join(source, 'presets') || file === path.join(stable, 'presets')) return ['marquee.tpl'];
       throw missing();
     },
     statSync(file) { return { isFile: () => !file.endsWith('presets'), isDirectory: () => file.endsWith('presets') }; },
@@ -52,7 +52,7 @@ async function scenario({ alive = false, complete = false, deny = false, queryEr
       } };
       throw Error(id);
     },
-    Buffer,
+    Buffer, process: { platform: 'win32' },
     setTimeout: fn => state.timers.push(fn),
   });
   await Promise.resolve();
@@ -64,12 +64,12 @@ async function scenario({ alive = false, complete = false, deny = false, queryEr
   await waiting.state.timers.shift()();
   assert.equal(waiting.state.launches.length, 0);
   assert.match(waiting.state.logs[0], /完全退出 Photoshop/);
-  assert.match((await waiting.reinstall()).error, /再点重新安装/);
+  assert.equal((await waiting.reinstall()).deferred, true);
   waiting.state.alive = false;
   await waiting.state.timers.shift()();
   assert.deepEqual(waiting.state.launches, [false, true]);
   assert.equal(waiting.state.complete, true);
-  assert.match(waiting.state.logs[1], /安装成功/);
+  assert.match(waiting.state.logs[1], /已部署/);
 
   const intact = await scenario({ complete: true });
   assert.equal((await intact.ctx.installBridge()).updated, false);
@@ -79,8 +79,10 @@ async function scenario({ alive = false, complete = false, deny = false, queryEr
 
   const denied = await scenario({ deny: true });
   assert.match((await denied.ctx.installBridge()).error, /旧机器级桥接修复失败/);
-  assert.deepEqual(denied.state.launches, [false, true]);
+  assert.deepEqual(denied.state.launches, [false]);
   assert.equal(denied.state.complete, false);
+  assert.equal((await denied.reinstall()).ok, false);
+  assert.deepEqual(denied.state.launches, [false, false, true]);
 
   const query = await scenario({ queryError: true });
   assert.match((await query.reinstall()).error, /process query failed/);

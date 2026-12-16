@@ -329,6 +329,8 @@ const API = {
 
 
 
+  bridgeState: () => ipcRenderer.invoke('bridge-state'),
+  onBridgeInstall: (cb) => ipcRenderer.on('bridge-install-result', (_e, result) => cb(result)),
   bridgeReinstall: () => ipcRenderer.invoke('bridge-reinstall'),
   bridgeManualInfo: () => ipcRenderer.invoke('bridge-manual-info'),
   bridgeExportCcx: (p) => ipcRenderer.invoke('bridge-export-ccx', p),

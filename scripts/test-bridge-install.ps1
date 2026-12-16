@@ -13,6 +13,8 @@ try {
   $user = Join-Path $root 'user'
   Put (Join-Path $src 'manifest.json') '{"id":"com.orange.bridge","version":"1.0.59","name":"Bridge","host":{"minVersion":"23.3.0"}}'
   Put (Join-Path $src 'bridge.js') 'new code'
+  Put (Join-Path $src 'index.html') 'html'
+  Put (Join-Path $src 'garment-panel.js') 'panel'
   $preset = Join-Path $src 'presets\marquee.tpl'
   Put $preset 'new preset'
   foreach ($base in @($machine, $user)) {
@@ -43,11 +45,25 @@ try {
   $restored = Get-Content (Join-Path $machine 'PluginsInfo\v1\PS.json') -Raw | ConvertFrom-Json
   Assert (@($restored.plugins | Where-Object pluginId -eq 'com.orange.bridge')[0].versionString -eq '1.0.58') 'Rollback did not restore registry'
   Put $reg $userReg
+  # Force a failure after the machine registration and directory were replaced.
+  $machineReg = Join-Path $machine 'PluginsInfo\v1\PS.json'
+  $oldMachine = [IO.File]::ReadAllText($machineReg)
+  $file = Get-Item -LiteralPath $reg
+  $file.IsReadOnly = $true
+  try {
+    try { Install-LifeBridge $src $machine $user; throw 'Unexpected write to locked registry' }
+    catch { Assert ($_.Exception.Message -ne 'Unexpected write to locked registry') 'Expected a failed second write' }
+    Assert ([IO.File]::ReadAllText($machineReg) -ceq $oldMachine) 'First registry write was not rolled back'
+    foreach ($base in @($machine, $user)) {
+      Assert (Test-Path (Join-Path $base 'Plugins\External\com.orange.bridge_live\obsolete.js')) 'Failed to restore stable directory'
+      Assert (Test-Path (Join-Path $base 'Plugins\External\com.orange.bridge_1.0.57\manifest.json')) 'Failed to restore version directory'
+    }
+  } finally { $file.IsReadOnly = $false }
   $result = Install-LifeBridge $src $machine $user
   Assert $result.ok 'Replacement failed'
   Assert ($result.removed -eq 4) 'Duplicate directories not removed'
   $installedPreset = Join-Path $machine 'Plugins\External\com.orange.bridge_live\presets\marquee.tpl'
-  Assert ((Get-FileHash $installedPreset).Hash -eq (Get-FileHash $preset).Hash) 'Nested preset missing or changed'
+  Assert ((Get-LifeBridgeHash $installedPreset) -eq (Get-LifeBridgeHash $preset)) 'Nested preset missing or changed'
   Assert (-not (Test-Path (Join-Path $machine 'Plugins\External\com.orange.bridge_live\obsolete.js'))) 'Obsolete file remains'
   Assert (-not (Test-Path (Join-Path $user 'Plugins\External\com.orange.bridge_live'))) 'Duplicate stable directory remains'
   foreach ($base in @($machine, $user)) {
@@ -60,8 +76,16 @@ try {
   Assert (@($data.plugins | Where-Object pluginId -eq 'com.orange.bridge').Count -eq 0) 'Duplicate registration remains'
   Remove-Item -LiteralPath $installedPreset
   $again = Install-LifeBridge $src $machine $user
-  Assert ((Get-FileHash $installedPreset).Hash -eq (Get-FileHash $preset).Hash) 'Same-version recovery did not restore the preset'
+  Assert ((Get-LifeBridgeHash $installedPreset) -eq (Get-LifeBridgeHash $preset)) 'Same-version recovery did not restore the preset'
   Assert $again.ok 'Repeated installation failed'
+  $fresh = Join-Path $root 'fresh'
+  $cleanMachine = Join-Path $root 'cleanMachine'
+  Put (Join-Path $fresh 'PluginsInfo\v1\PS.json') '{"plugins":[{"pluginId":"com.orange.bridge","path":"$userPlugins\\External\\com.orange.bridge_live"}]}'
+  Put (Join-Path $fresh 'Plugins\External\com.orange.bridge\old.js') 'legacy'
+  $local = Install-LifeBridge $src $cleanMachine $fresh
+  $info = Get-Content (Join-Path $fresh 'PluginsInfo\v1\PS.json') -Raw | ConvertFrom-Json
+  Assert ($info.plugins.Count -eq 1 -and $info.plugins[0].path -ceq '$localPlugins\External\com.orange.bridge_live') 'Wrong user path token'
+  Assert ($local.removed -eq 1 -and !(Test-Path $cleanMachine)) 'Unexpected machine install'
   Write-Output 'PASS: process guard, rollback, full replacement, duplicate cleanup, registry preservation, repeated installation.'
 } finally {
   if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }

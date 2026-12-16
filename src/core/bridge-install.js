@@ -24,7 +24,7 @@ const LEVELS = () => ([
   { ext: UXP_EXT_SYS, info: UXP_INFO_SYS, token: '$systemPlugins', tag: '机器级' },
   { ext: path.join(app.getPath('appData'), 'Adobe', 'UXP', 'Plugins', 'External'),
     info: path.join(app.getPath('appData'), 'Adobe', 'UXP', 'PluginsInfo', 'v1'),
-    token: '$userPlugins', tag: '用户级' },
+    token: IS_MAC ? '$userPlugins' : '$localPlugins', tag: '用户级' },
 ]);
 const UPIA_CANDIDATES = IS_MAC
   ? ['/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent']
@@ -60,7 +60,9 @@ function installedDirs() {
 function sameFiles(srcDir, dstDir) {
   try {
 
-    for (const f of fs.readdirSync(srcDir)) {
+    const names = fs.readdirSync(srcDir);
+    if (names.length !== fs.readdirSync(dstDir).length) return false;
+    for (const f of names) {
       const s = path.join(srcDir, f), d = path.join(dstDir, f);
       if (fs.statSync(s).isDirectory()) { if (!sameFiles(s, d)) return false; continue; }
       if (!fs.readFileSync(s).equals(fs.readFileSync(d))) return false;
@@ -146,61 +148,6 @@ function directInstallLevel(src, mf, ver, li) {
 
 
 
-function elevatedInstall(src, mf, ver) {
-  if (IS_MAC) return elevatedInstallMac(src, mf, ver);
-  return new Promise((resolve) => {
-    try {
-      const wd = 'C:\\Users\\Public\\orange-bridge-install';
-      fs.mkdirSync(wd, { recursive: true });
-      const jobPath = path.join(wd, 'job.json');
-      const donePath = path.join(wd, 'done.txt');
-      const ps1 = path.join(wd, 'el.ps1');
-      try { fs.rmSync(donePath, { force: true }); } catch (e) {}
-      const L0 = LEVELS()[0];
-      fs.writeFileSync(jobPath, JSON.stringify({
-        src, dstExt: path.join(L0.ext, STABLE_NAME), reg: path.join(L0.info, 'PS.json'),
-        extBase: L0.ext, keep: STABLE_NAME, prefix: BRIDGE_ID + '_',
-        entry: {
-          hostMinVersion: (mf.host && mf.host.minVersion) || '23.3.0',
-          name: mf.name || '服装精修',
-          path: L0.token + '\\External\\' + STABLE_NAME,
-          pluginId: BRIDGE_ID, status: 'enabled', type: 'uxp', versionString: ver,
-        },
-      }));
-      fs.writeFileSync(ps1, [
-        '$ErrorActionPreference = "Stop"',
-        'try {',
-        '  $job = Get-Content -Raw -Encoding UTF8 $args[0] | ConvertFrom-Json',
-        '  New-Item -ItemType Directory -Force -Path $job.dstExt | Out-Null',
-        '  Copy-Item -Path ($job.src + "\\*") -Destination $job.dstExt -Recurse -Force',
-        '  New-Item -ItemType Directory -Force -Path (Split-Path $job.reg) | Out-Null',
-        '  $j = $null',
-        '  if (Test-Path $job.reg) { try { $j = Get-Content -Raw -Encoding UTF8 $job.reg | ConvertFrom-Json } catch {} }',
-        '  if (-not $j) { $j = [pscustomobject]@{ plugins = @() } }',
-        '  $keep = @($j.plugins | Where-Object { $_.pluginId -ne $job.entry.pluginId })',
-        '  $j.plugins = $keep + $job.entry',
-        '  [IO.File]::WriteAllText($job.reg, ($j | ConvertTo-Json -Depth 6))',
-        '  Get-ChildItem $job.extBase -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like ($job.prefix + "*") -and $_.Name -ne $job.keep } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue',
-        '  Set-Content -Path $args[1] -Value "OK"',
-        '} catch { Set-Content -Path $args[1] -Value ("ERR " + $_.Exception.Message) }',
-      ].join('\r\n'));
-      execFile('powershell.exe', ['-NoProfile', '-Command',
-        "Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','" + ps1 + "','" + jobPath + "','" + donePath + "'"],
-        { windowsHide: true, timeout: 120000 }, () => {
-          let out = '';
-          try { out = fs.readFileSync(donePath, 'utf8').trim(); } catch (e) {}
-          if (/^OK/.test(out)) resolve({ ok: true, updated: true, detail: '安装成功·机器级(管理员)（重启PS后自动连接）' });
-          else resolve({ ok: false, error: '提权安装未完成' + (out ? '：' + out.slice(0, 160) : '（UAC被拒绝或超时）') });
-        });
-    } catch (e) { resolve({ ok: false, error: '提权安装异常: ' + (e.message || e) }); }
-  });
-}
-
-
-
-
-
-
 function elevatedInstallMac(src, mf, ver) {
   return new Promise((resolve) => {
     try {
@@ -274,7 +221,21 @@ function macMarkAsked() { try { fs.writeFileSync(macAskFile(), String(Date.now()
 
 
 
+function installerPath() {
+  return app.isPackaged ? path.join(process.resourcesPath, 'bridge-machine-install.ps1') : path.join(ctx.SRC, '..', 'bridge-machine-install.ps1');
+}
 function manualInstallInfo() {
+  if (!IS_MAC) {
+    const srcDir = bridgeSrcDir();
+    const level = LEVELS()[containsBridge(LEVELS()[0]) ? 0 : 1];
+    const quote = value => "'" + value.replace(/'/g, "''") + "'";
+    return {
+      ok: true, platform: 'win', srcDir, version: readManifest(srcDir)?.version,
+      userDir: path.join(level.ext, STABLE_NAME),
+      command: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File ' + quote(installerPath()) + ' ' + quote(srcDir) + ' ' + quote(path.join(app.getPath('appData'), 'Adobe', 'UXP')),
+      steps: ['① 保存文档并完全退出 Photoshop', '② 将命令粘贴到 PowerShell 回车' + (level.token === '$systemPlugins' ? '（需管理员权限）' : ''), '③ 重新打开 Photoshop，在 Life 查看连接状态'],
+    };
+  }
   const src = bridgeSrcDir();
   const mf = readManifest(src) || {};
   const userExt = path.join(app.getPath('appData'), 'Adobe', 'UXP', 'Plugins', 'External');
@@ -362,7 +323,7 @@ function exportCcx(outPath) {
 }
 
 
-function installBridge(opts) {
+function installMac(opts) {
   return new Promise((resolve) => {
     (async () => {
     const src = bridgeSrcDir();
@@ -372,7 +333,7 @@ function installBridge(opts) {
 
     const infos = [
       { dir: installedDirs()[0], info: UXP_INFO_SYS, token: '$systemPlugins' },
-      { dir: installedDirs()[1], info: path.join(app.getPath('appData'), 'Adobe', 'UXP', 'PluginsInfo', 'v1'), token: '$userPlugins' },
+      { dir: installedDirs()[1], info: path.join(app.getPath('appData'), 'Adobe', 'UXP', 'PluginsInfo', 'v1'), token: IS_MAC ? '$userPlugins' : '$localPlugins' },
     ];
     for (const L of infos) {
       if (fs.existsSync(L.dir) && sameFiles(src, L.dir)) {
@@ -386,13 +347,13 @@ function installBridge(opts) {
     const d0 = directInstallLevel(src, mf, ver, 0);
     if (d0.ok) return resolve(d0);
     if (opts && opts.allowElevate) {
-      const de = await elevatedInstall(src, mf, ver);
+      const de = await elevatedInstallMac(src, mf, ver);
       if (de.ok) return resolve(de);
       try { ctx.dlog('[bridge-install] 提权失败: ' + de.error); } catch (e) {}
     } else if (opts && opts.auto && macShouldAsk()) {
 
       macMarkAsked();
-      const de = await elevatedInstall(src, mf, ver);
+      const de = await elevatedInstallMac(src, mf, ver);
       if (de.ok) return resolve(de);
       try { ctx.dlog('[bridge-install] mac 开机提权未完成: ' + de.error); } catch (e) {}
     }
@@ -440,8 +401,99 @@ function installBridge(opts) {
 }
 
 
+function installMachine(src, userRoot, elevate) {
+  const script = installerPath();
+  const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, src, userRoot];
+  const quote = value => "'" + value.replace(/'/g, "''") + "'";
+  const launch = elevate
+    ? ['-NoProfile', '-EncodedCommand', Buffer.from(
+      "$ErrorActionPreference='Stop'; $p=Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList " +
+      quote(args.map(arg => '"' + arg + '"').join(' ')) + '; exit $p.ExitCode', 'utf16le').toString('base64')]
+    : args;
+  return new Promise(resolve => {
+    execFile('powershell.exe', launch, { windowsHide: true }, (error, _stdout, stderr) => {
+      if (error?.code === 2) return resolve({ ok: false, deferred: true, error: '请先保存文档并完全退出 Photoshop，来福会继续修复插件' });
+      if (error) return resolve({ ok: false, error: String(stderr || '').trim() || (elevate ? '管理员安装未完成' : error.message) });
+      const level = verifiedLevel(src, readManifest(src)?.version);
+      if (!level) return resolve({ ok: false, error: '桥接目录或登记校验失败，请检查插件目录权限' });
+      resolve({ ok: true, updated: true, detail: level.tag + '插件已部署，请打开 Photoshop 等待连接' });
+    });
+  });
+}
+
+function containsBridge(level) {
+  try {
+    if (fs.readdirSync(level.ext).some(name => name === BRIDGE_ID || name.startsWith(BRIDGE_ID + '_'))) return true;
+  } catch (e) { if (e.code !== 'ENOENT') return true; }
+  try {
+    const registry = JSON.parse(fs.readFileSync(path.join(level.info, 'PS.json'), 'utf8'));
+    return registry.plugins?.some(entry => entry?.pluginId === BRIDGE_ID) || false;
+  } catch (e) { return e.code !== 'ENOENT'; }
+}
+
+function verifiedLevel(src, version) {
+  const levels = LEVELS();
+  const i = containsBridge(levels[0]) ? 0 : 1;
+  const level = levels[i];
+  if (containsBridge(levels[1 - i]) || !sameFiles(src, installedDirs()[i])) return null;
+  try {
+    if (fs.readdirSync(level.ext).some(n => n === BRIDGE_ID || (n.startsWith(BRIDGE_ID + '_') && n !== STABLE_NAME))) return null;
+    const reg = JSON.parse(fs.readFileSync(path.join(level.info, 'PS.json'), 'utf8'));
+    const entries = reg.plugins.filter(entry => entry?.pluginId === BRIDGE_ID);
+    const [entry] = entries;
+    return entries.length === 1 && entry.status === 'enabled' && entry.versionString === version &&
+      entry.path === level.token + '\\External\\' + STABLE_NAME ? level : null;
+  } catch { return null; }
+}
+
+async function installWindows(opts) {
+  const src = bridgeSrcDir(), mf = readManifest(src);
+  if (mf?.id !== BRIDGE_ID || !mf.version || !['index.html', 'bridge.js', 'garment-panel.js', 'presets/marquee.tpl'].every(n => fs.statSync(path.join(src, n)).isFile())) {
+    return { ok: false, error: '桥接安装源不完整，请重新下载安装包' };
+  }
+  if (!opts.force && verifiedLevel(src, mf.version)) return { ok: true, updated: false };
+  if (await ctx.comBridge?.psProcessAlive()) return { ok: false, deferred: true, error: '请保存文档并完全退出 Photoshop，Life 将自动继续重装' };
+  const root = path.join(app.getPath('appData'), 'Adobe', 'UXP');
+  let result = await installMachine(src, root, false);
+  if (!result.ok && !result.deferred && containsBridge(LEVELS()[0])) {
+    if (opts.allowElevate) result = await installMachine(src, root, true);
+    if (!result.ok && !result.deferred) return { ok: false, error: '旧机器级桥接修复失败，请点重新安装并允许管理员权限。' + result.error };
+  }
+  return result;
+}
+
+let installing, retryTimer, manualPending = false;
+function installBridge(opts = {}) {
+  if (opts.force) manualPending = true;
+  if (installing) return installing;
+  const run = async () => {
+    const manual = manualPending;
+    const result = await (IS_MAC ? installMac(opts) : installWindows({ ...opts, force: manual, allowElevate: manual }))
+      .catch(e => ({ ok: false, error: e.message }));
+    if (!manual && manualPending) return run();
+    if (result.deferred) {
+      if (!retryTimer) retryTimer = setTimeout(() => {
+        retryTimer = null;
+        return installBridge().then(logInstall);
+      }, 4000);
+    } else {
+      manualPending = false;
+      if (manual) ctx.broadcast?.('bridge-install-result', result);
+    }
+    return result;
+  };
+  installing = run().finally(() => { installing = null; });
+  return installing;
+}
+
+function logInstall(r) {
+  if (r.ok && r.updated) ctx.olog('🔌 ' + r.detail);
+  else if (!r.ok && !r.deferred) ctx.olog('🔌 ' + r.error, 'err');
+}
+
 app.whenReady().then(() => setTimeout(async () => {
   const r = await installBridge({ auto: true });
+  if (r.deferred) { ctx.olog('🔌 ' + r.error); return; }
   try {
     ctx.dlog('[bridge-install] ' + JSON.stringify(r));
     if (r.ok && r.updated) ctx.olog('🔌 PS插件已自动安装/更新：' + (r.detail || '重启PS后生效'));
@@ -467,7 +519,10 @@ app.whenReady().then(() => setTimeout(async () => {
   }, 25000);
 }, 2500));
 
-ipcMain.handle('bridge-reinstall', () => installBridge({ allowElevate: true }));
+ipcMain.handle('bridge-reinstall', () => installBridge({ force: true, allowElevate: true }));
+ipcMain.handle('bridge-state', () => ({
+  waiting: manualPending, error: ctx.bridgeError, expected: ctx.curBridgeVer, version: ctx.bridgeVer?.() || 0,
+}));
 
 ipcMain.handle('bridge-manual-info', () => { try { return manualInstallInfo(); } catch (e) { return { ok: false, error: String(e.message || e) }; } });
 ipcMain.handle('bridge-export-ccx', (_e, p) => exportCcx(p));
