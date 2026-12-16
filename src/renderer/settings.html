@@ -165,9 +165,11 @@
     border: 1px solid rgba(255,255,255,0.5);
   }
   .tsw .n { font-size: 10px; color: var(--text-dim); }
-  #settingsFoot{flex:none;padding:0 12px 8px;display:flex;justify-content:flex-start}
+  #settingsFoot{flex:none;padding:6px 12px 8px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+  #originalCredit{display:flex;align-items:center;gap:6px;font-size:12px;line-height:1.5;color:var(--text)}
+  #settingsFoot img,#settingsFoot button{flex:none}
 
-  #card #btnStatement{border:0;background:transparent;color:var(--text-dim);opacity:.42;font-size:11px;line-height:1.4;padding:2px 4px;border-radius:6px;cursor:pointer;transition:opacity .15s,color .15s}
+  #card #btnStatement{border:0;background:transparent;color:var(--text);opacity:.88;font-size:12px;line-height:1.4;padding:2px 4px;border-radius:6px;cursor:pointer;transition:opacity .15s,color .15s}
   #card #btnStatement:hover,#card #btnStatement:focus-visible{opacity:.95;color:var(--text)}
   #card #statementClose{border:1px solid var(--accent-border);border-radius:8px;background:var(--btn-bg);color:var(--text);padding:5px 12px;cursor:pointer}
   #card .act.danger{color:#ff7b70;border-color:rgba(255,123,112,.42)}
@@ -225,7 +227,7 @@
   </div>
 
   <div id="body">
-    <div class="grp" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px"><img width="24" height="24" src="../assets/life-logo.png" alt="来福">Life-ai 6.0.48 <img width="24" height="24" src="../assets/orange-original.png" alt="橙AIper">橙AIper 1.0.26 · 原作者 橙子是oranG</div>
+    <div class="grp" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px"><img width="24" height="24" src="../assets/life-logo.png" alt="来福">Life-ai 6.0.48</div>
     
     <div class="grp">
       <div class="gt">文字显示</div>
@@ -338,7 +340,7 @@
 
     <button id="btnReset" title="主题样式、主题色、玻璃底色浓度恢复默认（其它设置不动）">恢复默认外观</button>
   </div>
-  <div id="settingsFoot"><button id="btnStatement" data-pass data-tool-tip title="声明" aria-expanded="false" aria-controls="statementPanel">声明</button></div>
+  <div id="settingsFoot"><div id="originalCredit"><img width="24" height="24" src="../assets/orange-original.png" alt="橙AIper">橙AIper 1.0.26 · 原作者 橙子是oranG</div><button id="btnStatement" data-pass data-tool-tip title="声明" aria-expanded="false" aria-controls="statementPanel">声明</button></div>
   <section id="uninDlg" hidden data-pass data-nodrag role="dialog" aria-modal="true" aria-labelledby="uninTitle"><div id="uninHead"><strong id="uninTitle">卸载Life-ai</strong><button id="uninX" data-pass aria-label="关闭">关闭</button></div><div id="uninText"></div><div id="uninFoot"></div></section>
   <section id="statementPanel" hidden data-pass data-nodrag role="dialog" aria-modal="true" aria-labelledby="statementTitle"><div id="statementHeading"><strong id="statementTitle">声明</strong><button id="statementClose" data-pass aria-label="关闭声明">关闭</button></div><div id="statementText" tabindex="0">
       <p>本插件名字为：<span class="hl">橙AIper</span> 由<span class="hl">橙子是oranG</span>使用vscode-claude-fable-5 AI撰写开发，完全是大文豪写插件模式，本插件<span class="hl">完全开源免费</span>，如遇到收费倒卖等行为请及时举报，</p>

@@ -4,15 +4,19 @@
   <p>面向 Photoshop 工作流的 AI 桌面助手</p>
   <p>把生图、提示词与修图工具放到工作区旁，让创作操作更集中。</p>
   <p>
-    <a href="https://github.com/xiaoche0907/Life-ai/releases/tag/v6.0.47">下载测试版</a> ·
+    <a href="https://github.com/xiaoche0907/Life-ai/releases/tag/v6.0.48">下载测试版</a> ·
     <a href="#快速上手">快速上手</a> ·
     <a href="https://github.com/xiaoche0907/Life-ai/issues">反馈问题</a>
   </p>
 </div>
 
+## 6.0.48 修复 Photoshop 桥接
+
+在「外观设置 → PS 插件」点击「重新安装」。保存文档并完全退出 Photoshop，保持 Life 运行。看到「已部署」后打开 Photoshop，确认设置页显示「已连接 · 桥接 v87」。[查看更新说明和界面截图](docs/release-6.0.48.md)
+
 ## 6.0.47 新版长什么样？
 
-[看 11 张实机截图和新旧入口对照表](docs/guide-6.0.47.md) · [下载新版](https://github.com/xiaoche0907/Life-ai/releases/tag/v6.0.47)
+[看 11 张实机截图和新旧入口对照表](docs/guide-6.0.48.md) · [下载新版](https://github.com/xiaoche0907/Life-ai/releases/tag/v6.0.48)
 
 ![来福悬浮工具栏，可滚动查找工具，长按拖动排序](docs/images/v6.0.47/hub.png)
 
@@ -28,7 +32,7 @@
 
 Life-ai（来福）是一款基于 Electron 的 Windows 桌面助手，围绕 Photoshop 图像创作与修图工作流提供独立工具窗口。通过 Life 狗狗悬浮球打开控制台，可以组合使用生图、提示词库、参考图、批处理及图像工具，并按自己的习惯排列窗口。
 
-当前版本为 **6.0.47 测试版**，采用青绿色主题、Life 狗狗标志和可拖动的工具卡片。仓库包含桌面应用源码、Photoshop 桥接插件、图标资源和 Windows 安装包构建配置。
+当前版本为 **6.0.48 测试版**，采用青绿色主题、Life 狗狗标志和可拖动的工具卡片。仓库包含桌面应用源码、Photoshop 桥接插件、图标资源和 Windows 安装包构建配置。
 
 ## 主要功能
 
@@ -47,11 +51,11 @@ Life-ai（来福）是一款基于 Electron 的 Windows 桌面助手，围绕 Ph
 
 ## 下载与安装
 
-**[下载 Life-ai测试版安装包](https://github.com/xiaoche0907/Life-ai/releases/download/v6.0.47/Life-ai-6.0.47-setup.exe)**
+**[下载 Life-ai测试版安装包](https://github.com/xiaoche0907/Life-ai/releases/download/v6.0.48/Life-ai-6.0.48-setup.exe)**
 
 - 平台：Windows x64。
-- 当前发布：[`v6.0.47`](https://github.com/xiaoche0907/Life-ai/releases/tag/v6.0.47)。
-- 安装包：`Life-ai-6.0.47-setup.exe`，约 796 MiB。
+- 当前发布：[`v6.0.48`](https://github.com/xiaoche0907/Life-ai/releases/tag/v6.0.48)。
+- 安装包：`Life-ai-6.0.48-setup.exe`，约 801 MiB。
 - 安装后程序：`Life-ai.exe`。
 - 桌面与开始菜单快捷方式：`Life-ai测试版`。
 
@@ -62,7 +66,7 @@ Life-ai（来福）是一款基于 Electron 的 Windows 桌面助手，围绕 Ph
 测试版尚未进行代码签名，Windows 可能显示发布者未验证提示。请从本仓库 Releases 下载；安装包的 SHA256 为：
 
 ```text
-bd59bcb0d3451619d33947247cea91503769b5f124993b5b7e0bf61d19b6776e
+da2a7cfc498854539b3d5546bb0740fe939b92cc33055d3623d66a387cd2e76f
 ```
 
 ## 快速上手
@@ -130,7 +134,7 @@ npm run build
 输出文件：
 
 ```text
-dist/Life-ai-6.0.47-setup.exe
+dist/Life-ai-6.0.48-setup.exe
 ```
 
 构建使用 electron-builder 与 NSIS。桥接插件通过 `extraResources` 随包分发；`build/icon.ico` 包含 16、24、32、48、64、128、256 像素七种尺寸。
